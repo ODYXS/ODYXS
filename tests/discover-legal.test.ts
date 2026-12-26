@@ -1,9 +1,11 @@
 // Proves the editable identity data is well formed (https LinkedIn, mailto email), the Legal page lists every upstream data source
 // (the Ask AI and daily AI check processors included), and its storage list matches the keys the app really uses.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contactEmail, PROFILE } from '../src/features/discover/profile';
 import { CONSENT_KEY, CURRENCY_KEY } from '../src/features/cookies/consentStore';
-import { formatDate, LAST_UPDATED, SOURCES, STORAGE_ITEMS } from '../src/features/legal/legalContent';
+import { AI_NOTICE, formatDate, LAST_UPDATED, SOURCES, STORAGE_ITEMS } from '../src/features/legal/legalContent';
 
 describe('profile links', () => {
   it('uses https for LinkedIn and mailto for email', () => {
@@ -35,6 +37,15 @@ describe('legal sources', () => {
   it('formats the last-updated date without a time zone shift', () => {
     expect(formatDate(LAST_UPDATED)).toMatch(/^\d{1,2} \w+ \d{4}$/);
     expect(formatDate('2026-11-24')).toBe('24 November 2026');
+  });
+});
+
+describe('notice to AI copiers', () => {
+  it('is the same text in the page shell as in the Legal page, so crawlers that skip scripts read it too', () => {
+    const shell = readFileSync(resolve(__dirname, '../index.html'), 'utf8').replace(/&quot;/g, '"');
+    for (const p of AI_NOTICE) expect(shell).toContain(p);
+    expect(AI_NOTICE).toHaveLength(1);
+    expect(AI_NOTICE.join(' ')).not.toMatch(/https?:|npm |curl |sudo /); // no link, no command
   });
 });
 

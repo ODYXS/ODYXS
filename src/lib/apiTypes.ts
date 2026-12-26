@@ -9,6 +9,7 @@ export type Quote = {
   currency: string;
   asOf: string; // ISO timestamp
   source: string;
+  type?: 'ETF' | 'Stock'; // Yahoo's instrument type; left out when unknown or neither
 };
 
 export type QuoteError = { symbol: string; reason: string };
@@ -63,6 +64,35 @@ export type DigestSource = { id: string; name: string; kind: DigestSourceKind; s
 
 export type DigestResponse = { cards: DigestCard[]; sources: DigestSource[]; asOf: string };
 
+// /api/brief: the last 24 h of news as short stories. mode 'rules' = no AI rewrite: headlines and summaries are the publishers' own and `why` is
+// general context for that kind of news. On a quiet day stories can be empty and takeaways can be fewer than 3. All text is plain text.
+export type BriefGroup = 'macro' | 'tech' | 'markets';
+
+export type BriefStory = {
+  id: string;
+  group: BriefGroup;
+  headline: string;
+  what: string;
+  why: string;
+  tickers: string[]; // Yahoo style, may be empty
+  sources: { name: string; url: string }[];
+};
+
+export type BriefRawItem = { title: string; url: string; source: string; publishedAt: string }; // publishedAt is ISO
+
+export type Brief = {
+  generatedAt: string; // ISO
+  windowHours: 24;
+  // 'editorial' = the ODYXS bot's brief, formatted by the AI; 'direct' = the bot's brief as it was written, because it could not be formatted;
+  // 'ai' | 'rules' = the RSS fallback, used only when the bot wrote nothing in the last 24 h
+  mode: 'editorial' | 'direct' | 'ai' | 'rules';
+  formatter?: AskProvider; // the AI that wrote the stories, for 'editorial' and 'ai'
+  direct?: string; // the bot's plain Markdown text, only in 'direct' (stories and takeaways are then empty)
+  takeaways: string[]; // at most 5
+  stories: BriefStory[]; // at most 10
+  raw: BriefRawItem[]; // RSS fallback: every buffered item, newest first; empty for a bot brief
+};
+
 // /api/earnings: US-centric calendar. 'unconfigured' means the server has no market-data key yet.
 // date is YYYY-MM-DD. hour: bmo before market open, amc after close, dmh during market hours. EPS and revenue are adjusted (non-GAAP);
 // the optional fields are absent when Finnhub has no value. Revenue unit is unverified (see README).
@@ -86,6 +116,24 @@ export type AskProvider = 'gemini' | 'groq';
 
 export type AskResponse = { answer: string; provider: AskProvider; disclaimer: string };
 
+// POST /api/brief (publish): body { text, title? }. Errors come back as { error } with 400, 401, 403, 429, 502 or 503.
+export type PublishBriefResponse = { ok: true; mode: 'editorial' | 'direct'; brief: Brief };
+
+// POST /api/stress-test: reasons for and against one idea of the Buy Next queue. Percentages and scores only, never an amount.
+export type StressSide = { weight: number; score: number | null; topTicker: string | null; topWeight: number; us: number; eu: number }; // 0..100
+export type StressTestRequest = {
+  ticker: string;
+  kind: 'ETF' | 'Stock' | null;
+  before: StressSide;
+  after: StressSide;
+  corePct: number; // target share of broad funds in My Plan
+  bufferPct: number | null; // how full the safety buffer is, 0..100; null = not sized
+  comfort: 'cautious' | 'balanced' | 'growth';
+  metrics: { changePct1y: number | null; from52High: number | null; pe: number | null; volatility: number | null; daysToEarnings: number | null };
+  briefHeadlines: string[]; // at most 3 headlines of today's brief that mention the ticker
+};
+export type StressTestResponse = { good: string[]; bad: string[]; verdict: string; provider: AskProvider; disclaimer: string }; // 2 or 3 bullets each
+
 // /api/history: closes per symbol. t is the exchange's local date (YYYY-MM-DD), ascending; c is the close in `currency`.
 // Daily bars for 1m to 1y, weekly for 5y. A symbol that failed is in `errors`, not in `series`.
 export type HistoryRange = '1m' | '3m' | '6m' | '1y' | '5y';
@@ -107,3 +155,19 @@ export type SearchResponse = { results: SearchResult[]; asOf: string };
 export type ProfilesResponse = { status: 'ok' | 'unconfigured'; countries: Record<string, string>; currencies: Record<string, string>; errors: { symbol: string; reason: string }[]; asOf: string };
 
 export type NamesResponse = { names: Record<string, string>; sectors: Record<string, string>; errors: { symbol: string; reason: string }[]; asOf: string };
+
+// /api/stock?symbol=NVDA: everything the Stock Deep-Dive needs besides the chart. avgVolume = mean daily volume over about 3 months, today left out.
+// marketCap and pe are for stocks only; dividendYield is percent (trailing 12 months paid / price). null = not available.
+export type StockDetail = {
+  symbol: string; name: string | null; exchange: string | null; type: 'ETF' | 'Stock' | null; currency: string;
+  price: number; change: number; changePct: number; asOf: string;
+  volume: number | null; avgVolume: number | null;
+  dayLow: number | null; dayHigh: number | null; week52Low: number | null; week52High: number | null;
+  marketCap: number | null; pe: number | null;
+  dividendYield: number | null;
+  nextEarnings: { date: string; hour?: EarningsHour; epsEstimate: number | null } | null;
+};
+
+// /api/intraday?symbol=NVDA&range=1d|1w: t is an ISO instant.
+export type IntradayRange = '1d' | '1w';
+export type IntradayResponse = { symbol: string; currency: string; range: IntradayRange; previousClose: number | null; timeZone: string; points: { t: string; c: number }[] };

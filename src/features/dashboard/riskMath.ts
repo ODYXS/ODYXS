@@ -28,8 +28,8 @@ export type Factor = {
 export type Coverage = {
   holdings: number; // distinct priced tickers the check is based on
   stale: number; // positions left out for lack of a live price (same count as the stats band)
-  classified: number; // holdings found in the curated list (ETF or stock)
-  unclassified: number; // holdings not in the curated list: never guessed
+  classified: number; // holdings with a known type (ETF or stock)
+  unclassified: number; // holdings of unknown type: never guessed
   historyPoints: number; // price days behind volatility and drawdown (0 when none)
   historyUsed: boolean;
 };
@@ -85,12 +85,14 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 // ---- history: daily returns without purchases, volatility and drawdown ----
 
 // r = (V_t - V_(t-1) - (I_t - I_(t-1))) / V_(t-1): growth of what was already held, so buying more is never counted as a gain
+// (I without fees: paying a fee on a new lot is not a market fall)
+const bought = (p: PortfolioPoint) => p.invested - (p.fees ?? 0);
 export const dailyReturns = (points: PortfolioPoint[]): number[] => {
   const out: number[] = [];
   for (let i = 1; i < points.length; i += 1) {
     const prev = points[i - 1];
     if (!(prev.value > 0)) continue;
-    out.push((points[i].value - prev.value - (points[i].invested - prev.invested)) / prev.value);
+    out.push((points[i].value - prev.value - (bought(points[i]) - bought(prev))) / prev.value);
   }
   return out;
 };
@@ -153,22 +155,22 @@ const diversification = (holdings: Holding[], total: number, kinds: Record<strin
   const classified = holdings.filter((h) => kinds[h.ticker.toUpperCase()]);
   const classifiedValue = classified.reduce((s, h) => s + h.value, 0);
   const fundValue = classified.filter((h) => kinds[h.ticker.toUpperCase()] === 'ETF').reduce((s, h) => s + h.value, 0);
-  // judged only when most of the value is in the curated list; the rest is "unclassified", never guessed
+  // judged only when most of the value has a known type; the rest is "unclassified", never guessed
   const judged = classifiedValue / total >= rule.minClassifiedShare;
   const fundShare = judged ? (fundValue / classifiedValue) * 100 : null;
   const countStatus: RiskStatus = n < rule.alertBelow ? 'alert' : n < rule.watchBelow ? 'watch' : 'ok';
   const kindStatus: RiskStatus = fundShare !== null && fundShare < rule.minFundSharePct ? 'watch' : 'ok';
   const status: RiskStatus = countStatus === 'alert' ? 'alert' : countStatus === 'watch' || kindStatus === 'watch' ? 'watch' : 'ok';
-  const kindText = fundShare === null ? '' : `, ${whole(fundShare)} in broad funds`;
+  const kindText = fundShare === null ? '' : `, ${whole(fundShare)} in ETFs`;
   return {
     id: 'diversification',
     title: 'Diversification',
     value: `${plural(n, 'holding', 'holdings')}${kindText}`,
     status,
     statusLabel: STATUS_LABEL[status],
-    rule: `Alert below ${rule.alertBelow} holdings, watch below ${rule.watchBelow}. Also watch when under ${rule.minFundSharePct}% of the value we can classify is in broad funds (ETFs of our curated list).`,
+    rule: `Alert below ${rule.alertBelow} holdings, watch below ${rule.watchBelow}. Also watch when under ${rule.minFundSharePct}% of the value with a known type is in ETFs.`,
     numbers: { holdings: n, classified: classified.length, unclassified: n - classified.length, ...(fundShare === null ? {} : { fundSharePct: fundShare }) },
-    clause: status === 'ok' ? null : countStatus !== 'ok' ? `it holds only ${plural(n, 'holding', 'holdings')}` : `only ${whole(fundShare ?? 0)} of it is in broad funds`,
+    clause: status === 'ok' ? null : countStatus !== 'ok' ? `it holds only ${plural(n, 'holding', 'holdings')}` : `only ${whole(fundShare ?? 0)} of it is in ETFs`,
     weight: rule.weight,
     risk: status === 'alert' ? 1 : status === 'watch' ? 0.5 : 0,
   };
@@ -275,7 +277,7 @@ export type PortfolioRiskInput = {
   rows: PortfolioRow[]; // from summarise(): stale rows are counted and left out, as in the stats band and the donut
   displayCurrency: string;
   history?: RiskHistory; // the evolution series, when the page has it
-  kinds?: Record<string, Kind>; // curated list membership by upper-case symbol; anything missing is unclassified
+  kinds?: Record<string, Kind>; // by upper-case symbol (ideas.ts holdingKinds); anything missing is unclassified
 };
 
 export const portfolioRisk = ({ rows, displayCurrency, history, kinds = {} }: PortfolioRiskInput): PortfolioRiskResult => {

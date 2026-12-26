@@ -1,10 +1,13 @@
-// Recommendations: a rule-based screen from /api/recommendations as cards. A card is short by default (name, type, price, one plain-English line);
-// "Details" opens the yearly range bar, the swing figures, up to 3 rule chips and up to 2 news links. Filters (region, type) work in the browser on one
+// Recommendations: a rule-based screen from /api/recommendations, one row per listing (ticker, name, price, swings). The ticker opens the Stock
+// Deep-Dive; "Details" opens one plain-English line, the yearly range bar, the swing figures, up to 3 rule chips and up to 2 news links. Filters (region, type) work in the browser on one
 // fetch. One disclaimer for the whole section. Loading, error and empty states are plain.
 import { useId, useState } from 'react';
 import { Pill } from '../../components/Pill';
 import type { Recommendation } from '../../lib/apiTypes';
-import { rangeMarker, safeHttpUrl, safeMoney } from './dashboardMath';
+import '../../theme/watchlist.css';
+import { shownPrice } from '../stock/stockMath';
+import { TickerLink } from '../stock/TickerLink';
+import { rangeMarker, safeHttpUrl } from './dashboardMath';
 import { useCurrency } from './data/CurrencyContext';
 import { RadioGroup } from './RadioGroup';
 import { betaText, countLabel, filterRecs, summaryLine, swingLabel, swingText } from './recView';
@@ -25,21 +28,14 @@ const TYPES = [
   { value: 'Stock', label: 'Stocks' },
 ] as const;
 
-const LEVEL = { low: 1, moderate: 2, high: 3 } as const;
-
-const RecCard = ({ rec, open, onToggle }: { rec: Recommendation; open: boolean; onToggle: () => void }) => {
-  const { convert, format } = useCurrency();
+const RecRow = ({ rec, open, onToggle }: { rec: Recommendation; open: boolean; onToggle: () => void }) => {
+  const { convert, currency } = useCurrency();
   const panel = useId();
   // display currency when a rate exists, the item's own currency otherwise
-  const money = (n: number | null) => {
-    if (n === null) return 'n/a';
-    const converted = convert(n, rec.currency);
-    return converted === null ? safeMoney(format, n, rec.currency) : safeMoney(format, converted);
-  };
+  const money = (n: number | null) => (n === null ? <>&mdash;<span className="sr"> not available</span></> : shownPrice(n, rec.currency, currency, convert).text);
   const swing = swingLabel(rec.volatility);
-  const level = rec.volatility ? LEVEL[rec.volatility] : 0;
   const marker = rangeMarker(rec.rangePosition);
-  const hasRange = rec.week52Low !== null && rec.week52High !== null;
+  const range = rec.week52Low !== null && rec.week52High !== null ? [money(rec.week52Low), money(rec.week52High)] : null;
   const swings = swingText(rec.annualisedVolPct);
   const beta = betaText(rec.beta);
   const news = rec.news
@@ -51,40 +47,30 @@ const RecCard = ({ rec, open, onToggle }: { rec: Recommendation; open: boolean; 
   const chips = rec.rules.slice(0, 3);
 
   return (
-    <li className="dash-rec">
-      <div className="dash-rec-head">
-        <div className="dash-rec-name">
-          <b>{rec.symbol}</b>
-          <span className="dash-muted">{rec.name}</span>
+    <li className="rec-row">
+      <div className="rec-line">
+        <div className="rec-id">
+          <TickerLink ticker={rec.symbol} />
+          <span>{rec.name}</span>
         </div>
-        <span className="dash-badges"><span className="dash-badge">{rec.kind}</span><span className="dash-badge">{rec.region}</span></span>
+        <p className="rec-fig"><b>{money(rec.price)}</b><span>{[rec.kind, rec.region, swing].filter(Boolean).join(' · ')}</span></p>
+        <button type="button" className="rec-btn" aria-expanded={open} aria-controls={panel} aria-label={`Details for ${rec.symbol}`} onClick={onToggle}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
       </div>
-      <div className="dash-rec-row">
-        <p className="dash-rec-price">{money(rec.price)}</p>
-        {swing && (
-          <span className="dash-swing">
-            <span className="dash-meter" aria-hidden="true">{[1, 2, 3].map((n) => <i key={n} className={n <= level ? 'on' : ''} />)}</span>
-            {swing}
-          </span>
-        )}
-      </div>
-      <p className="dash-rec-sum">{summaryLine(rec)}</p>
-      <button type="button" className="dash-rec-btn" aria-expanded={open} aria-controls={panel} onClick={onToggle}>
-        Details<span className="sr"> for {rec.symbol}</span>
-        <svg className="dash-rec-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-      </button>
 
       <div id={panel} className={open ? 'dash-rec-more is-open' : 'dash-rec-more'}>
         <div className="dash-rec-more-in">
           <div className="dash-rec-body">
+            <p>{summaryLine(rec)}</p>
             <div className="dash-range">
               <span className="dash-k">Yearly price range</span>
-              {hasRange ? (
+              {range ? (
                 <>
-                  <div className="dash-track" role="img" aria-label={`Yearly price range from ${money(rec.week52Low)} to ${money(rec.week52High)}${marker === null ? '' : `, price at ${Math.round(marker)}% of the range`}`}>
+                  <div className="dash-track" role="img" aria-label={`Yearly price range from ${range[0]} to ${range[1]}${marker === null ? '' : `, price at ${Math.round(marker)}% of the range`}`}>
                     {marker !== null && <i className="dash-marker" style={{ left: `${marker}%` }} />}
                   </div>
-                  <div className="dash-range-ends" aria-hidden="true"><span>{money(rec.week52Low)}</span><span>{money(rec.week52High)}</span></div>
+                  <div className="dash-range-ends" aria-hidden="true"><span>{range[0]}</span><span>{range[1]}</span></div>
                 </>
               ) : (
                 <span className="dash-muted">Not available</span>
@@ -128,18 +114,15 @@ export const RecommendationsSection = () => {
   return (
     <section className="glass-card lg dash-card" aria-labelledby="recs-title">
       <h2 id="recs-title" className="dash-h">Recommendations</h2>
-      <div className="dash-rec-intro">
-        <p className="dash-muted">Well-known stocks and funds, described by simple rules. No ranking, no advice.</p>
-        <p className="dash-muted dash-disc">Informational only. Not financial advice.</p>
-      </div>
+      <p className="dash-muted rec-intro">Well-known stocks and funds, described by simple rules. Not ranked, not financial advice.</p>
       <div className="dash-filters">
         <RadioGroup label="Region" value={region} options={REGIONS} onChange={setRegion} />
         <RadioGroup label="Type" value={type} options={TYPES} onChange={setType} />
       </div>
 
       {status === 'loading' && (
-        <ul className="dash-recs" role="status" aria-busy="true" aria-label="Loading recommendations">
-          {[0, 1, 2].map((n) => <li key={n} className="dash-rec dash-skel" aria-hidden="true"><i /><i /><i /></li>)}
+        <ul className="rec-list rec-skel" role="status" aria-busy="true" aria-label="Loading recommendations">
+          {[0, 1, 2, 3].map((n) => <li key={n} className="rec-row" aria-hidden="true"><i className="dash-bone" /></li>)}
         </ul>
       )}
       {status === 'error' && (
@@ -158,7 +141,7 @@ export const RecommendationsSection = () => {
           {shown.length === 0 ? (
             <p className="dash-empty-line">Nothing matches these filters. Try another region or type.</p>
           ) : (
-            <ul className="dash-recs">{shown.map((rec) => <RecCard key={rec.symbol} rec={rec} open={open.has(rec.symbol)} onToggle={() => toggle(rec.symbol)} />)}</ul>
+            <ul className="rec-list">{shown.map((rec) => <RecRow key={rec.symbol} rec={rec} open={open.has(rec.symbol)} onToggle={() => toggle(rec.symbol)} />)}</ul>
           )}
           {asOf && <p className="dash-muted dash-asof">As of {asOf}</p>}
         </>

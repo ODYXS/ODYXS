@@ -1,0 +1,21 @@
+/* Quick jump (features/search): one input over one list, inside the Dialog (a bottom sheet on phones). Tokens only. */
+.qj{display:flex;flex-direction:column;gap:var(--sp-2);min-width:0}
+.qj-in{width:100%;box-sizing:border-box;height:var(--field-h);padding:0 var(--sp-4);border:0;border-radius:var(--r-pill);background:color-mix(in oklab,var(--room) 45%,transparent);color:var(--ink);font:inherit;font-size:16px;box-shadow:inset 0 0 0 var(--bw) var(--hair)}
+.qj-in::placeholder{color:var(--muted)}
+html.rh .qj-in:focus-visible{outline:var(--bw-strong) solid var(--accent);outline-offset:0}
+.qj-list{margin:0;padding:0;list-style:none;max-height:min(46vh,360px);overflow-y:auto;overscroll-behavior:contain}
+.qj-opt{display:flex;align-items:baseline;gap:var(--sp-3);min-height:44px;box-sizing:border-box;padding:var(--sp-3);border-radius:var(--r-md);cursor:pointer}
+.qj-opt b{flex:none;font-weight:var(--w-semibold)}
+.qj-opt[aria-selected="true"]{background:color-mix(in oklab,var(--accent) 20%,transparent);box-shadow:inset 0 0 0 var(--bw) color-mix(in oklab,var(--accent) 60%,transparent)}
+.qj-name{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--muted);font-size:.9rem}
+.qj-meta{flex:none;color:var(--muted);font-size:.78rem}
+.qj-info{margin:0;padding-inline:var(--sp-3);color:var(--muted);font-size:.86rem}
+.qj-info:empty{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (min-width:641px){
+  .share-ov.dash-ov:has(.qj){align-items:flex-start;padding-top:12vh}
+  .dash-ov .share-box:has(.qj){width:min(560px,calc(100vw - var(--sp-5) * 2))}
+}
+
+/* the menu sheet's entry is for phones; the top bar button takes over above (theme/shell.css) */
+.menu-sheet .jump-menu{display:none}
+@media (max-width:640px){.menu-sheet .jump-menu{display:flex}}

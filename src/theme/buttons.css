@@ -3,6 +3,11 @@
    The kit's own hover is ungated, so it is undone here and put back for real hover devices only.
    One-off px: the 6px / 7px vertical padding of ghost and compact pills sits between --sp-1 and --sp-2 (no token); their min-height sets the real height. */
 
+/* the one icon look (components/icons.tsx): 18px, 1.75 round stroke. In-text arrows and chips stay at their smaller size. */
+.ic{width:var(--ic-md);height:var(--ic-md);flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ic-sm{width:var(--ic-sm);height:var(--ic-sm)}
+html.rh svg[viewBox="0 0 24 24"]{stroke-width:1.75}
+
 /* rest look, and the values the hover reset returns to (--pill-bg, --pill-sh) */
 html.rh :is(a,button).pill{--pill-sh:0 0 0 0 transparent;--pill-bg:var(--glass);background-color:var(--pill-bg);box-shadow:var(--pill-sh)}
 html.rh :is(a,button).pill.lg{--pill-sh:inset 0 var(--bw) 0 var(--edge),inset 0 -1px 1px color-mix(in oklab,var(--edge) 35%,transparent),
@@ -33,6 +38,9 @@ html.rh :is(a,button).pill-flush{margin-inline-start:calc(var(--pill-gx) * -1)}
 /* compact: a top bar item */
 html.rh :is(a,button).pill-compact{min-height:38px;padding:6px var(--pill-gx,14px);font-size:.9rem;font-weight:var(--w-medium)}
 @media (max-width:899px){html.rh :is(a,button).pill-compact{min-height:40px}}
+
+/* focus: the outline of site.css, with the pill's own shadow kept under the halo */
+html.rh :is(a,button).pill:focus-visible{box-shadow:var(--pill-sh),0 0 0 6px color-mix(in oklab,var(--accent) 20%,transparent)}
 
 /* current page: inset accent ring at 75% */
 html.rh :is(a,button).pill[aria-current="page"]{--pill-sh:inset 0 0 0 1.5px color-mix(in oklab,var(--accent) 75%,transparent)}

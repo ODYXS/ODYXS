@@ -4,7 +4,7 @@
 // Keyboard: arrows move to the nearest tile, Home / End first / last, Enter or Space zoom in, Escape or Backspace zoom out.
 // A11y: tiles are a roving group with a keyboard description, the breadcrumb is a nav with aria-current, a polite live region announces the
 // focused tile (path, value, share of its parent, the measure) and a hidden table lists every node. Reduced motion: no zoom, placed at once.
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import '../../theme/charts.css';
 import { reduced, tokenEase, tokenMs, useControllable } from './donutTreemapKit';
@@ -51,6 +51,8 @@ export const Treemap = ({
   const [cursor, setCursor] = useState<string | null>(null); // the tile in the tab order
   const [hot, setHot] = useState<string | null>(null); // the tile with the tooltip
   const [note, setNote] = useState('');
+
+  useEffect(() => setNote(''), [formatValue]); // what was said in the old format must not stay on the page
 
   const tree = useMemo(() => buildTree(nodes), [nodes]);
   const level = requested !== null && (tree.byId.get(requested)?.children.length ?? 0) > 0 ? requested : null; // a missing or leaf id shows the top
@@ -275,23 +277,25 @@ export const Treemap = ({
 
       <p id={kbId} className="sr">Arrow keys move between tiles. Home and End jump to the first and last. Enter opens a group. Escape or Backspace goes back up.</p>
       {!empty && (
-        <table className="sr">
-          <caption>{label}</caption>
-          <thead>
-            <tr><th scope="col">Name</th><th scope="col">Path</th><th scope="col">Value</th><th scope="col">Share of parent</th>{colorLabel && <th scope="col">{colorLabel}</th>}</tr>
-          </thead>
-          <tbody>
-            {[...tree.byId.values()].map((n) => (
-              <tr key={n.id}>
-                <th scope="row">{n.label}</th>
-                <td>{[rootLabel, ...pathOf(tree, n.id).map((p) => p.label)].join(' > ')}</td>
-                <td>{formatValue(n.value)}</td>
-                <td>{pc(n.value, parentValue(n))}</td>
-                {colorLabel && <td>{n.color === null ? 'Not available' : formatColor(n.color)}</td>}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="sr">
+          <table>
+            <caption>{label}</caption>
+            <thead>
+              <tr><th scope="col">Name</th><th scope="col">Path</th><th scope="col">Value</th><th scope="col">Share of parent</th>{colorLabel && <th scope="col">{colorLabel}</th>}</tr>
+            </thead>
+            <tbody>
+              {[...tree.byId.values()].map((n) => (
+                <tr key={n.id}>
+                  <th scope="row">{n.label}</th>
+                  <td>{[rootLabel, ...pathOf(tree, n.id).map((p) => p.label)].join(' > ')}</td>
+                  <td>{formatValue(n.value)}</td>
+                  <td>{pc(n.value, parentValue(n))}</td>
+                  {colorLabel && <td>{n.color === null ? 'Not available' : formatColor(n.color)}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <div className="sr" role="status" aria-live="polite">{note}</div>
     </figure>

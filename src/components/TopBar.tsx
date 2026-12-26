@@ -1,17 +1,21 @@
 // Top bar: logo | five equal nav links with one liquid highlight | tools (Night / Day switch, Sign in slot). Under 900px the links move into a Menu sheet
-// that morphs out of the Menu button and back into it.
+// that morphs out of the Menu button and back into it. Up to 640px it is one 52px row: mark | hide amounts (where there are any), Night / Day, Menu.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MouseEvent, ReactNode, RefObject } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { Icon } from './icons';
 import { Logo, Wordmark } from './Logo';
 import { useLiquidIndicator } from './LiquidTabs';
 import { Pill } from './Pill';
+import { PrivacyEye } from './PrivacyEye';
+import { openQuickJump, shortcutName } from '../features/search/quickJumpStore';
+import { pageKey } from '../lib/pages';
 
 const NAV = [
   ['/', 'Discover'],
   ['/dashboard', 'Dashboard'],
   ['/savings', 'Savings'],
-  ['/newsletter', 'Newsletter'],
+  ['/brief', 'Daily Brief'],
   ['/legal', 'Legal'],
 ] as const;
 
@@ -122,13 +126,15 @@ const MenuSheet = ({ open, opener, pathname, signIn, onClose, onLeave, onGone }:
         <div className="sheet-body" ref={body}>
           <div className="share-head">
             <b id="menu-title">Menu</b>
-            <button className="share-x" type="button" data-close aria-label="Close menu" onClick={onClose}>&times;</button>
+            <button className="share-x" type="button" data-close aria-label="Close menu" onClick={onClose}><Icon name="close" /></button>
           </div>
           <nav className="sheet-nav" aria-label="Main">
             {NAV.map(([to, label]) => (
-              <Link key={to} className="share-btn" to={to} viewTransition aria-current={pathname === to ? 'page' : undefined}>{label}</Link>
+              <Link key={to} className="share-btn" to={to} viewTransition aria-current={pageKey(pathname) === to ? 'page' : undefined}>{label}</Link>
             ))}
           </nav>
+          {/* phones have no room for it in the header row; leaving at once keeps one dialog on screen */}
+          <button type="button" className="share-btn jump-menu" onClick={() => { onLeave(); openQuickJump(opener.current); }}><Icon name="search" />Search</button>
           {signIn}
         </div>
       </div>
@@ -136,7 +142,8 @@ const MenuSheet = ({ open, opener, pathname, signIn, onClose, onLeave, onGone }:
   );
 };
 
-export const TopBar = ({ signIn = <SignInPlaceholder /> }: { signIn?: ReactNode }) => {
+// amounts: the page shows the visitor's own money, so the phone bar carries the switch that hides it
+export const TopBar = ({ signIn = <SignInPlaceholder />, amounts = false }: { signIn?: ReactNode; amounts?: boolean }) => {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false); // what the user wants
   const [shown, setShown] = useState(false); // the sheet is mounted: it stays through the close animation
@@ -156,15 +163,17 @@ export const TopBar = ({ signIn = <SignInPlaceholder /> }: { signIn?: ReactNode 
         </div>
         <nav ref={nav} className="topnav lq" aria-label="Main">
           {NAV.map(([to, label]) => (
-            <Link key={to} className="nav-i" to={to} viewTransition aria-current={pathname === to ? 'page' : undefined}>{label}</Link>
+            <Link key={to} className="nav-i" to={to} viewTransition aria-current={pageKey(pathname) === to ? 'page' : undefined}>{label}</Link>
           ))}
         </nav>
         <div className="tools">
+          {amounts && <PrivacyEye className="eye-bar" />}
+          <button type="button" className="eye jump-btn" aria-label="Search" title={`Search (${shortcutName()})`} aria-haspopup="dialog" onClick={(e) => openQuickJump(e.currentTarget)}><Icon name="search" /></button>
           <ModeSwitch />
           <span className="signin-slot">{signIn}</span>
           {/* a plain button, not Pill: it needs a ref to get focus back when the sheet closes */}
           <button ref={opener} className="pill lg pill-compact menu-btn" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setOpen(true); setShown(true); }}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+            <Icon name="menu" />
             <span className="menu-t">Menu</span>
           </button>
         </div>

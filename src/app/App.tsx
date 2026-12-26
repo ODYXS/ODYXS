@@ -1,21 +1,28 @@
-// AuthProvider, CurrencyProvider, a data router (RouterProvider: the only router that runs `<Link viewTransition>`) and the routes inside the Layout: / (Discover), /dashboard (behind RequireAuth), /savings,
-// /newsletter and /legal (public), plus /design, /dev/dashboard, /dev/newsletter and /dev/login in dev only.
+// The quick jump (Ctrl+K) sits over every page. The Stock Deep-Dive (?stock=) and the Add position dialog are mounted once over every real page; the dev pages have their own over their in-memory data.
+// AuthProvider, CurrencyProvider, PortfolioProvider (the user's data, one state for every page), a data router (RouterProvider: the only router that runs `<Link viewTransition>`) and the routes inside the Layout: / (Discover), /dashboard (behind RequireAuth), /savings,
+// /brief (alias /newsletter) and /legal (public), a branded 404 for any other path, plus /design, /dev/dashboard, /dev/newsletter and /dev/login in dev only.
 import { useLayoutEffect } from 'react';
-import { createBrowserRouter, createRoutesFromElements, Route, RouterProvider, useLocation } from 'react-router-dom';
+import { createBrowserRouter, createRoutesFromElements, Outlet, Route, RouterProvider, useLocation } from 'react-router-dom';
 import { AuthProvider } from '../features/auth/AuthProvider';
 import { DevLoginPage } from '../features/auth/DevLoginPage';
 import { RequireAuth } from '../features/auth/RequireAuth';
-import { CurrencyProvider } from '../features/dashboard/data/CurrencyContext';
+import { AlwaysShown, CurrencyProvider } from '../features/dashboard/data/CurrencyContext';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { DevDashboardPage } from '../features/dashboard/DevDashboardPage';
 import { DevRiskAdvice } from '../features/dashboard/DevRiskAdvice';
+import { PositionDialogHost } from '../features/dashboard/PositionDialogHost';
 import { DiscoverPage } from '../features/discover/DiscoverPage';
 import { LegalPage } from '../features/legal/LegalPage';
 import { DevNewsletterPage } from '../features/newsletter/DevNewsletterPage';
 import { NewsletterPage } from '../features/newsletter/NewsletterPage';
+import { PortfolioProvider } from '../features/portfolio/PortfolioProvider';
 import { SavingsPage } from '../features/savings/SavingsPage';
+import { QuickJump } from '../features/search/QuickJump';
+import { StockSheet } from '../features/stock/StockSheet';
 import { DesignPage } from './DesignPage';
+import { NotFound, PageError } from './ErrorPages';
 import { Layout } from './Layout';
+import { usePageMeta } from './usePageMeta';
 import '../theme/transitions.css';
 
 // a new page starts at the top; inside the view transition's DOM update, so the new snapshot is already scrolled
@@ -27,25 +34,44 @@ const ScrollToTop = () => {
   return null;
 };
 
-const Root = () => (
+const Root = () => {
+  usePageMeta();
+  return (
+    <>
+      <ScrollToTop />
+      <Layout />
+      <QuickJump />
+    </>
+  );
+};
+
+const WithSheets = () => (
   <>
-    <ScrollToTop />
-    <Layout />
+    <Outlet />
+    <StockSheet />
+    <PositionDialogHost />
   </>
 );
 
 const router = createBrowserRouter(
   createRoutesFromElements(
-    <Route element={<Root />}>
-      <Route path="/" element={<DiscoverPage />} />
-      <Route path="/dashboard" element={<RequireAuth><DashboardPage /></RequireAuth>} />
-      <Route path="/savings" element={<SavingsPage />} />
-      <Route path="/newsletter" element={<NewsletterPage />} />
-      <Route path="/legal" element={<LegalPage />} />
-      {import.meta.env.DEV && <Route path="/design" element={<DesignPage />} />}
-      {import.meta.env.DEV && <Route path="/dev/dashboard" element={<DevRiskAdvice><DevDashboardPage /></DevRiskAdvice>} />}
-      {import.meta.env.DEV && <Route path="/dev/newsletter" element={<DevNewsletterPage />} />}
-      {import.meta.env.DEV && <Route path="/dev/login" element={<DevLoginPage />} />}
+    // the inner errorElement keeps the site chrome; the outer one only shows if the layout itself fails
+    <Route element={<Root />} errorElement={<main><PageError /></main>}>
+      <Route errorElement={<PageError />}>
+        <Route element={<WithSheets />}>
+          <Route path="/" element={<DiscoverPage />} />
+          <Route path="/dashboard" element={<RequireAuth><DashboardPage /></RequireAuth>} />
+          <Route path="/savings" element={<AlwaysShown><SavingsPage /></AlwaysShown>} />
+          <Route path="/newsletter" element={<NewsletterPage />} />
+          <Route path="/brief" element={<NewsletterPage />} />
+          <Route path="/legal" element={<LegalPage />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+        {import.meta.env.DEV && <Route path="/design" element={<DesignPage />} />}
+        {import.meta.env.DEV && <Route path="/dev/dashboard" element={<DevRiskAdvice><DevDashboardPage /></DevRiskAdvice>} />}
+        {import.meta.env.DEV && <Route path="/dev/newsletter" element={<DevNewsletterPage />} />}
+        {import.meta.env.DEV && <Route path="/dev/login" element={<DevLoginPage />} />}
+      </Route>
     </Route>,
   ),
 );
@@ -53,7 +79,9 @@ const router = createBrowserRouter(
 export const App = () => (
   <AuthProvider>
     <CurrencyProvider>
-      <RouterProvider router={router} />
+      <PortfolioProvider>
+        <RouterProvider router={router} />
+      </PortfolioProvider>
     </CurrencyProvider>
   </AuthProvider>
 );

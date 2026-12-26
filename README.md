@@ -1,8 +1,8 @@
 # ODYXS
 
-Market discovery, a personal dashboard (positions, watchlist, recommendations), savings tools and a newsletter of macro and market headlines. Informational only: nothing here is financial advice, and projections are illustrative.
+Market discovery, a personal dashboard (positions, watchlist, recommendations), savings tools and a Daily Brief of macro and market news. Informational only: nothing here is financial advice, and projections are illustrative.
 
-Routes: `/` (Discover), `/dashboard` (needs sign-in), `/savings`, `/newsletter`, `/legal`.
+Routes: `/` (Discover), `/dashboard` (needs sign-in), `/savings`, `/brief` (alias `/newsletter`), `/legal`.
 
 ## Contents
 
@@ -93,13 +93,14 @@ All server variables are optional: a missing one skips that source, it never bre
 | `GROQ_API_KEY` | no, runtime secret | `providers/groq.ts` | Groq skipped; no fallback when Gemini fails (it walks a model list, see Ask AI) |
 | `GEMINI_MODEL` | no | `providers/gemini.ts` | Default `gemini-3.5-flash-lite`. Must match `^[A-Za-z0-9._-]{1,64}$`, otherwise the default is used |
 | `GROQ_MODEL` | no | `providers/groq.ts` | Optional, tried first. Same rule as `GEMINI_MODEL` plus `/` (for ids like `openai/gpt-oss-20b`); an invalid value is ignored. Then `llama-3.3-70b-versatile`, `llama-3.1-8b-instant`, `openai/gpt-oss-20b` |
-| `SUPABASE_URL` | no, runtime variable | `_lib/riskAdvice.ts` | The same public project URL as `VITE_SUPABASE_URL`, read by the Worker for the daily AI risk check. Without it (or with an unusable value) `/api/risk-advice` answers 503 "Daily AI check is not set up yet." |
-| `SUPABASE_ANON_KEY` | no, runtime variable | `_lib/riskAdvice.ts` | The same public anon or publishable key as `VITE_SUPABASE_ANON_KEY`. Never the service_role or a secret key (a key of another shape counts as not set). Same 503 without it |
-| `MARKET_CACHE` | no | `_lib/cache.ts` | KV binding, not a variable; without it only the in-memory cache is used |
+| `SUPABASE_URL` | no, runtime variable | `_lib/supabaseAuth.ts` | The same public project URL as `VITE_SUPABASE_URL`, read by the Worker for the daily AI risk check, the stress test and the ODYXS bot brief. Without it the brief is the RSS one, `/api/stress-test` and publishing answer 503, and (or with an unusable value) `/api/risk-advice` answers 503 "Daily AI check is not set up yet." |
+| `SUPABASE_ANON_KEY` | no, runtime variable | `_lib/supabaseAuth.ts` | The same public anon or publishable key as `VITE_SUPABASE_ANON_KEY`. Never the service_role or a secret key (a key of another shape counts as not set). Same 503 without it |
+| `BRIEF_INGEST_TOKEN` | no, runtime secret | `_lib/botBrief.ts` | The bot's own door to `POST /api/brief` stays closed (401); the owner can still publish from the page. At least 32 characters, a shorter one is ignored. See [Grok brief](#grok-brief) |
+| `MARKET_CACHE` | no | `_lib/cache.ts` | KV binding, not a variable; without it only the in-memory cache is used, and the bot's own door answers 503 |
 
 ## Market data providers
 
-`GET /api/quotes?symbols=AAPL,MC.PA` and `GET /api/fx?base=EUR` run in Pages Functions behind provider interfaces (`functions/_lib/types.ts`), so the browser never knows which provider answered. Symbols are Yahoo-style: no dot or a dash (`BRK-B`) is US, a euro-area suffix (`PA DE AS MI MC BR LS HE VI IR`) is EU, anything else is rejected with 400. Max 25 symbols per request. Currency comes from the region (USD or EUR). `/api/fx` serves 15 currencies (EUR USD GBP JPY KRW CHF CAD AUD CNY INR SEK NOK DKK SGD HKD), all from Frankfurter, and answers 502 rather than inventing a rate when one is missing. Other endpoints: `/api/history`, `/api/search`, `/api/names`, `/api/profiles`, `/api/recommendations`, `/api/digest`, `/api/earnings`, `/api/health`, all GET (and HEAD), and `POST /api/ask` (see Ask AI) and `POST /api/risk-advice` (see Risk check and the daily AI check). Any other method is 405 with an `Allow` header.
+`GET /api/quotes?symbols=AAPL,MC.PA` and `GET /api/fx?base=EUR` run in Pages Functions behind provider interfaces (`functions/_lib/types.ts`), so the browser never knows which provider answered. Symbols are Yahoo-style: no dot or a dash (`BRK-B`) is US, a euro-area suffix (`PA DE AS MI MC BR LS HE VI IR`) is EU, anything else is rejected with 400. Max 25 symbols per request. Currency comes from the region (USD or EUR). `/api/fx` serves 15 currencies (EUR USD GBP JPY KRW CHF CAD AUD CNY INR SEK NOK DKK SGD HKD), all from Frankfurter, and answers 502 rather than inventing a rate when one is missing. Other endpoints: `/api/history`, `/api/search`, `/api/names`, `/api/profiles`, `/api/recommendations`, `/api/digest`, `/api/earnings`, `/api/health`, all GET (and HEAD), and `POST /api/ask` (see Ask AI) and `POST /api/risk-advice` (see Risk check and the daily AI check). `/api/brief` answers GET and POST (see Grok brief) and `POST /api/stress-test` is described under Stress test. Any other method is 405 with an `Allow` header.
 
 Fallback order (`functions/_lib/chain.ts`, `functions/api/fx.ts`):
 
@@ -258,6 +259,8 @@ Figures marked "documented" come from comments in this code or the provider docs
 | Names | 7 days | One entry per symbol (KV when bound); a symbol Yahoo does not know is not cached |
 | Profiles (country, filing currency) | 30 days | One entry per symbol, `profile:v2:SYMBOL` (KV when bound); a symbol with neither or a failed lookup is not cached |
 | Digest | 30 min | Not cached when every source errored. The browser cache drops to 60 s when a source errored |
+| ODYXS bot brief | 30 s | Memory per isolate (`_lib/botBrief.ts`), 90 s in the isolate that published it. A brief sent through the bot's own door is kept in KV for 24 h |
+| RSS brief (fallback) | 3 h 15 min | KV when bound. A brief made without the AI is rebuilt after 30 min. The browser never keeps `/api/brief` (`no-store`), so a published brief shows on the next load |
 | News | 15 min | Defined in `TTL`, not used by any endpoint at the time of writing |
 | Basic financials | 24 h | Defined in `TTL`, not used by any endpoint at the time of writing |
 
@@ -275,7 +278,7 @@ Figures marked "documented" come from comments in this code or the provider docs
 - Official institutions (Fed, ECB, BoE, BIS, SEC, OECD) are kept by default, because policy, markets, statistics, regulation and speeches all matter. Only titles that match `INSTITUTION_DENY` are dropped: appointments and retirements, "statement on the passing of", job and procurement notices, museum, library and banknote-design items, student challenges, webinars and "to host" event notices, and minutes of technical committees (the FOMC, Monetary Policy Committee and discount rate minutes stay). Each pattern is a specific phrase, so one common word never drops an item. Grok and X cards are never filtered (curated or chosen by the owner); they are only categorised.
 - `functions/_lib/categories.ts`. Each kept card gets exactly one category from `CATEGORIES`: Markets (stocks, indices, bonds, commodities, forex, ETFs, crypto, IPOs), Economy (inflation, GDP, jobs, trade, tariffs, growth, budgets, tax), Central banks (rates, monetary policy, Fed, ECB, BoE, BIS), Companies (earnings, deals, layoffs, firms) and Regulation (SEC, enforcement, rules, supervision, sanctions). Each category has a word list (`CATEGORY_TERMS`, plus case-sensitive `CATEGORY_ACRONYMS`); the one with the most distinct matches wins and a match in the title counts double. On a tie the source's usual subject wins (`SOURCE_HINT`: Fed, ECB, BoE and BIS to Central banks, SEC to Regulation, OECD to Economy, BBC and CNBC to Markets); a card that matches nothing gets the same hint, and an unknown source gets Markets.
 
-To tune: edit a list or `RELEVANCE_MIN`, run `npm test` (`tests/functions-relevance.test.ts` pins the obvious cases on the saved real feeds), and to see the effect on live feeds read `/api/digest` (cached 30 min). The page only shows the categories the API sends, so adding a category means adding it to `CATEGORIES` in both `categories.ts` and `src/features/newsletter/newsletterMath.ts`, and to the `DigestCategory` type in both type files.
+To tune: edit a list or `RELEVANCE_MIN`, run `npm test` (`tests/functions-relevance.test.ts` pins the obvious cases on the saved real feeds), and to see the effect on live feeds read `/api/digest` (cached 30 min). The page only shows the categories the API sends, so adding a category means adding it to `CATEGORIES` in `categories.ts`, to the `DigestCategory` type in both type files, and to `GROUP_OF` and `CONTEXT` in `functions/_lib/brief.ts`.
 
 **Publishers' terms.** Headlines, short summaries and links belong to their publishers and are shown with a link back. Read each publisher's feed terms before relying on a feed: the BBC and CNBC feeds in particular are aimed at personal, non-commercial use, and the owner decides whether they stay. The Legal page says only that the text comes from public RSS feeds and belongs to the publishers, and lists each source; it makes no claim about any licence. Skipped on purpose because of stricter terms: FT, MarketWatch and the Guardian.
 
@@ -333,11 +336,44 @@ Checking a feed: open `/api/digest` and read `sources`. A source stuck on `error
 
 ## Grok brief
 
-The owner's Grok bot runs inside the Grok app: it has no API and no web address to read. So the owner **pastes the bot's output into the site**, and the newsletter shows it in its own "Grok" section above the news (above the category chips, not affected by them). Everyone can read it; only the owner can publish. This is separate from the optional `GROK_DIGEST_URL` feed above, which stays as it was.
+The ODYXS bot runs inside the Grok app and writes the brief of the last 24 hours. There is no API to read it from, so the text is **sent to the site**, by the owner or by the bot itself, and the site's own AI formats it once. This is separate from the optional `GROK_DIGEST_URL` feed above, which stays as it was.
 
-**What visitors see.** On the Digest tab, a "Grok" panel with the badge "AI-written, posted by the site owner": the latest brief (title, "Posted ...", its items with a muted summary and a "Read more" link for safe links), the line "AI-generated. Informational only. Not financial advice.", and, only if they exist, up to five "Earlier briefs" in a one-open accordion. With no brief (or when Supabase is not set up, or the read fails) visitors see nothing at all and no error.
+### How a brief travels
 
-**How the owner publishes.** Sign in with the owner's Google account (the address in `src/features/discover/profile.ts`, shown by `contactEmail()`), open `/newsletter` and press "Post a Grok brief" at the top of the Grok panel. Paste the bot's output, optionally type a title, check the live preview (the items exactly as visitors will see them, with an item count), then Publish. A signed-in user who is not the owner sees no button. Reading is in memory only (no local storage); a publish or delete refetches.
+1. **Publish**: `POST /api/brief` with `{ "text": "...", "title": "..." }` (`title` is optional, 8000 characters of text at most, 32 KB of body).
+2. **Format** (`functions/_lib/botBrief.ts`): Gemini, then Groq, turns the text into 3 to 5 takeaways and at most 10 stories (group, a headline of at most 9 words, what, why, tickers, sources). The links of the text are taken out and numbered before the model sees it, and the model only cites numbers, so every address and source name on the page comes from the text. A line with a figure that is not in the text, a link, markup or an order to buy or sell is dropped. At most 20 s per provider.
+3. **Store**: the text, the plain items (what the older reader uses) and the formatted brief. The formatted brief goes in the `formatted` column of `grok_briefs` (migration `0008_buy_next.sql`). Before that migration runs, the brief is stored without it and shown as written.
+4. **Read**: `GET /api/brief` returns the newest bot brief of the last 24 h. No AI is called for a visitor, and what is stored is checked again on every read.
+
+| `mode` | What it is |
+|---|---|
+| `editorial` | The bot's brief, formatted. `formatter` is `gemini` or `groq` |
+| `direct` | The bot's text as it was written, in `direct`: formatting failed, no AI key is set, or the `formatted` column does not exist |
+| `ai`, `rules` | The RSS fallback, only when there is no bot brief from the last 24 h, or Supabase is not set up or does not answer |
+
+The scheduled run (every 3 h) keeps the RSS fallback fresh, and makes no AI call while a bot brief is up.
+
+**The owner's door.** `Authorization: Bearer <the owner's Supabase session token>`. The Worker asks Supabase Auth who that is, wants a confirmed address equal to the owner's (`isOwner`) before it calls an AI, and inserts the row with that same token, so row level security decides again. 401 without a valid session, 403 for anyone else. It needs `SUPABASE_URL` and `SUPABASE_ANON_KEY` on the Worker.
+
+**The bot's door (optional).** Set a Worker secret `BRIEF_INGEST_TOKEN` of at least 32 random characters (`openssl rand -hex 32`, then `npx wrangler secret put BRIEF_INGEST_TOKEN`) and bind KV (`MARKET_CACHE`). Then:
+
+```
+curl -X POST https://<your-domain>/api/brief -H "Authorization: Bearer <BRIEF_INGEST_TOKEN>" -H "Content-Type: application/json" -d '{"text":"1. **Fed holds rates**: ... [Reuters](https://...)"}'
+```
+
+Whoever has the token can publish on the page, so treat it like a password and replace it if it leaks. The Worker holds no Supabase service key, so this brief cannot go into the table: it is kept in KV for 24 h, does not appear in "Earlier briefs", and neither the Delete button nor the daily reset removes it (use `npx wrangler kv key delete --binding MARKET_CACHE --remote brief:bot:v1`). Without KV the door answers 503. When both stores hold a brief, the newer one shows.
+
+Limits: 5 requests a minute and 20 an hour per IP, 10 briefs an hour per publisher (in memory, best effort). A new or deleted brief reaches every visitor within about 30 s, and up to about 90 s for one stored in KV; the isolate that published shows it at once.
+
+Not tested live: the formatter and both doors were run against mocks only.
+
+### The Grok section
+
+The newsletter also shows the pasted items in a "Grok" section. Everyone can read it; only the owner can publish.
+
+**What visitors see.** On the Brief tab, a "Grok" panel with the badge "AI-written, posted by the site owner": the latest brief (title, "Posted ...", its items with a muted summary and a "Read more" link for safe links), the line "AI-generated. Informational only. Not financial advice.", and, only if they exist, up to five "Earlier briefs" in a one-open accordion. With no brief (or when Supabase is not set up, or the read fails) visitors see nothing at all and no error.
+
+**How the owner publishes.** Sign in with the owner's Google account (the address in `src/features/discover/profile.ts`, shown by `contactEmail()`), open `/brief` and press "Post a Grok brief" at the top of the Grok panel. Paste the bot's output, optionally type a title, check the live preview (the items exactly as visitors will see them, with an item count), then Publish. A signed-in user who is not the owner sees no button. Reading is in memory only (no local storage); a publish or delete refetches.
 
 **Formats the parser accepts** (`src/features/newsletter/grokBrief.ts`, pure and tested in `tests/grok-brief.test.ts`):
 
@@ -359,7 +395,7 @@ The owner's Grok bot runs inside the Grok app: it has no API and no web address 
 
 ## Ask AI
 
-The newsletter page has an Ask AI button in the digest header and three answer cards under it (one open at a time). Typing a question and pressing Enter (or the send button), picking a suggestion, or opening a starter card sends `POST /api/ask` with `{ question, context }`: the question plus, once the digest has loaded, up to eight of its newest headlines (title and source only). The answer shows as plain text in a card, with the line "AI-generated. Informational only. Not financial advice." A new question aborts the one in flight, and a late answer to an older question is ignored. Nothing is stored, on the server or in the browser.
+The Daily Brief page (`/brief`) has an "Ask AI" pill at the top of the brief and three answer cards under the stories (one open at a time). Typing a question and pressing Enter (or the send button), picking a suggestion, or opening a starter card sends `POST /api/ask` with `{ question, tickers? }`: the question plus, for a signed-in user, up to 20 ticker symbols (no quantities or amounts; checked by a strict pattern on the server). No news text is accepted from the client: the server adds the headlines of its cached daily brief, when there is one. The answer shows as plain text in a card, with the line "AI-generated. Informational only. Not financial advice." A new question aborts the one in flight, and a late answer to an older question is ignored. Nothing is stored, on the server or in the browser.
 
 Server side (`functions/api/ask.ts`, `functions/_lib/ask.ts`):
 
@@ -411,9 +447,15 @@ Honest limits: this is a fair-use cap, not a security boundary. One successful c
 
 Development: `/dev/dashboard` has a select "AI check answer" that fakes the endpoint in memory (answers after 1.5 s or 8 s, already answered today, 429 used, 429 too many, 401, 502, 503), so every state can be seen without Supabase. It is development only and not in the production build.
 
+### Stress test
+
+`POST /api/stress-test` (`functions/api/stress-test.ts`, `functions/_lib/stressTest.ts`) gives 2 or 3 reasons for and 2 or 3 against one idea of the Buy Next queue, plus one calm verdict line. Signed-in users only (Supabase session token, checked with Supabase Auth), same origin, 4 KB, 5 a minute and 20 an hour per IP and 6 an hour per user. Nothing is stored.
+
+The request (`StressTestRequest` in `src/lib/apiTypes.ts`) holds a ticker, percentages, scores and at most 3 headlines. Any other field is a 400, so an amount of money cannot be sent by mistake. The answer is checked line by line: a figure that was not sent (as given or rounded), "buy", "sell", "you should", a price prediction, a link or markup drops the line. When fewer than two reasons are left on a side, or the verdict falls, the next provider is tried (12 s each), then the answer is a 502. The check is on words and digits: it cannot tell whether a given figure is attached to the right thing. Run against mocks only.
+
 ## Deployment (Cloudflare Workers)
 
-The site deploys as one Cloudflare **Worker with static assets**: `wrangler.toml` points `main` at `functions/entry.ts` (answers `/api/*`) and `assets.directory` at `dist` (everything else, with `index.html` as the single-page-app fallback, so `/dashboard` and `/savings` work on a direct visit or refresh). Create a Workers project from the Git repository (Workers & Pages, Create, Connect to Git), then:
+The site deploys as one Cloudflare **Worker with static assets**: `wrangler.toml` points `main` at `functions/entry.ts` (answers `/api/*`) and `assets.directory` at `dist`. A path that matches no file also reaches `functions/entry.ts`: it returns `index.html` with 200 for the pages listed in `src/lib/pages.ts` (so `/dashboard` and `/savings` work on a direct visit or refresh) and with 404 for anything else. Add a new page to that list. Create a Workers project from the Git repository (Workers & Pages, Create, Connect to Git), then:
 
 | Setting | Value |
 |---|---|
@@ -421,8 +463,8 @@ The site deploys as one Cloudflare **Worker with static assets**: `wrangler.toml
 | Deploy command | `npx wrangler deploy` (the default for a Workers project) |
 | Worker name | Must match `name` in `wrangler.toml` (`financial-hub`), or the build warns and may fail |
 | Build variables (the project's build settings) | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. These are inlined at build time, so redeploy after changing them |
-| Runtime secrets (the Worker's Variables and Secrets, type Secret) | Any of `FINNHUB_API_KEY`, `TWELVE_DATA_API_KEY`, `X_BEARER_TOKEN`, `GROK_DIGEST_URL`, `X_RSS_URLS`, `X_CASHTAGS`, `IMF_RSS_URL`, `OECD_RSS_URL`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `GEMINI_MODEL`, `GROQ_MODEL` |
-| Runtime variables (type Text) for the daily AI risk check | `SUPABASE_URL` and `SUPABASE_ANON_KEY`: the same public values as the two `VITE_` build variables, set again on the Worker because the build variables only reach the browser bundle |
+| Runtime secrets (the Worker's Variables and Secrets, type Secret) | Any of `FINNHUB_API_KEY`, `TWELVE_DATA_API_KEY`, `X_BEARER_TOKEN`, `GROK_DIGEST_URL`, `X_RSS_URLS`, `X_CASHTAGS`, `IMF_RSS_URL`, `OECD_RSS_URL`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `GEMINI_MODEL`, `GROQ_MODEL`, `BRIEF_INGEST_TOKEN` (at least 32 characters, only if the bot publishes by itself) |
+| Runtime variables (type Text) for the daily AI risk check, the stress test and the bot brief | `SUPABASE_URL` and `SUPABASE_ANON_KEY`: the same public values as the two `VITE_` build variables, set again on the Worker because the build variables only reach the browser bundle |
 | KV (optional) | Create it with `wrangler kv namespace create MARKET_CACHE`, then uncomment the `[[kv_namespaces]]` block in `wrangler.toml` and paste the id. Without it the cache is in memory only |
 
 Direct upload also works: `npm run build`, then `npx wrangler deploy`. `npx wrangler deploy --dry-run` checks the config without uploading.
@@ -436,7 +478,7 @@ After deploying, open `/api/health`, `/api/digest` and `/api/recommendations?reg
 Sign-in is Google only for now: the email-code option is built but switched off by `EMAIL_LOGIN = false` in `src/features/auth/authErrors.ts`. Steps 5 to 8 below (email OTP, templates, code length, rate limits) are needed only when you switch it on, which also needs custom SMTP so the templates can be edited, and the Legal text in `LegalPage.tsx` set back to mention the code. Google sign-in runs through Supabase. Without the two `VITE_` variables the site still runs: the Sign in button opens a dialog that says sign-in is not set up yet (every action disabled) and `/dashboard` says sign-in is not configured. To see every state of the sign-in block without Supabase, run `npm run dev` and open `/dev/login` (fake handlers, the code `123456` works, development only and absent from the production build).
 
 1. Create a project at supabase.com.
-2. Run `supabase/migrations/0001_init.sql` in the SQL editor (or `supabase db push`). It creates three tables (`user_settings`, `portfolio_positions`, `watchlist_items`) with row level security on. Then run `supabase/migrations/0003_grants.sql`, which grants signed-in users access to the three tables (without it every request fails with "permission denied for table portfolio_positions", because newer Supabase projects do not grant API access to new tables by default; row level security still limits each user to their own rows). Then run `supabase/migrations/0002_currencies.sql`, which widens the `user_settings.currency` check from 5 to the 15 supported currencies (run it on existing projects too; without it, saving one of the ten new currencies fails and the choice only stays in the browser). Then run `supabase/migrations/0004_grok_briefs.sql` **once** in the SQL editor: it creates the `grok_briefs` table for the newsletter's Grok section (row level security on; everyone can read, only the owner's email can insert, update or delete) and grants API access (select to `anon` and `authenticated`, writes to `authenticated`). Without it the Grok section stays hidden for visitors and the owner's Post button fails with a friendly error. It is safe to run more than once. See [Grok brief](#grok-brief). Then run `supabase/migrations/0006_risk_ai_runs.sql` once for the daily AI risk check: it creates `risk_ai_runs` (one row per user per Paris day, primary key `(user_id, run_on)`), turns on row level security with select and insert of own rows only (no update or delete policy), and grants `select, insert` to `authenticated` only. Without it the check answers 503. Rows older than 30 days can be purged with the optional pg_cron line in its comments (the file schedules nothing). See [Risk check and the daily AI check](#risk-check-and-the-daily-ai-check).
+2. Run `supabase/migrations/0001_init.sql` in the SQL editor (or `supabase db push`). It creates three tables (`user_settings`, `portfolio_positions`, `watchlist_items`) with row level security on. Then run `supabase/migrations/0003_grants.sql`, which grants signed-in users access to the three tables (without it every request fails with "permission denied for table portfolio_positions", because newer Supabase projects do not grant API access to new tables by default; row level security still limits each user to their own rows). Then run `supabase/migrations/0002_currencies.sql`, which widens the `user_settings.currency` check from 5 to the 15 supported currencies (run it on existing projects too; without it, saving one of the ten new currencies fails and the choice only stays in the browser). Then run `supabase/migrations/0004_grok_briefs.sql` **once** in the SQL editor: it creates the `grok_briefs` table for the newsletter's Grok section (row level security on; everyone can read, only the owner's email can insert, update or delete) and grants API access (select to `anon` and `authenticated`, writes to `authenticated`). Without it the Grok section stays hidden for visitors and the owner's Post button fails with a friendly error. It is safe to run more than once. See [Grok brief](#grok-brief). Then run `supabase/migrations/0006_risk_ai_runs.sql` once for the daily AI risk check: it creates `risk_ai_runs` (one row per user per Paris day, primary key `(user_id, run_on)`), turns on row level security with select and insert of own rows only (no update or delete policy), and grants `select, insert` to `authenticated` only. Without it the check answers 503. Rows older than 30 days can be purged with the optional pg_cron line in its comments (the file schedules nothing). See [Risk check and the daily AI check](#risk-check-and-the-daily-ai-check). Then run `supabase/migrations/0007_plan_cash.sql` once: it creates `user_plan` (one row per user: cash balance and savings plan inputs; own rows only, grants to `authenticated` only) and adds `fees` and `asset_type` to `portfolio_positions`. Without it positions work as before, and the cash, fees and type controls say they are not available yet. It is safe to run more than once. Then run `supabase/migrations/0008_buy_next.sql` once, after 0007: it creates `buy_next` and `month_log` (own rows only, grants to `authenticated` only) and adds `target_price` to `watchlist_items`, `note` to `portfolio_positions` and `formatted` to `grok_briefs`. Without it the Buy Next list, target prices, notes and the monthly log say they are not available yet, and the rest works as before. It is safe to run more than once.
 3. Enable Google: in Google Cloud Console create an OAuth client (type Web application). Its authorised redirect URI is the callback URL shown in the Supabase dashboard under Authentication, Providers, Google. Paste the client ID and secret into that provider page.
 4. In Supabase, Authentication, URL Configuration: set Site URL to your production domain and add redirect URLs `http://localhost:5173/dashboard` and `https://<your-production-domain>/dashboard`. These are for Google (and the link in the email templates); the code flow does not redirect.
 5. Enable the email code: Authentication, Sign In / Providers, Email. Keep the provider on and turn on **Enable email OTP** (wording varies by dashboard version; the setting is the one that sends a code instead of only a link). The block calls `signInWithOtp` with `shouldCreateUser: true`, so a new address creates an account, and `verifyOtp` with type `email`.
@@ -444,6 +486,8 @@ Sign-in is Google only for now: the email-code option is built but switched off 
 7. Code length and expiry: the block accepts exactly 6 digits, which is Supabase's default, so leave the length at 6 (the OTP length setting under Authentication, Sign In / Providers, Email, where your dashboard version shows it; any other length and the block would never verify). Leave the expiry at the default or shorten it (OTP expiration, in seconds; the default is 3600, a few minutes is plenty).
 8. Rate limits to know: Supabase limits how often a code can be requested for one address (the default minimum interval is 60 seconds) and how many emails the project sends per hour (very low on the built-in mailer; configure custom SMTP under Authentication, SMTP Settings before real use). The block's Resend button unlocks after 30 seconds; if your project interval is longer, a too-early resend shows the "Too many tries" message, so raise the interval's tolerance or keep them in step. Verification attempts are rate limited too. The block shows the same fixed messages for every failure and never repeats the server's text.
 9. Put the project URL and anon key in `.env` (local) and in the Pages build variables (production): `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. For the daily AI risk check, also set the same two values as Worker runtime variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` (in `.dev.vars` locally).
+
+**Once a year.** Two hand-checked tables age: the Fed, ECB and US inflation dates in `src/lib/macroDates.ts` (the calendar shows no macro dates after the last one) and the fund weights in `src/features/plan/fundLookThrough.ts` (each has its source and date). Refresh both from the sources named in the files.
 
 The anon key is public by design and ships in the browser bundle. Row level security is what protects the data: each user can only read and write rows with their own `user_id`, and the anon role gets no access. Never put a `service_role` key in this repo, in `.env` for the browser, or in any `VITE_` variable. Adding a currency means a new entry in `src/lib/currency.ts` (keep rows of five: the pager shows five per page), a new migration widening the `user_settings` check constraint, and `functions/_lib/currencies.ts` (the `/api/fx` allow list). A test fails when the client and server lists drift.
 
@@ -463,7 +507,7 @@ Check these now and then (monthly is a reasonable rhythm), and after any provide
 - [ ] Supabase: the free project may pause when inactive; confirm sign-in still works (Google and an email code, including that the email templates still contain `{{ .Token }}`) and the Google OAuth client and redirect URLs are unchanged.
 - [ ] Rule ids: after changing `rules.ts`, update `src/features/dashboard/ruleLabel.ts`.
 - [ ] Daily AI risk check: run it once on `/dashboard` after changing Supabase or AI keys; a reload must show the same answer and "Come back tomorrow".
-- [ ] Ask AI: ask one question on `/newsletter` after a deploy. A steady "unavailable" means a revoked key or a retired model id (set `GEMINI_MODEL` or `GROQ_MODEL`). Re-read both providers' free-tier terms, they can change.
+- [ ] Ask AI: ask one question on `/brief` after a deploy. A steady "unavailable" means a revoked key or a retired model id (set `GEMINI_MODEL` or `GROQ_MODEL`). Re-read both providers' free-tier terms, they can change.
 
 ## Known limitations
 

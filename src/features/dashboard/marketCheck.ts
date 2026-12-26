@@ -2,7 +2,7 @@
 // plausible against the close of that day, and the texts shown. No DOM, no fetch (data/useMarketCheck.ts does the requests).
 // A convenience for the person typing, not a security control: the database is written straight from the browser.
 import type { HistoryPoint, HistoryRange, QuotesResponse } from '../../lib/apiTypes';
-import { CURRENCIES } from '../../lib/currency';
+import { CURRENCIES, maskMoney } from '../../lib/currency';
 import { rangeStart } from '../../lib/portfolioSeries';
 import { fullDate } from './evolutionMath';
 
@@ -49,12 +49,12 @@ export const bandFor = (range: HistoryRange): number => (range === '5y' ? 40 : 2
 
 export const deviationPct = (entered: number, close: number): number => (Math.abs(entered - close) / close) * 100;
 
-type PriceInput = { symbol: string; currency: string; points: HistoryPoint[]; range: HistoryRange; buyDate: string; price: number };
+type PriceInput = { symbol: string; currency: string; points: HistoryPoint[]; range: HistoryRange; buyDate: string; price: number; hidden?: boolean };
 
 // the soft warning text, or null when the price is within the band or the check cannot be made (date before the listing, unusable data)
-export const priceWarning = ({ symbol, currency, points, range, buyDate, price }: PriceInput): string | null => {
+export const priceWarning = ({ symbol, currency, points, range, buyDate, price, hidden = false }: PriceInput): string | null => {
   const hit = closeOnOrBefore(points, buyDate);
   if (!hit || !(hit.c > 0) || !Number.isFinite(price)) return null;
   if (!(deviationPct(price, hit.c) > bandFor(range))) return null;
-  return `On ${fullDate(buyDate, 'en-GB')} ${symbol} closed at ${amountText(hit.c, currency)}. You entered ${amountText(price, currency)}. Check the price and date.`;
+  return `On ${fullDate(buyDate, 'en-GB')} ${symbol} closed at ${amountText(hit.c, currency)}. You entered ${hidden ? maskMoney(price, currency) : amountText(price, currency)}. Check the price and date.`;
 };

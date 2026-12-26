@@ -2,7 +2,7 @@
 // from profile.ts. External links open in a new tab with noopener; mailto links do not.
 import portrait from '../../assets/portrait.jpg';
 import { Pill } from '../../components/Pill';
-import { Icon } from './icons';
+import { Icon } from '../../components/icons';
 import { PHOTO_SIZE, PROFILE } from './profile';
 import type { ProfileLink } from './profile';
 

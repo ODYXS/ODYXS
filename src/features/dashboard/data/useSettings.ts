@@ -1,5 +1,5 @@
 // Display-currency preference. Signed in: user_settings row (RLS-scoped). Mirrored to localStorage 'fh-currency' (the fallback) only once the visitor
-// has allowed preference storage in the cookie consent; declining or revoking removes it (consentStore). Reads are always allowed.
+// has allowed preference storage in the cookie consent; declining or revoking removes it (consentStore). Reads need the same consent.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_CURRENCY, isCurrencyCode } from '../../../lib/currency';
 import type { CurrencyCode } from '../../../lib/currency';
@@ -8,6 +8,7 @@ import { useAuth } from '../../auth/useAuth';
 import { canStorePreferences, CURRENCY_KEY as KEY, getConsent, useConsent } from '../../cookies/consentStore';
 
 const readLocal = (): CurrencyCode => {
+  if (!canStorePreferences(getConsent())) return DEFAULT_CURRENCY;
   try {
     const v = localStorage.getItem(KEY);
     return isCurrencyCode(v) ? v : DEFAULT_CURRENCY;

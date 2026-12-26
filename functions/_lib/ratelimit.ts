@@ -4,6 +4,8 @@
 // Profiles (up to 25 Finnhub calls each, on a free plan of about 60 a minute): 10 a minute on their own counter.
 // Ask AI (it spends model quota): 5 a minute and 30 an hour, counted separately.
 // Daily AI risk check (model quota too): 5 a minute and 20 an hour per IP, plus 6 an hour per signed-in user, each on its own counter.
+// Stress test (model quota): the same three limits on their own counters.
+// Publishing a brief (model quota, and it caps guesses at the ingest token): 5 a minute and 20 an hour per IP, 10 an hour per publisher.
 import { errorJson } from './http';
 
 type Window = { limit: number; ms: number; hits: Map<string, { count: number; resetAt: number }> };
@@ -17,8 +19,14 @@ const ASK_HOUR = windowOf(30, 3_600_000);
 const RISK_MINUTE = windowOf(5, 60_000);
 const RISK_HOUR = windowOf(20, 3_600_000);
 const RISK_USER = windowOf(6, 3_600_000);
+const STRESS_MINUTE = windowOf(5, 60_000);
+const STRESS_HOUR = windowOf(20, 3_600_000);
+const STRESS_USER = windowOf(6, 3_600_000);
+const PUBLISH_MINUTE = windowOf(5, 60_000);
+const PUBLISH_HOUR = windowOf(20, 3_600_000);
+const PUBLISHER = windowOf(10, 3_600_000);
 
-export const clearRateLimit = () => [DATA, SEARCH, PROFILES, ASK_MINUTE, ASK_HOUR, RISK_MINUTE, RISK_HOUR, RISK_USER].forEach((w) => w.hits.clear());
+export const clearRateLimit = () => [DATA, SEARCH, PROFILES, ASK_MINUTE, ASK_HOUR, RISK_MINUTE, RISK_HOUR, RISK_USER, STRESS_MINUTE, STRESS_HOUR, STRESS_USER, PUBLISH_MINUTE, PUBLISH_HOUR, PUBLISHER].forEach((w) => w.hits.clear());
 
 const clientIp = (request: Request) => request.headers.get('CF-Connecting-IP') ?? 'unknown';
 
@@ -51,4 +59,9 @@ export const searchRateLimited = (request: Request, now = Date.now()): Response 
 export const riskAdviceRateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [RISK_MINUTE, RISK_HOUR], now);
 // keyed by the user id Supabase returned, never by anything the request claims
 export const riskUserRateLimited = (userId: string, now = Date.now()): Response | null => limitedKey(userId, [RISK_USER], now);
+export const stressRateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [STRESS_MINUTE, STRESS_HOUR], now);
+export const stressUserRateLimited = (userId: string, now = Date.now()): Response | null => limitedKey(userId, [STRESS_USER], now);
+export const publishRateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [PUBLISH_MINUTE, PUBLISH_HOUR], now);
+// publisher: the owner's user id from Supabase, or 'bot' for the ingest token
+export const publisherRateLimited = (publisher: string, now = Date.now()): Response | null => limitedKey(publisher, [PUBLISHER], now);
 export const profilesRateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [PROFILES], now);

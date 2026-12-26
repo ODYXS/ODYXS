@@ -65,6 +65,24 @@ describe('portfolioSeries', () => {
     expect(s.approximations).toEqual(['Prices are daily closes.']);
   });
 
+  it('starts when every held position has a close, so a holiday on one exchange is not read as a purchase', () => {
+    const mc = hist('MC.PA', 'EUR', [['2025-12-24', 400], ['2025-12-29', 404], ['2026-12-24', 440]]);
+    const us = hist('AAPL', 'USD', [['2025-12-26', 250], ['2025-12-29', 250], ['2026-12-24', 275]]);
+    const held = [position({ quantity: 4, buy_price: 100, buy_date: '2024-03-04' }), position({ ticker: 'MC.PA', region: 'EU', currency: 'EUR', quantity: 2, buy_price: 300, buy_date: '2024-06-10' })];
+    const s = run({ displayCurrency: 'EUR', positions: held, histories: { AAPL: us, 'MC.PA': mc } });
+    // AAPL 4 x 250 / 1.25 = 800, MC.PA 2 x 400 (last close carried) = 800
+    expect(s.points[0]).toEqual({ t: '2025-12-26', value: 1600, invested: 920 });
+    expect(s.points.every((p) => p.invested === 920)).toBe(true);
+    expect(s.points.at(-1)!.value).toBe(1760); // +10% over the year, not more
+  });
+
+  it('keeps the early part of the line when one history starts much later', () => {
+    const late = hist('NEW', 'USD', [['2026-06-01', 10], ['2026-06-02', 11]]);
+    const early = hist('AAPL', 'USD', [['2026-01-05', 110], ['2026-06-02', 130]]);
+    const s = run({ positions: [position({ buy_date: '2024-01-01' }), position({ ticker: 'NEW', buy_date: '2024-01-01' })], histories: { AAPL: early, NEW: late } });
+    expect(s.firstDate).toBe('2026-01-05');
+  });
+
   it('converts two currencies with the current rates (EUR display, USD at 1.25 per EUR)', () => {
     const mc = hist('MC.PA', 'EUR', [['2026-01-05', 400], ['2026-01-06', 410], ['2026-01-07', 420]]);
     const s = run({
@@ -114,7 +132,7 @@ describe('portfolioSeries', () => {
       histories: { AAPL: us, 'MC.PA': mc },
     });
     expect(s.points.map((p) => [p.t, p.value, p.invested])).toEqual([
-      ['2026-01-05', 110, 100], // MC.PA has no close yet: not back-filled, and not in invested either
+      // no 5 January: MC.PA is already held but has no close yet. It is not back-filled, and a part of the portfolio is not shown as the whole
       ['2026-01-06', 520, 490],
       ['2026-01-07', 530, 490], // MC.PA carried from the 6th
       ['2026-01-08', 550, 490],
@@ -145,7 +163,7 @@ describe('portfolioSeries', () => {
   });
 
   it('answers an empty series for no positions, no histories, or only stale positions', () => {
-    const empty = { points: [], staleSymbols: [], firstDate: null, approximations: [] };
+    const empty = { points: [], staleSymbols: [], firstDate: null, approximations: [], fromPurchase: false };
     expect(run({})).toEqual(empty);
     expect(run({ positions: [position()] })).toEqual({ ...empty, staleSymbols: ['AAPL'] });
     expect(run({ positions: [position()], histories: { AAPL: hist('AAPL', 'USD', []) } })).toEqual({ ...empty, staleSymbols: ['AAPL'] });

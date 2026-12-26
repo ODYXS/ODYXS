@@ -3,6 +3,7 @@
 // the shapes MORPH: one requestAnimationFrame loop eases the numbers and writes `d` and positions straight to the DOM, so React does not re-render per frame.
 // The crosshair, dots and tooltip glide to the active point. Mouse scrubs on hover, touch and pen drag with pointer capture, the plot is one slider for the keyboard.
 // Accessible by figure label, a hidden summary and a hidden data table; the SVG and tooltip are aria-hidden. Reduced motion: everything jumps, nothing pulses.
+// A point may leave a series out (history next to a projection): that series has a gap there, never a zero.
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, FocusEvent, KeyboardEvent, PointerEvent } from 'react';
 import './lineChart.css';
@@ -10,7 +11,7 @@ import { curvePath, easeOutCubic, flattenValues, lerp, lerpValues, nearestIndex,
 import type { Curve, Pt } from './chartMath';
 
 export type LinePoint = { key: string | number; label: string; axisLabel?: string; values: Record<string, number> };
-export type LineSeries = { key: string; label: string; color?: string; dashed?: boolean; area?: boolean };
+export type LineSeries = { key: string; label: string; color?: string; dashed?: boolean | 'dot'; area?: boolean };
 
 export type LineChartProps = {
   data: readonly LinePoint[];
@@ -31,6 +32,7 @@ export type LineChartProps = {
   categoryLabel?: string; // header of the first column of the hidden data table
   curve?: Curve;
   zeroBase?: boolean; // the value axis always includes 0 (default: fit the data)
+  tipExtra?: (datum: LinePoint) => { label: string; value: string } | null; // one derived figure under the series rows, also read out
 };
 
 type Frame = { values: number[][]; vis: number[]; lo: number; hi: number };
@@ -53,7 +55,8 @@ const lerpFrame = (a: Frame, b: Frame, t: number): Frame => ({
   lo: lerp(a.lo, b.lo, t),
   hi: lerp(a.hi, b.hi, t),
 });
-const sameNums = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+const sameNums = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
+const dashAttr = (dashed: LineSeries['dashed']) => (dashed === 'dot' ? 'dot' : dashed ? '' : undefined);
 const sameTarget = (a: Target, b: Target) => a.lo === b.lo && a.hi === b.hi && sameNums(a.vis, b.vis) && a.values.length === b.values.length && a.values.every((v, i) => sameNums(v, b.values[i]));
 
 type Els = {
@@ -68,7 +71,7 @@ type Els = {
 
 export const LineChart = ({
   data, series, label, unit, height = 220, fill = false, formatValue, formatTick, hiddenSeries, defaultHiddenSeries, onHiddenSeriesChange, onActiveChange,
-  loading = false, emptyLabel = 'No data for this range', legend = true, categoryLabel = 'Date', curve = 'smooth', zeroBase = false,
+  loading = false, emptyLabel = 'No data for this range', legend = true, categoryLabel = 'Date', curve = 'smooth', zeroBase = false, tipExtra,
 }: LineChartProps) => {
   const uid = useId().replace(/:/g, '');
   const root = useRef<HTMLElement>(null);
@@ -98,10 +101,10 @@ export const LineChart = ({
 
   // the value targets: what the chart is heading to (the drawn frame eases there)
   const target = useMemo<Target>(() => {
-    const values = series.map((s) => data.map((d) => d.values[s.key] ?? 0));
+    const values = series.map((s) => data.map((d) => d.values[s.key] ?? NaN));
     const vis = series.map((s) => (hidden.includes(s.key) ? 0 : 1));
     const live = values.filter((_, i) => vis[i] === 1);
-    const pool = (live.length ? live : values).flat();
+    const pool = (live.length ? live : values).flat().filter(Number.isFinite);
     const lo = pool.length ? Math.min(...pool, ...(zeroBase ? [0] : [])) : 0;
     const hi = pool.length ? Math.max(...pool, ...(zeroBase ? [0] : [])) : 1;
     const ticks = niceTicks(lo, hi);
@@ -137,7 +140,7 @@ export const LineChart = ({
     const base = Y(d.lo);
     d.values.forEach((vals, s) => {
       const flat = flattenValues(vals, d.lo, d.vis[s]);
-      const pts = flat.map((v, i): Pt => [X(i, flat.length), Y(v)]);
+      const pts = flat.map((v, i): Pt => [X(i, flat.length), Y(v)]).filter((pt) => Number.isFinite(pt[1]));
       const line = curvePath(pts, m.curve);
       e.lines[s]?.setAttribute('d', line);
       e.areas[s]?.setAttribute('d', pts.length > 1 ? `${line}L${pts[pts.length - 1][0]},${base}L${pts[0][0]},${base}Z` : '');
@@ -145,9 +148,10 @@ export const LineChart = ({
       if (g) g.style.opacity = String(d.vis[s]);
       const dot = e.dots[s];
       if (dot) {
+        const v = valueAt(flat, c.x);
         dot.setAttribute('cx', String(X(c.x, flat.length)));
-        dot.setAttribute('cy', String(Y(valueAt(flat, c.x))));
-        dot.style.opacity = String(d.vis[s]);
+        if (Number.isFinite(v)) dot.setAttribute('cy', String(Y(v)));
+        dot.style.opacity = String(Number.isFinite(v) ? d.vis[s] : 0);
       }
     });
     e.ticks.forEach((g, t) => g.setAttribute('transform', `translate(0 ${Y(t)})`));
@@ -314,13 +318,18 @@ export const LineChart = ({
     onHiddenSeriesChange?.(next);
   };
 
-  const valueText = point ? `${point.label}: ${shownSeries.map((s) => `${s.label} ${fmt(point.values[s.key] ?? 0, s.key)}`).join(', ')}` : label;
+  const read = (d: LinePoint) => shownSeries.filter((s) => d.values[s.key] !== undefined).map((s) => `${s.label} ${fmt(d.values[s.key], s.key)}`).join(', ');
+  const extra = point && tipExtra?.(point);
+  const valueText = point ? `${point.label}: ${read(point)}${extra ? `, ${extra.label} ${extra.value}` : ''}` : label;
   const summary = hasData
-    ? `${label}. ${n} points from ${data[0].label} to ${data[last].label}.${unit ? ` Values in ${unit}.` : ''} Latest, ${data[last].label}: ${shownSeries.map((s) => `${s.label} ${fmt(data[last].values[s.key] ?? 0, s.key)}`).join(', ')}.`
+    ? `${label}. ${n} points from ${data[0].label} to ${data[last].label}.${unit ? ` Values in ${unit}.` : ''} Latest, ${data[last].label}: ${read(data[last])}.`
     : `${label}. ${loading ? 'Loading.' : emptyLabel}`;
-  const labelIdx = useMemo(() => thinLabels(n, plotW), [n, plotW]);
+  // long labels (a date with its year) need more room between two ticks
+  const labelChars = Math.max(0, ...data.map((d) => (d.axisLabel ?? d.label).length));
+  const labelIdx = useMemo(() => thinLabels(n, plotW, Math.max(76, labelChars * 7 + 24)), [n, plotW, labelChars]);
   const ticks = [...target.ticks, ...ghost.filter((t) => !target.ticks.includes(t))];
   const tipPoint = data[shown];
+  const tipFigure = tipPoint && tipExtra?.(tipPoint);
 
   return (
     <figure ref={root} className="lc" data-fill={fill ? '' : undefined} data-loading={loading ? '' : undefined} aria-label={label} aria-describedby={`${uid}-sum`} style={{ '--lc-h': `${height}px` } as CSSProperties}>
@@ -378,7 +387,7 @@ export const LineChart = ({
                   {series.map((s, i) => (
                     <g key={s.key} ref={(el) => { els.current.groups[i] = el; }}>
                       {(s.area ?? i === 0) && <path className="lc-area" ref={(el) => { els.current.areas[i] = el; }} fill={`url(#${uid}-g${i})`} />}
-                      <path className="lc-line" ref={(el) => { els.current.lines[i] = el; }} style={{ '--c': colorOf(i) } as CSSProperties} data-dashed={s.dashed ? '' : undefined} pathLength={s.dashed ? undefined : 1} />
+                      <path className="lc-line" ref={(el) => { els.current.lines[i] = el; }} style={{ '--c': colorOf(i) } as CSSProperties} data-dashed={dashAttr(s.dashed)} pathLength={s.dashed ? undefined : 1} />
                     </g>
                   ))}
                 </g>
@@ -397,13 +406,19 @@ export const LineChart = ({
         {hasData && tipPoint && (
           <div className="lc-tip" ref={(el) => { els.current.tip = el; }} aria-hidden="true">
             <b className="lc-tip-h">{tipPoint.label}</b>
-            {series.map((s, i) => !hidden.includes(s.key) && (
+            {series.map((s, i) => !hidden.includes(s.key) && tipPoint.values[s.key] !== undefined && (
               <div key={s.key} className="lc-tip-row">
-                <i className="lc-sw" style={{ '--c': colorOf(i) } as CSSProperties} data-dashed={s.dashed ? '' : undefined} />
+                <i className="lc-sw" style={{ '--c': colorOf(i) } as CSSProperties} data-dashed={dashAttr(s.dashed)} />
                 <span>{s.label}</span>
-                <b>{fmt(tipPoint.values[s.key] ?? 0, s.key)}</b>
+                <b>{fmt(tipPoint.values[s.key], s.key)}</b>
               </div>
             ))}
+            {tipFigure && (
+              <div className="lc-tip-row">
+                <span>{tipFigure.label}</span>
+                <b>{tipFigure.value}</b>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -413,7 +428,7 @@ export const LineChart = ({
           {series.map((s, i) => (
             <li key={s.key}>
               <button type="button" className="lc-chip" aria-pressed={!hidden.includes(s.key)} onClick={() => toggle(s.key)}>
-                <i className="lc-sw" style={{ '--c': colorOf(i) } as CSSProperties} data-dashed={s.dashed ? '' : undefined} aria-hidden="true" />
+                <i className="lc-sw" style={{ '--c': colorOf(i) } as CSSProperties} data-dashed={dashAttr(s.dashed)} aria-hidden="true" />
                 {s.label}
               </button>
             </li>
@@ -423,17 +438,19 @@ export const LineChart = ({
 
       <p id={`${uid}-sum`} className="sr">{summary}</p>
       {hasData && (
-        <table className="sr">
-          <caption>{label}</caption>
-          <thead>
-            <tr><th scope="col">{categoryLabel}</th>{series.map((s) => <th key={s.key} scope="col">{s.label}</th>)}</tr>
-          </thead>
-          <tbody>
-            {data.map((d) => (
-              <tr key={d.key}><th scope="row">{d.label}</th>{series.map((s) => <td key={s.key}>{fmt(d.values[s.key] ?? 0, s.key)}</td>)}</tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="sr">
+          <table>
+            <caption>{label}</caption>
+            <thead>
+              <tr><th scope="col">{categoryLabel}</th>{series.map((s) => <th key={s.key} scope="col">{s.label}</th>)}</tr>
+            </thead>
+            <tbody>
+              {data.map((d) => (
+                <tr key={d.key}><th scope="row">{d.label}</th>{series.map((s) => <td key={s.key}>{d.values[s.key] === undefined ? '' : fmt(d.values[s.key], s.key)}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <span className="sr" role="status" aria-live="polite">{loading ? 'Loading' : ''}</span>
     </figure>

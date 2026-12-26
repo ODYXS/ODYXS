@@ -1,4 +1,5 @@
 // Live quotes from /api/quotes: chunked (25 max), de-duplicated, polled, paused while the tab is hidden, aborted on change or unmount.
+// Not enabled: no request at all, and the quotes already there stay.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Quote, QuoteError, QuotesResponse } from '../../../lib/apiTypes';
 import { apiFetch } from './apiFetch';
@@ -16,7 +17,7 @@ export const chunk = <T,>(items: T[], size: number): T[][] => {
   return out;
 };
 
-export const useLiveQuotes = (symbols: string[], intervalMs = 60000) => {
+export const useLiveQuotes = (symbols: string[], enabled = true, intervalMs = 60000) => {
   const key = normaliseSymbols(symbols).join(',');
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
   const [errors, setErrors] = useState<QuoteError[]>([]);
@@ -30,9 +31,9 @@ export const useLiveQuotes = (symbols: string[], intervalMs = 60000) => {
       setQuotes({});
       setErrors([]);
       setStatus('idle');
-      runRef.current = () => undefined;
       return;
     }
+    if (!enabled) return;
     let ctrl: AbortController | null = null;
 
     const run = () => {
@@ -80,11 +81,12 @@ export const useLiveQuotes = (symbols: string[], intervalMs = 60000) => {
     const id = setInterval(run, intervalMs);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      runRef.current = () => undefined;
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVisible);
       ctrl?.abort();
     };
-  }, [key, intervalMs]);
+  }, [key, enabled, intervalMs]);
 
   const refresh = useCallback(() => runRef.current(), []);
 

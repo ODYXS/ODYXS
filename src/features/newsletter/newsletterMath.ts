@@ -1,6 +1,6 @@
-// Pure helpers for the newsletter page: tolerant parsing of feed data, relative and absolute times, source counts, earnings windows,
+// Pure helpers for the Daily Brief page: tolerant parsing of earnings rows, relative and absolute times, earnings windows,
 // grouping by date and hour labels. Nothing here touches the DOM or the network.
-import type { DigestCard, DigestCategory, DigestSource, EarningsEvent, EarningsHour } from '../../lib/apiTypes';
+import type { EarningsEvent, EarningsHour } from '../../lib/apiTypes';
 import { regionOfTicker } from '../../lib/portfolio';
 import { localToday } from '../dashboard/dashboardMath';
 
@@ -8,28 +8,6 @@ const LOCALE = 'en-GB'; // the UI copy is English; fixed so times read the same 
 export const UNKNOWN_DATE = 'date unknown';
 
 const isStr = (v: unknown): v is string => typeof v === 'string';
-const SOURCE_ID = /^[a-z0-9-]{1,24}$/; // table ids from the server (fed, ecb, ...); anything else is dropped
-const STATUSES = ['ok', 'skipped', 'error'];
-// The server's fixed list (functions/_lib/categories.ts), in the order the chips show.
-export const CATEGORIES: readonly DigestCategory[] = ['Markets', 'Economy', 'Central banks', 'Companies', 'Regulation'];
-
-// ---- tolerant parsing of server data: drop what is malformed rather than render it ----
-
-export const cleanCards = (raw: unknown): DigestCard[] =>
-  (Array.isArray(raw) ? raw : []).flatMap((c: Partial<Record<keyof DigestCard, unknown>> | null) =>
-    c && isStr(c.id) && isStr(c.sourceId) && SOURCE_ID.test(c.sourceId) && isStr(c.title) && c.title.trim() !== ''
-      ? [{ id: c.id, sourceId: c.sourceId as DigestCard['sourceId'], source: isStr(c.source) && c.source.trim() ? c.source.trim() : c.sourceId.toUpperCase(),
-          ...(CATEGORIES.includes(c.category as DigestCategory) ? { category: c.category as DigestCategory } : {}), title: c.title.trim(), summary: isStr(c.summary) ? c.summary.trim() : '', url: isStr(c.url) ? c.url : '', publishedAt: isStr(c.publishedAt) ? c.publishedAt : '' }]
-      : [],
-  );
-
-export const cleanSources = (raw: unknown): DigestSource[] =>
-  (Array.isArray(raw) ? raw : []).flatMap((s: Partial<Record<keyof DigestSource, unknown>> | null) =>
-    s && isStr(s.id) && isStr(s.name) && isStr(s.status) && STATUSES.includes(s.status)
-      ? [{ id: s.id, name: s.name, kind: s.kind === 'institution' ? 'institution' : 'news', status: s.status as DigestSource['status'], count: typeof s.count === 'number' && Number.isFinite(s.count) ? s.count : 0 }]
-      : [],
-  );
-
 const fin = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 const HOUR_CODES: readonly string[] = ['bmo', 'amc', 'dmh'];
 
@@ -77,53 +55,6 @@ export const relativeTime = (iso: string, now: number = Date.now()): string => {
   return new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' }).format(Math.trunc(diff / ms), unit);
 };
 
-// ---- digest ----
-
-export type SourceCount = { sourceId: string; source: string; count: number };
-
-// one entry per source that has at least one card, in first-seen order, with how many cards it has
-export const sourceCounts = (cards: DigestCard[]): SourceCount[] => {
-  const seen = new Map<string, SourceCount>();
-  for (const c of cards) {
-    const s = seen.get(c.sourceId);
-    if (s) s.count += 1;
-    else seen.set(c.sourceId, { sourceId: c.sourceId, source: c.source, count: 1 });
-  }
-  return [...seen.values()];
-};
-
-// Chips for the category filter: All first, then each category that has cards (with its count) in the fixed order. A card without a category is only in All.
-export type CategoryChip = { value: 'all' | DigestCategory; label: string; count: number };
-export const categoryChips = (cards: DigestCard[]): CategoryChip[] => [
-  { value: 'all', label: 'All', count: cards.length },
-  ...CATEGORIES.map((c) => ({ value: c, label: c, count: cards.filter((x) => x.category === c).length })).filter((c) => c.count > 0),
-];
-
-// filter is 'all' or a category; an unknown value shows everything
-export const filterCards = (cards: DigestCard[], filter: string): DigestCard[] => (CATEGORIES.some((c) => c === filter) ? cards.filter((c) => c.category === filter) : cards);
-
-// Up to `max` cards taking the newest of each source in turn, so Ask AI sees a mix and not eight headlines from one feed.
-export const headlineMix = (cards: DigestCard[], max: number): DigestCard[] => {
-  const by = new Map<string, DigestCard[]>();
-  for (const c of cards) by.set(c.sourceId, [...(by.get(c.sourceId) ?? []), c]);
-  const lanes = [...by.values()];
-  const out: DigestCard[] = [];
-  for (let round = 0; out.length < max && lanes.some((l) => l.length > round); round++) {
-    for (const lane of lanes) if (lane[round] && out.length < max) out.push(lane[round] as DigestCard);
-  }
-  return out;
-};
-
-// newest first; cards with an unreadable date sink to the end, order otherwise kept (stable sort)
-export const newestFirst = (cards: DigestCard[]): DigestCard[] =>
-  [...cards].sort((a, b) => (parse(b.publishedAt) ?? -Infinity) - (parse(a.publishedAt) ?? -Infinity) || 0);
-
-// Sources worth showing: live ones and failing ones. A source nobody configured ('skipped') is not listed.
-export const visibleSources = (sources: DigestSource[]): DigestSource[] => sources.filter((s) => s.status !== 'skipped');
-
-// plain-words text for one visible source in the sources line; the dot colour says live or not
-export const sourceStatusText = (s: DigestSource): string => (s.status === 'ok' ? `${s.name} ${s.count}` : `${s.name}: temporarily unavailable`);
-
 // ---- earnings ----
 
 export type EarningsWindow = 'week' | 'two-weeks' | 'month';
@@ -157,12 +88,12 @@ export const formatDay = (s: string, today?: string): string => {
   return text;
 };
 
-export type DayGroup = { date: string; events: EarningsEvent[] }; // date '' = events whose date could not be read, listed last
+export type DayGroup<T extends EarningsEvent = EarningsEvent> = { date: string; events: T[] }; // date '' = events whose date could not be read, listed last
 
 // Within a day: companies with an EPS estimate first, then by ticker (the company name is not known for rows that have not loaded yet,
 // and a sort that waited for names would shuffle rows as they arrive and make the 25-row pages depend on them).
-export const groupByDate = (events: EarningsEvent[]): DayGroup[] => {
-  const by = new Map<string, EarningsEvent[]>();
+export const groupByDate = <T extends EarningsEvent>(events: T[]): DayGroup<T>[] => {
+  const by = new Map<string, T[]>();
   for (const e of events) {
     const key = parseDay(e.date) ? e.date : '';
     by.set(key, [...(by.get(key) ?? []), e]);
@@ -174,7 +105,21 @@ export const groupByDate = (events: EarningsEvent[]): DayGroup[] => {
 
 const HOURS: Record<EarningsHour, string> = { bmo: 'Before market opens', amc: 'After market closes', dmh: 'During market hours' };
 
-export const hourLabel = (hour: string | undefined): string => (hour && HOUR_CODES.includes(hour) ? HOURS[hour as EarningsHour] : 'Time not given');
+export const hourLabel = (hour: string | undefined): string => (hour && HOUR_CODES.includes(hour) ? HOURS[hour as EarningsHour] : 'TBD');
+
+// The short form, for the pill of an earnings row.
+const PILLS: Record<EarningsHour, string> = { bmo: 'Before open', amc: 'After close', dmh: 'Market hours' };
+export const hourPill = (hour: string | undefined): string => (hour && HOUR_CODES.includes(hour) ? PILLS[hour as EarningsHour] : 'Time not set');
+
+// The next report of each company from today on, soonest first.
+export const nextReports = (events: readonly EarningsEvent[], today: string, max = 3): EarningsEvent[] => {
+  const seen = new Set<string>();
+  return events
+    .filter((e) => e.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.symbol.localeCompare(b.symbol))
+    .filter((e) => !seen.has(e.symbol) && !!seen.add(e.symbol))
+    .slice(0, max);
+};
 
 export const quarterLabel = (e: Pick<EarningsEvent, 'quarter' | 'year'>): string | null => (e.quarter && e.year ? `Q${e.quarter} ${e.year}` : null);
 

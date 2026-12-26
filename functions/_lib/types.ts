@@ -13,6 +13,7 @@ export type Quote = {
   currency: string;
   asOf: string; // ISO
   source: string;
+  type?: 'ETF' | 'Stock'; // Yahoo's instrumentType; left out when unknown or neither
 };
 
 export type BasicFinancials = {
@@ -83,6 +84,7 @@ export type Env = {
   // the daily AI risk check: the same public Supabase URL and anon key the browser uses, read at runtime (never a service key)
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
+  BRIEF_INGEST_TOKEN?: string; // lets the ODYXS bot publish a brief itself; a shorter one than 32 characters is ignored
   MARKET_CACHE?: KVNamespace;
 };
 
@@ -115,13 +117,30 @@ export type NewsDigestProvider = {
 };
 
 // Ask AI: one model behind a fixed interface. answer() returns plain text or throws a ProviderError; the signal carries the timeout.
+// maxTokens replaces the provider's own small output cap (the news brief needs a long answer).
 export type AiProviderId = 'gemini' | 'groq';
 export type AiProvider = {
   id: AiProviderId;
   configured: boolean; // false = no key: skipped, never fetched
-  answer: (system: string, user: string, signal: AbortSignal) => Promise<string>;
+  answer: (system: string, user: string, signal: AbortSignal, maxTokens?: number) => Promise<string>;
 };
 
 // Daily (or weekly, for 5y) closes of one symbol: t is the exchange's local date, ascending.
 export type HistoryRange = '1m' | '3m' | '6m' | '1y' | '5y';
 export type HistorySeries = { symbol: string; currency: string; points: { t: string; c: number }[] };
+
+// /api/stock?symbol=NVDA: everything the Stock Deep-Dive needs besides the chart. avgVolume = mean daily volume over about 3 months, today left out.
+// marketCap and pe are for stocks only; dividendYield is percent (trailing 12 months paid / price). null = not available.
+export type StockDetail = {
+  symbol: string; name: string | null; exchange: string | null; type: 'ETF' | 'Stock' | null; currency: string;
+  price: number; change: number; changePct: number; asOf: string;
+  volume: number | null; avgVolume: number | null;
+  dayLow: number | null; dayHigh: number | null; week52Low: number | null; week52High: number | null;
+  marketCap: number | null; pe: number | null;
+  dividendYield: number | null;
+  nextEarnings: { date: string; hour?: EarningsHour; epsEstimate: number | null } | null;
+};
+
+// /api/intraday?symbol=NVDA&range=1d|1w: t is an ISO instant.
+export type IntradayRange = '1d' | '1w';
+export type IntradayResponse = { symbol: string; currency: string; range: IntradayRange; previousClose: number | null; timeZone: string; points: { t: string; c: number }[] };

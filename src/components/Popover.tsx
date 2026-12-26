@@ -5,6 +5,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { Icon } from './icons';
 import { placePopover } from './popoverMath';
 
 export type TriggerProps = {
@@ -113,16 +114,13 @@ export const Popover = ({ trigger, title, children, open: openProp, defaultOpen 
 
 type PopoverHelpProps = { label: string; title: string; children: ReactNode };
 
-// the small circle "?" next to a label
+// the small circle "i" next to a label
 export const PopoverHelp = ({ label, title, children }: PopoverHelpProps) => (
   <Popover
     title={title}
     trigger={(props) => (
       <button type="button" className="po-help" aria-label={label} {...props}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M9.2 9.3a2.9 2.9 0 1 1 4.3 2.5c-1 .6-1.5 1.1-1.5 2.2" />
-          <path d="M12 17.6h.01" />
-        </svg>
+        <Icon name="info" />
       </button>
     )}>
     {children}

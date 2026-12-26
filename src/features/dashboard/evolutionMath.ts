@@ -5,6 +5,7 @@ import type { SparklineTone } from '../../components/charts/Sparkline';
 import type { HistoryRange } from '../../lib/apiTypes';
 import { downsample, rangeStart } from '../../lib/portfolioSeries';
 import type { PortfolioPoint } from '../../lib/portfolioSeries';
+import type { OverlayPoint } from '../plan/planMath';
 
 export const RANGE_OPTIONS: { value: HistoryRange; label: string }[] = [
   { value: '1m', label: '1M' },
@@ -25,22 +26,37 @@ export const chartPoints = (points: PortfolioPoint[], max = MAX_POINTS): Portfol
 
 const day = (t: string, opts: Intl.DateTimeFormatOptions, locale?: string) => new Date(`${t}T00:00:00Z`).toLocaleDateString(locale, { ...opts, timeZone: 'UTC' });
 export const fullDate = (t: string, locale?: string) => day(t, { day: 'numeric', month: 'short', year: 'numeric' }, locale);
-const axisDate = (t: string, range: HistoryRange, locale?: string) => (range === '1y' || range === '5y' ? day(t, { month: 'short', year: '2-digit' }, locale) : day(t, { day: 'numeric', month: 'short' }, locale));
+// axis ticks are day + month (distinct for distinct dates); the year is added only when the points span more than one
+// every figure of a point becomes a series value; a figure it does not have (history vs. plan) stays a gap
+export const toLinePoints = (points: (PortfolioPoint | OverlayPoint)[], locale?: string): LinePoint[] => {
+  const oneYear = points.length === 0 || points[0].t.slice(0, 4) === points[points.length - 1].t.slice(0, 4);
+  return points.map((p) => {
+    const { t, fees: _fees, ...values } = p as OverlayPoint & { fees?: number };
+    return {
+      key: t,
+      label: fullDate(t, locale),
+      axisLabel: oneYear ? day(t, { day: 'numeric', month: 'short' }, locale) : fullDate(t, locale),
+      values: values as Record<string, number>,
+    };
+  });
+};
 
-export const toLinePoints = (points: PortfolioPoint[], range: HistoryRange, locale?: string): LinePoint[] =>
-  points.map((p) => ({ key: p.t, label: fullDate(p.t, locale), axisLabel: axisDate(p.t, range, locale), values: { value: p.value, invested: p.invested } }));
+// base: what the percent is measured against; startGain: the value - invested already there at the first point, left out of the change
+export type Headline = { t: string; value: number; invested: number; change: number; changePct: number | null; since: string; base: number; startGain: number };
 
-export type Headline = { t: string; value: number; invested: number; change: number; changePct: number | null; since: string };
-
-// the value at the active point (the latest at rest) and its change since the first point of the range, EXCLUDING purchases made in between:
-// change = growth of (value - invested); the percent is against the money at work (the value at the start plus what was bought since)
-export const headlineAt = (points: PortfolioPoint[], active: number | null): Headline | null => {
+// the value at the active point (the latest at rest) and its change.
+// fromPurchase (the range holds every buy): change = value - invested, the same sum as the unrealised gain of the stats band. Measuring from the
+// first close instead would silently drop the gap between the buy price and that day's close.
+// Otherwise: growth of (value - invested) since the first point of the range, EXCLUDING purchases made in between, against the money at work
+// (the value at the start plus what was bought since).
+export const headlineAt = (points: PortfolioPoint[], active: number | null, fromPurchase = false): Headline | null => {
   if (points.length === 0) return null;
   const at = points[Math.min(Math.max(active ?? points.length - 1, 0), points.length - 1)];
   const first = points[0];
-  const change = at.value - at.invested - (first.value - first.invested);
-  const base = first.value + (at.invested - first.invested);
-  return { t: at.t, value: at.value, invested: at.invested, change, changePct: base > 0 ? (change / base) * 100 : null, since: first.t };
+  const startGain = fromPurchase ? 0 : first.value - first.invested;
+  const change = at.value - at.invested - startGain;
+  const base = fromPurchase ? at.invested : first.value + (at.invested - first.invested);
+  return { t: at.t, value: at.value, invested: at.invested, change, changePct: base > 0 ? (change / base) * 100 : null, since: first.t, base, startGain };
 };
 
 // the portfolio value over the calendar month before the latest point; null when fewer than two points fall in it
@@ -49,6 +65,34 @@ export const lastMonthValues = (points: PortfolioPoint[]): number[] | null => {
   const from = rangeStart('1m', points[points.length - 1].t);
   const values = points.filter((p) => p.t >= from).map((p) => p.value);
   return values.length >= 2 ? values : null;
+};
+
+// the index funds a portfolio can be compared with
+export type Compare = 'off' | 'sp500' | 'world';
+export const COMPARE_OPTIONS: { value: Compare; label: string }[] = [{ value: 'off', label: 'Off' }, { value: 'sp500', label: 'S&P 500' }, { value: 'world', label: 'MSCI World' }];
+export const BENCHMARKS = { sp500: { symbol: 'VOO', name: 'S&P 500' }, world: { symbol: 'CW8.PA', name: 'MSCI World' } } as const;
+
+const WEEK = 7 * 86_400_000;
+
+// The portfolio line includes deposits, so a rebased index would not be a fair line. Instead the same money goes into the index on the same days:
+// it starts from the portfolio's value at the first point (from the money invested when every buy is inside the range), and each later step up of
+// `invested` buys the index at that day's close. closes are ascending, fx turns them into the display currency. null = a day has no index price.
+export const sameMoneyValues = (points: PortfolioPoint[], closes: { t: string; c: number }[], fx: number, fromPurchase: boolean): number[] | null => {
+  if (points.length === 0 || closes.length === 0) return null;
+  let at = -1;
+  let units = 0;
+  const out: number[] = [];
+  for (let i = 0; i < points.length; i += 1) {
+    const p = points[i];
+    while (at + 1 < closes.length && closes[at + 1].t <= p.t) at += 1;
+    // the index may start a few days after the portfolio (a holiday): its first close then stands in
+    if (at < 0 && Date.parse(closes[0].t) - Date.parse(p.t) > WEEK) return null;
+    const price = closes[Math.max(at, 0)].c * fx;
+    if (!(price > 0)) return null;
+    units += (i === 0 ? (fromPurchase ? p.invested : p.value) : p.invested - points[i - 1].invested) / price;
+    out.push(units * price);
+  }
+  return out;
 };
 
 // the colour of a line that sits next to a signed percent: the same sign as that percent, so the two never disagree (green up, red down, accent level)

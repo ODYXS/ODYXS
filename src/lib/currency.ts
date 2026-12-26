@@ -52,6 +52,12 @@ export const formatMoney = (amount: number, currency: string, locale?: string): 
   return new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount);
 };
 
+export const MASKED = '•••'; // stands for a hidden number
+
+// an amount while amounts are hidden: the sign and the currency only. short: for a narrow chart axis. Never throws, whatever the code.
+export const maskMoney = (amount: number, currency: string, short = false): string =>
+  `${amount < 0 ? '-' : ''}${CURRENCIES.find((c) => c.code === currency)?.symbol ?? currency}${MASKED}${short ? '' : '.••'}`;
+
 // n is already a percent (1.5 means 1.5%); explicit + for gains, no sign for zero
 export const formatPct = (n: number, locale?: string): string =>
   `${new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero' }).format(n)}%`;

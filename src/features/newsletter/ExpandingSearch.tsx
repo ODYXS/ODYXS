@@ -1,4 +1,4 @@
-// "Ask AI" control: an icon button that grows into a search field (real measured width, see morph.ts), with a suggestion listbox that
+// "Ask AI" control: a labelled pill that grows into a search field (real measured width, see morph.ts), with a suggestion listbox that
 // unfolds beneath it. Suggestions are local and filtered in the browser. Enter, the send button or a suggestion hands the question to
 // onAsk (the page sends it to /api/ask and shows the answer in the Ask AI cards), then the field closes. Typing alone sends nothing.
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -11,7 +11,8 @@ import './ExpandingSearch.css';
 export const SHORT_NOTE = 'Type at least 3 characters.';
 
 // onAsk returns false when the question cannot be sent (too short), so the field stays open with a hint.
-type ExpandingSearchProps = { onAsk: (question: string) => boolean; suggestions?: readonly Suggestion[]; className?: string };
+// prefill: a question to put in the field (opened and focused); it is never sent for the reader.
+type ExpandingSearchProps = { onAsk: (question: string) => boolean; suggestions?: readonly Suggestion[]; className?: string; prefill?: string };
 
 const SendIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>;
 
@@ -19,7 +20,7 @@ const Icon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="12.5" r="6" /><path d="M15 17l5 5" /><path d="M19 2l.9 2.1L22 5l-2.1.9L19 8l-.9-2.1L16 5l2.1-.9z" /></svg>
 );
 
-export const ExpandingSearch = ({ onAsk, suggestions = SUGGESTIONS, className }: ExpandingSearchProps) => {
+export const ExpandingSearch = ({ onAsk, suggestions = SUGGESTIONS, className, prefill }: ExpandingSearchProps) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(-1);
@@ -67,6 +68,14 @@ export const ExpandingSearch = ({ onAsk, suggestions = SUGGESTIONS, className }:
     run.current = a;
     if (a) a.onfinish = () => { if (run.current === a) run.current = null; };
   }, [open]);
+
+  useEffect(() => {
+    if (!prefill) return;
+    setQuery(prefill.slice(0, 500));
+    setActive(-1);
+    setShort(false);
+    setOpen(true);
+  }, [prefill]);
 
   // the highlight pill travels to the active option; it appears in place the first time (no slide from the top)
   useLayoutEffect(() => {
@@ -124,6 +133,7 @@ export const ExpandingSearch = ({ onAsk, suggestions = SUGGESTIONS, className }:
       <div ref={box} className="xs-box lg">
         <button ref={trigger} type="button" className="xs-trigger" aria-label="Ask AI" aria-expanded={open} aria-controls={`${id}-l`} onClick={() => flip(true)}>
           <Icon />
+          <span className="xs-label">Ask AI</span>
         </button>
         <input
           ref={input} className="xs-input" role="combobox" aria-label="Ask AI" aria-expanded={showList} aria-controls={`${id}-l`} aria-autocomplete="list"

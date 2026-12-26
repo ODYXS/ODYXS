@@ -5,13 +5,15 @@ import { convert } from './currency';
 import type { Rates } from './currency';
 import type { Position } from './portfolio';
 
-export type PortfolioPoint = { t: string; value: number; invested: number }; // t is YYYY-MM-DD, both money fields in the display currency
+// t is YYYY-MM-DD, money in the display currency. invested includes fees; fees (only when there are any) says how much of it they are.
+export type PortfolioPoint = { t: string; value: number; invested: number; fees?: number };
 
 export type PortfolioSeries = {
   points: PortfolioPoint[]; // ascending by date, one point per date any used history has
   staleSymbols: string[]; // positions left out (no history, history in another currency, or no FX rate): never counted as zero
   firstDate: string | null; // t of the first point
   approximations: string[]; // plain-language caveats for the UI
+  fromPurchase: boolean; // every lot was bought inside the range, so value - invested is the gain since purchase, not since the first point
 };
 
 export type PortfolioSeriesInput = {
@@ -44,7 +46,10 @@ export const downsample = <T,>(points: T[], max: number): T[] => {
   return Array.from({ length: keep }, (_, i) => points[i === keep - 1 ? points.length - 1 : Math.round(i * step)]);
 };
 
-type Used = { start: string; quantity: number; fx: number; cost: number; closes: HistoryPoint[]; at: number; currency: string };
+// Exchanges close on different days, so the first close of one symbol can come a few days after another's (Paris on 24 Dec, New York on 26 Dec).
+const SAME_START_MS = 14 * 86_400_000;
+
+type Used = { bought: string; start: string; quantity: number; fx: number; cost: number; fees: number; closes: HistoryPoint[]; at: number; currency: string };
 
 export const portfolioSeries = ({ positions, histories, rates, displayCurrency, range }: PortfolioSeriesInput): PortfolioSeries => {
   const staleSymbols: string[] = [];
@@ -57,31 +62,37 @@ export const portfolioSeries = ({ positions, histories, rates, displayCurrency, 
       continue;
     }
     // counted from the later of the buy date and its first close, so value and cost step up together (no dip before the first price)
-    used.push({ start: p.buy_date > closes[0].t ? p.buy_date : closes[0].t, quantity: p.quantity, fx, cost: p.quantity * p.buy_price * fx, closes, at: -1, currency: p.currency });
+    used.push({ bought: p.buy_date, start: p.buy_date > closes[0].t ? p.buy_date : closes[0].t, quantity: p.quantity, fx, cost: p.quantity * p.buy_price * fx + (p.fees ?? 0) * fx, fees: (p.fees ?? 0) * fx, closes, at: -1, currency: p.currency });
   }
-  if (used.length === 0) return { points: [], staleSymbols, firstDate: null, approximations: [] };
+  if (used.length === 0) return { points: [], staleSymbols, firstDate: null, approximations: [], fromPurchase: false };
 
   const last = used.reduce((max, u) => (u.closes[u.closes.length - 1].t > max ? u.closes[u.closes.length - 1].t : max), '');
   const earliest = used.reduce((min, u) => (u.start < min ? u.start : min), used[0].start);
-  const from = rangeStart(range, last) > earliest ? rangeStart(range, last) : earliest;
+  const wanted = rangeStart(range, last) > earliest ? rangeStart(range, last) : earliest;
+  // The line starts on the first day every position already held has a close. Starting earlier would show only a part of the portfolio, and the
+  // rest would then look like a purchase at its old cost, with all of its past gains counted inside this range.
+  const from = used.reduce((max, u) => (u.bought < wanted && u.start > max && Date.parse(u.start) - Date.parse(wanted) <= SAME_START_MS ? u.start : max), wanted);
   const dates = [...new Set(used.flatMap((u) => u.closes.map((c) => c.t)))].filter((t) => t >= from).sort();
 
   let carried = false;
   const points = dates.map((t) => {
     let value = 0;
     let invested = 0;
+    let fees = 0;
     for (const u of used) {
       if (t < u.start) continue;
       while (u.at + 1 < u.closes.length && u.closes[u.at + 1].t <= t) u.at += 1;
       if (u.closes[u.at].t < t) carried = true;
       value += u.quantity * u.closes[u.at].c * u.fx;
       invested += u.cost;
+      fees += u.fees;
     }
-    return { t, value, invested };
+    return fees > 0 ? { t, value, invested, fees } : { t, value, invested };
   });
 
   const approximations = [range === '5y' ? 'Prices are weekly closes.' : 'Prices are daily closes.'];
   if (used.some((u) => u.currency !== displayCurrency)) approximations.push("Values and costs use today's exchange rates, not the rate on each past day.");
   if (carried) approximations.push('Days without a price (holidays, other exchanges) show the last known close.');
-  return { points, staleSymbols, firstDate: points[0]?.t ?? null, approximations };
+  const fromPurchase = used.every((u) => u.bought >= rangeStart(range, last));
+  return { points, staleSymbols, firstDate: points[0]?.t ?? null, approximations, fromPurchase };
 };

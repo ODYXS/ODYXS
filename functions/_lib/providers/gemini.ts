@@ -34,13 +34,13 @@ export const parseGemini = (body: unknown): string => {
 export const geminiProvider = (env: Env): AiProvider => ({
   id: 'gemini',
   configured: !!env.GEMINI_API_KEY,
-  answer: async (system, user, signal) => {
+  answer: async (system, user, signal, maxTokens = MAX_OUTPUT_TOKENS) => {
     const auth = geminiAuth(env.GEMINI_API_KEY ?? '');
     const url = `${BASE}/${encodeURIComponent(geminiModel(env.GEMINI_MODEL))}:generateContent${auth.query}`;
     const body = {
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts: [{ text: user }] }],
-      generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS, temperature: 0.2 },
+      generationConfig: { maxOutputTokens: maxTokens, temperature: 0.2 },
     };
     const send = async () => parseGemini(await postJson(url, auth.headers, body, signal));
     try {

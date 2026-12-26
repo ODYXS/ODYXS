@@ -3,7 +3,7 @@
 import { ProviderError, fetchJson } from '../backoff';
 import { TWELVE_EXCHANGE, currencyOf, suffixOf } from '../symbols';
 import type { Env, MarketDataProvider, Quote } from '../types';
-import { isoFromUnix, num, perSymbol } from './util';
+import { currencyIn, isoFromUnix, num, perSymbol } from './util';
 
 export const parseTwelveQuote = (symbol: string, body: unknown): Quote => {
   const q = body as Record<string, unknown>;
@@ -12,7 +12,7 @@ export const parseTwelveQuote = (symbol: string, body: unknown): Quote => {
   const changePct = num(q?.percent_change);
   const ts = num(q?.timestamp);
   if (q?.status === 'error' || price === null || change === null || changePct === null || ts === null) throw new ProviderError('no data');
-  return { symbol, price, change, changePct, currency: currencyOf('EU'), asOf: isoFromUnix(ts), source: 'twelvedata' };
+  return { symbol, price, change, changePct, currency: currencyIn(q.currency, currencyOf('EU')), asOf: isoFromUnix(ts), source: 'twelvedata' };
 };
 
 export const twelveDataProvider = (env: Env): MarketDataProvider => ({

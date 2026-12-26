@@ -32,7 +32,7 @@ export const digestProviders = (env: Env): NewsDigestProvider[] => [
   xProvider(env),
 ];
 
-export const buildDigest = async (providers: NewsDigestProvider[]): Promise<Digest> => {
+export const buildDigest = async (providers: NewsDigestProvider[], maxPerSource = MAX_PER_SOURCE): Promise<Digest> => {
   const active = providers.filter((p) => p.configured);
   // async wrapper: a source that throws synchronously or rejects only marks itself as an error.
   const results = await Promise.allSettled(active.map(async (p) => p.fetchCards()));
@@ -49,7 +49,7 @@ export const buildDigest = async (providers: NewsDigestProvider[]): Promise<Dige
     .filter((c) => {
       const n = perSource.get(c.sourceId) ?? 0;
       perSource.set(c.sourceId, n + 1);
-      return n < MAX_PER_SOURCE; // newest first, so each source keeps its newest cards
+      return n < maxPerSource; // newest first, so each source keeps its newest cards
     })
     .slice(0, MAX_CARDS);
   const sources = providers.map((p): DigestSource => ({

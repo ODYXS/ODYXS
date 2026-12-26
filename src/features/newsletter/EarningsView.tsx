@@ -1,24 +1,27 @@
 // Earnings tab as a pure view: scope and window controls, events grouped under day headers, and plain loading / unconfigured / empty / error states.
 // The scope toggle only appears when there are US tickers to filter by; otherwise a one-line hint says how to get it. "All upcoming" can hide the
 // companies without an EPS estimate (a switch, on by default, with a count so nothing disappears silently); "My tickers" always shows everything.
-// Each row shows the company name (the ticker beside it, a sector pill and the country) when the parent has them (`names`, `sectors`, `countries`), then a labelled details list
-// whose amounts carry the company's filing currency (`currencies`; none known yet = bare numbers, never an assumed dollar);
-// the long list is revealed 25 rows at a time and `onVisible` tells the parent which tickers are on screen, so names are asked per page.
-import { useLayoutEffect, useMemo, useState } from 'react';
+// Each row is the company name (when the parent has `names`) with its ticker button and a time-of-day pill, then EPS and revenue estimates whose
+// amounts carry the company's filing currency (`currencies`; none known yet = bare numbers, never an assumed dollar). Wide screens also show
+// quarter, sector and country; a phone row stays two lines (plus the actual figures once a company has reported);
+// the long list is revealed 25 rows at a time (a company's quarters of one day share a row) and `onVisible` tells the parent which tickers are on screen, so names are asked per page.
+import { Fragment, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Pill } from '../../components/Pill';
 import { PopoverHelp } from '../../components/Popover';
+import { TickerLink } from '../stock/TickerLink';
 import '../../theme/cookies.css'; // the on/off switch (.cc-sw) is shared with the cookie panel
 import '../../theme/earnings.css';
 import type { EarningsEvent, EarningsResponse } from '../../lib/apiTypes';
 import { localToday } from '../dashboard/dashboardMath';
 import { RadioGroup } from '../dashboard/RadioGroup';
-import { PAGE_SIZE, countryName, filterEstimate, rowSymbols, visibleEvents } from './earningsRows';
-import { epsVerdict, formatDay, formatEps, formatRevenue, groupByDate, hourLabel, quarterLabel, revenueVerdict } from './newsletterMath';
+import { PAGE_SIZE, countryName, filterEstimate, mergeSameDay, quartersLabel, rowSymbols, visibleEvents } from './earningsRows';
+import type { EarningsRow } from './earningsRows';
+import { epsVerdict, formatDay, formatEps, formatRevenue, groupByDate, hourPill, revenueVerdict } from './newsletterMath';
 import type { EarningsWindow, Verdict } from './newsletterMath';
 import type { EarningsScope } from './useEarnings';
-import type { FeedStatus } from './useDigest';
+import type { FeedStatus } from './useBrief';
 
 const SCOPES = [
   { value: 'mine', label: 'My tickers' },
@@ -41,7 +44,6 @@ export type EarningsViewProps = {
   win: EarningsWindow;
   onWin: (w: EarningsWindow) => void;
   mine: ReadonlySet<string>; // the user's US tickers, to mark rows in the All scope
-  hasEu: boolean;
   onRetry: () => void;
   names?: Record<string, string>;
   sectors?: Record<string, string>;
@@ -51,7 +53,7 @@ export type EarningsViewProps = {
   onVisible?: (symbols: string[]) => void;
 };
 
-type ListProps = Pick<EarningsViewProps, 'scope' | 'mine' | 'names' | 'sectors' | 'countries' | 'currencies' | 'pending' | 'onVisible'> & { events: EarningsEvent[] };
+type ListProps = Pick<EarningsViewProps, 'scope' | 'mine' | 'names' | 'sectors' | 'countries' | 'currencies' | 'pending' | 'onVisible'> & { events: EarningsRow[] };
 
 // the icon repeats what the words say, so the result never rests on colour alone
 const ICONS = { beat: 'M12 19V5M6 11l6-6 6 6', miss: 'M12 5v14M6 13l6 6 6-6', inline: 'M5 9h14M5 15h14' } as const;
@@ -69,47 +71,51 @@ const Fact = ({ f, label, children }: { f: string; label: string; children: Reac
   </div>
 );
 
-type RowProps = { e: EarningsEvent; name?: string; sector?: string; country?: string; currency?: string; pending: boolean; yours: boolean };
+type RowProps = { e: EarningsRow; name?: string; sector?: string; country?: string; currency?: string; pending: boolean; yours: boolean };
 
 const Row = ({ e, name, sector, country, currency, pending, yours }: RowProps) => {
-  const quarter = quarterLabel(e);
+  const parts = e.parts ?? [e];
+  const quarter = quartersLabel(parts);
+  const times = [...new Set(parts.map((p) => hourPill(p.hour)))].filter((t, _, all) => all.length === 1 || t !== hourPill(undefined));
+  // one value per quarter; in a merged row each is tagged with its quarter
+  const each = (render: (p: EarningsEvent) => ReactNode): ReactNode[] =>
+    parts.flatMap((p, i) => {
+      const value = render(p);
+      if (value === null) return [];
+      return [e.parts ? <span key={i} className="nl-part">{p.quarter && <span className="nl-sub">Q{p.quarter}</span>}{value}</span> : <Fragment key={i}>{value}</Fragment>];
+    });
+  const eps = each((p) =>
+    p.epsEstimate === null ? <span className="nl-none">No estimate</span> : (
+      <>{formatEps(p.epsEstimate, currency)}{p.epsEstimate < 0 && <span className="nl-sub">loss expected</span>}</>
+    ));
+  const epsActual = each((p) =>
+    p.epsActual === undefined ? null : (
+      <>{formatEps(p.epsActual, currency)}{p.epsEstimate !== null && <Result v={epsVerdict(p.epsActual, p.epsEstimate, currency)} />}</>
+    ));
+  const rev = each((p) => (p.revenueEstimate === undefined ? null : formatRevenue(p.revenueEstimate, currency)));
+  const revActual = each((p) =>
+    p.revenueActual === undefined ? null : (
+      <>{formatRevenue(p.revenueActual, currency)}{p.revenueEstimate !== undefined && <Result v={revenueVerdict(p.revenueActual, p.revenueEstimate, currency)} />}</>
+    ));
+  const missing = <>&mdash;<span className="sr">not available</span></>;
   return (
-    <li className="nl-erow">
+    <li className={yours ? 'nl-erow is-yours' : 'nl-erow'}>
       <div className="nl-co">
         <span className="nl-id">
-          <b className="nl-name">{name ?? e.symbol}</b>
-          {name && <span className="nl-tick">{e.symbol}</span>}
-          {!name && pending && <i className="dash-bone dash-bone-sm" aria-hidden="true" />}
+          {name ? <b className="nl-name" title={name}>{name}</b> : pending && <i className="dash-bone dash-bone-sm" aria-hidden="true" />}
+          <TickerLink ticker={e.symbol} />
+          {yours && <span className="sr">Your ticker</span>}
         </span>
-        {(yours || sector || country) && (
-          <span className="nl-tags">
-            {yours && <span className="dash-badge nl-yours">Your ticker</span>}
-            {sector && <span className="dash-badge nl-sector">{sector}</span>}
-            {country && <span className="dash-badge nl-country">{countryName(country)}</span>}
-          </span>
+        {(quarter || sector || country) && (
+          <span className="dash-muted nl-tags">{[quarter, sector, country && countryName(country)].filter(Boolean).join(' \u00b7 ')}</span>
         )}
       </div>
+      <span className="nl-when">{times.join(' / ')}</span>
       <dl className="nl-facts">
-        <Fact f="reports" label="Reports">{hourLabel(e.hour)}</Fact>
-        {quarter && <Fact f="quarter" label="Quarter">{quarter}</Fact>}
-        <Fact f="eps" label="EPS estimate">
-          {e.epsEstimate === null ? <span className="nl-none">No estimate</span> : (
-            <>{formatEps(e.epsEstimate, currency)}{e.epsEstimate < 0 && <span className="nl-sub">loss expected</span>}</>
-          )}
-        </Fact>
-        {e.epsActual !== undefined && (
-          <Fact f="eps-actual" label="EPS actual">
-            {formatEps(e.epsActual, currency)}
-            {e.epsEstimate !== null && <Result v={epsVerdict(e.epsActual, e.epsEstimate, currency)} />}
-          </Fact>
-        )}
-        {e.revenueEstimate !== undefined && <Fact f="rev" label="Revenue estimate">{formatRevenue(e.revenueEstimate, currency)}</Fact>}
-        {e.revenueActual !== undefined && (
-          <Fact f="rev-actual" label="Revenue actual">
-            {formatRevenue(e.revenueActual, currency)}
-            {e.revenueEstimate !== undefined && <Result v={revenueVerdict(e.revenueActual, e.revenueEstimate, currency)} />}
-          </Fact>
-        )}
+        <Fact f="eps" label="EPS est.">{eps}</Fact>
+        <Fact f="rev" label="Rev. est.">{rev.length > 0 ? rev : missing}</Fact>
+        {epsActual.length > 0 && <Fact f="eps-actual" label="EPS actual">{epsActual}</Fact>}
+        {revActual.length > 0 && <Fact f="rev-actual" label="Rev. actual">{revActual}</Fact>}
       </dl>
     </li>
   );
@@ -160,8 +166,10 @@ const Help = () => (
       <li><b>EPS</b> is earnings per share: the company&apos;s profit divided by its number of shares.</li>
       <li>An <b>estimate</b> is the average guess of the analysts who follow the company, made before it reports.</li>
       <li>The numbers are <b>adjusted</b> (non-GAAP): they leave out one-off items, so they can differ from the headline profit you read in the news.</li>
-      <li><b>Before market opens</b> or <b>After market closes</b> says when in the trading day the company publishes.</li>
-      <li><b>Country</b> is where the company is headquartered.</li>
+      <li><b>Before open</b> or <b>After close</b> says when in the trading day the company publishes.</li>
+      <li><b>Time not set</b> means the company has not announced the time of day yet.</li>
+      <li>The calendar covers US-listed companies only.</li>
+      <li>On wide screens each row also gives the quarter, the sector and the country of the headquarters.</li>
       <li>Amounts are in the currency the company reports in (some foreign companies report in their own currency).</li>
       <li><b>No estimate</b> means few or no analysts follow the company, which is common for small companies.</li>
       <li><b>Beat</b> means the real number came in above the estimate and <b>Missed</b> below it. Beating the estimate often, but not always, moves the share price up.</li>
@@ -170,11 +178,12 @@ const Help = () => (
   </PopoverHelp>
 );
 
-export const EarningsView = ({ status, data, scope, onScope, canFilterMine, signedIn, win, onWin, mine, hasEu, onRetry, names, sectors, countries, currencies, pending, onVisible }: EarningsViewProps) => {
+export const EarningsView = ({ status, data, scope, onScope, canFilterMine, signedIn, win, onWin, mine, onRetry, names, sectors, countries, currencies, pending, onVisible }: EarningsViewProps) => {
   const [only, setOnly] = useState(true); // not saved: it starts on every visit
-  const empty = !data || data.events.length === 0;
+  const rows = useMemo(() => mergeSameDay(data?.events ?? []), [data]);
+  const empty = rows.length === 0;
   const filtering = scope === 'market' && only;
-  const { listed, skipped } = useMemo(() => filterEstimate(data?.events ?? [], filtering), [data, filtering]);
+  const { listed, skipped } = useMemo(() => filterEstimate(rows, filtering), [rows, filtering]);
 
   return (
     <section className="glass-card lg dash-card" aria-labelledby="nl-earn-title">
@@ -182,19 +191,16 @@ export const EarningsView = ({ status, data, scope, onScope, canFilterMine, sign
         <h2 id="nl-earn-title" className="dash-h">Earnings calendar</h2>
         <Help />
       </div>
-      <p className="dash-muted nl-notes">When US companies report their quarterly results, and the profit per share analysts expect.</p>
+      <p className="dash-muted nl-notes">
+        {canFilterMine ? 'When US companies report, and what analysts expect.' : (
+          <>US results dates. <Link to="/dashboard" viewTransition>{signedIn ? 'Add US tickers' : 'Sign in'}</Link> to see only yours.</>
+        )}
+      </p>
 
       <div className="nl-controls">
         {canFilterMine && <RadioGroup label="Which companies" value={scope} options={SCOPES} onChange={onScope} />}
         <RadioGroup label="Date window" value={win} options={WINDOWS} onChange={onWin} />
       </div>
-      {!canFilterMine && (
-        <p className="dash-muted nl-hint">
-          {signedIn ? 'Add US positions or watchlist tickers to filter this to your tickers. ' : 'Sign in and add positions or a watchlist to filter this to your tickers. '}
-          <Link to="/dashboard" viewTransition>Open the dashboard</Link>
-        </p>
-      )}
-      {hasEu && <p className="dash-muted nl-hint">Earnings dates currently cover US-listed companies.</p>}
 
       {scope === 'market' && status === 'ready' && data?.status === 'ok' && !empty && (
         <div className="nl-filter">

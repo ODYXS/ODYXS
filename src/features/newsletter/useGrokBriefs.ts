@@ -1,4 +1,4 @@
-// The Grok briefs: reads the latest six (anon works when signed out) and publishes or deletes one for the owner. In memory only; a publish
+// The owner's briefs: reads the latest six (anon works when signed out), publishes through /api/brief and deletes one for the owner. In memory only; a publish
 // or delete refetches. No client (Supabase not set up) or a failed read leaves the list empty: visitors see nothing, `failed` tells the owner.
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
@@ -6,6 +6,8 @@ import type { MutationResult } from '../dashboard/data/useOwnedRows';
 import { cleanBriefs, dbErrorText, LATEST_COUNT, OFFLINE } from './grokData';
 import type { GrokBriefRow } from './grokData';
 import type { GrokPayload } from './grokBrief';
+import { publishBrief } from './publishBrief';
+import type { PublishResult } from './publishBrief';
 
 const TABLE = 'grok_briefs';
 
@@ -36,16 +38,13 @@ export const useGrokBriefs = () => {
 
   const refetch = useCallback(() => setRound((n) => n + 1), []);
 
-  const publish = useCallback(async (payload: GrokPayload): Promise<MutationResult> => {
-    if (!supabase) return { ok: false, message: 'Sign-in is not set up, so nothing can be published.' };
-    try {
-      const { error } = await supabase.from(TABLE).insert(payload);
-      if (error) return { ok: false, message: dbErrorText(error, 'publish') };
-      refetch();
-      return { ok: true };
-    } catch {
-      return { ok: false, message: OFFLINE };
-    }
+  // the server formats and stores the text, with the owner's own token
+  const publish = useCallback(async (payload: GrokPayload): Promise<PublishResult> => {
+    const client = supabase;
+    if (!client) return { ok: false, message: 'Sign-in is not set up, so nothing can be published.' };
+    const result = await publishBrief(payload, async () => (await client.auth.getSession()).data.session?.access_token ?? null);
+    if (result.ok) refetch();
+    return result;
   }, [refetch]);
 
   // a delete the policy refuses removes no row and raises no error, so an empty result means refused

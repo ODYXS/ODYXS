@@ -1,4 +1,5 @@
-// Gains and losses: always an arrow (stroked SVG) and an explicit sign, never colour alone. Money is in the display currency.
+// Gains and losses: always an arrow (stroked SVG) and an explicit sign, never colour alone. Money is in the display currency,
+// and plain masked text while amounts are hidden: no digit reaches the page.
 import type { ReactNode } from 'react';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { CURRENCIES, formatPct } from '../../lib/currency';
@@ -20,15 +21,16 @@ export type Animate = { animated?: boolean; animateOnView?: boolean; duration?: 
 
 // money in the display currency as an odometer, with the currency's own number of decimals
 export const Money = ({ amount, signed, ...anim }: { amount: number; signed?: boolean } & Omit<Animate, 'animated'>) => {
-  const { currency } = useCurrency();
+  const { currency, format, hidden } = useCurrency();
+  if (hidden) return <span className="an">{format(amount)}</span>;
   const decimals = CURRENCIES.find((c) => c.code === currency)?.fractionDigits ?? 2;
   return <AnimatedNumber value={amount} currency={currency} decimals={decimals} signDisplay={signed ? 'exceptZero' : undefined} {...anim} />;
 };
 
 export const SignedMoney = ({ amount, animated, ...anim }: { amount: number } & Animate) => {
-  const { currency, format } = useCurrency();
+  const { currency, format, hidden } = useCurrency();
   const tone = toneOf(amount, CURRENCIES.find((c) => c.code === currency)?.fractionDigits ?? 2);
-  if (animated) return <Signed tone={tone}><Money amount={tone === 'flat' ? 0 : amount} signed {...anim} /></Signed>;
+  if (animated && !hidden) return <Signed tone={tone}><Money amount={tone === 'flat' ? 0 : amount} signed {...anim} /></Signed>;
   return <Signed tone={tone}>{tone === 'flat' ? format(0) : `${tone === 'gain' ? '+' : ''}${format(amount)}`}</Signed>;
 };
 

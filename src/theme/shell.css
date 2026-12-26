@@ -2,16 +2,20 @@
    written on the kit tokens. Phone first; Night and Day both work; nothing runs at rest. */
 
 html{overflow-y:scroll}   /* the scrollbar track is always there, so the bar never shifts between short and long pages and the footer reaches the screen edge */
-body{overflow-x:clip}
+body{overflow-x:clip;font-variant-numeric:tabular-nums}
 #root{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 main{flex:1 0 auto;padding-top:calc(var(--bar-top) + var(--bar-h) + var(--sp-6))}   /* clears the fixed bar, then sp-6: the same distance as the last card to the footer (.page padding-bottom) */
 .skip{position:absolute;left:var(--sp-4);top:-80px;z-index:var(--z-skip);padding:var(--sp-2) var(--sp-4);border-radius:var(--r-pill);background:var(--ink);color:var(--room);font-weight:var(--w-semibold);text-decoration:none}
 .skip:focus{top:var(--bar-top)}
-.page{width:var(--page-w);margin-inline:auto;padding-bottom:var(--sp-6);display:flex;flex-direction:column;align-items:center;gap:var(--sp-5)}
+.page{width:var(--page-w);margin-inline:auto;padding-bottom:var(--sp-6);display:flex;flex-direction:column;align-items:center;gap:var(--sec-gap)}
+
+/* quieter reeds: the fluted canvas is mixed into the room (html paints it), so the eye goes to the figures */
+body>canvas[aria-hidden]{opacity:.6}
 
 /* glass in the flow is static (no live blur over a fixed smooth room); only the bar blurs */
 html.rh .lg:not(.topbar){-webkit-backdrop-filter:none;backdrop-filter:none}
-html.rh[data-mood="night"] .glass-card.lg{background-color:rgba(150,175,235,.11)}   /* cool blue cast over the navy room */
+html.rh[data-mood="night"] .glass-card.lg{background-color:rgba(27,37,62,.86)}   /* the navy room with a cool blue cast, near opaque: the reeds behind a card never reach its text */
+html.rh[data-mood="day"] .glass-card.lg{background-color:rgba(255,255,255,.62)}
 
 /* ---- top bar: logo | nav | tools; the middle cell is centred exactly (equal side cells) ---- */
 .topbar{position:fixed;top:var(--bar-top);left:0;right:0;z-index:var(--z-bar);width:var(--page-w);height:var(--bar-h);margin-inline:auto;padding:0 6px;   /* 6px: the one-off inset of the bar's items from its rim (no token between sp-1 and sp-2) */
@@ -36,18 +40,40 @@ html.rh[data-mood="night"] .glass-card.lg{background-color:rgba(150,175,235,.11)
 html.rh[data-mood="day"] .seg.mode .thumb{transform:translateX(100%)}
 html.rh[data-mood="night"] .seg.mode [data-mood="night"],html.rh[data-mood="day"] .seg.mode [data-mood="day"]{color:var(--room)}
 html.rh:not(.ready) .seg.mode :is(.thumb,button){transition:none}
-@media (max-width:480px){
-  .topbar{gap:var(--sp-2)}
-  .topbar .seg{width:76px}
-  .topbar .menu-btn{width:44px;padding:0}
-  .menu-t{display:none}
-}
+.eye{position:relative;flex:none;display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:var(--ink);cursor:pointer;
+  transition:background-color var(--dur-1) var(--ease)}
+.eye[aria-pressed="true"]{background:color-mix(in oklab,var(--accent) 20%,var(--glass));box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--accent) 75%,transparent)}
+@media (hover:hover){.eye:hover{background-color:color-mix(in oklab,var(--accent) 22%,transparent)}}
+.eye-bar{display:none}
+@media (max-width:640px){.topbar .jump-btn{display:none}}
 @media (min-width:900px){
   .topbar{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
   .topnav{display:grid}
   .signin-slot{display:flex}
   .topbar .seg{width:84px;height:44px;border-radius:var(--r-pill)}
   .topbar .menu-btn{display:none}
+}
+
+/* ---- phone shell (up to 640px): one 52px row on top (mark | hide amounts, Night / Day, Menu) and the floating dock at the bottom ---- */
+.tabdock{display:none}
+@media (max-width:640px){
+  .topbar{gap:var(--sp-2)}
+  .topbar .wordmark,.menu-t{display:none}
+  .topbar .seg{width:76px}
+  .topbar .menu-btn{width:44px;padding:0}
+  .eye-bar{display:inline-grid}
+  main{padding-top:calc(var(--bar-top) + var(--bar-h) + 20px)}
+
+  /* --dock-clear: the dock, the gap under it and 12px of air. The footer and the cookie panel add it to their own bottom edge. */
+  html.rh:has(.tabdock){--dock-h:60px;--dock-clear:calc(var(--dock-h) + var(--sp-2) + var(--sp-3));scroll-padding-bottom:calc(var(--dock-clear) + env(safe-area-inset-bottom))}
+  nav.tabdock{position:fixed;left:var(--sp-4);right:var(--sp-4);bottom:calc(var(--sp-2) + env(safe-area-inset-bottom));z-index:var(--z-bar);max-width:420px;height:var(--dock-h);margin-inline:auto;padding:6px;box-sizing:border-box;
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-radius:var(--r-pill);
+    background:color-mix(in oklab,var(--solid) 86%,transparent);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6);
+    box-shadow:inset 0 var(--bw) 0 var(--edge),0 0 0 var(--bw) var(--hair),var(--shadow-3);
+    transition:transform var(--dur-2) var(--ease),opacity var(--dur-2) var(--ease),visibility 0s}
+  nav.tabdock[data-away]{transform:translateY(calc(100% + var(--sp-5)));opacity:0;visibility:hidden;transition:transform var(--dur-1) var(--ease),opacity var(--dur-1) var(--ease),visibility 0s linear var(--dur-1)}
+  nav.tabdock a{display:grid;align-content:center;justify-items:center;gap:2px;border-radius:var(--lq-radius);color:var(--ink);font-size:.72rem;font-weight:var(--w-medium);line-height:1.2;text-decoration:none}
+  nav.tabdock a:not([aria-current]){color:var(--muted)}
 }
 
 /* menu sheet (under 900px): the glass morphs out of the Menu button (TopBar.tsx runs it with the Web Animations API from the button's rect to this
@@ -75,8 +101,10 @@ html.rh:not(.ready) .seg.mode :is(.thumb,button){transition:none}
   a,button{-webkit-tap-highlight-color:transparent}
 }
 
-/* header card (eyebrow, display, lede) of every page: the column's full width, one padding and one rhythm (kit values) */
+/* header card (eyebrow, display, lede) of every page: the column's full width, tighter on phones */
 .page-head{width:100%;text-align:center}
+@media (max-width:640px){html.rh .page-head{gap:var(--sp-3);padding:var(--sp-5) var(--sp-4)}}
+.err-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--sp-3)}   /* 404 and error cards */
 
 /* Night / Day: surfaces with unregistered colours ease between rooms */
 .topbar{transition:background-color var(--dur-3) var(--ease),box-shadow var(--dur-3) var(--ease)}
@@ -91,7 +119,7 @@ html.rh:not(.ready) .seg.mode :is(.thumb,button){transition:none}
 }
 
 /* ---- /design page (dev only) ---- */
-.ds{width:var(--page-w);margin-inline:auto;padding-bottom:var(--sp-6);display:grid;gap:var(--sp-5)}
+.ds{width:var(--page-w);margin-inline:auto;padding-bottom:var(--sp-6);display:grid;gap:var(--sec-gap)}
 .ds h2{margin:0;font-size:var(--fs-h2);font-weight:var(--w-semibold);letter-spacing:-.02em}
 .ds-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3)}
 .ds-label{min-width:7.5em;color:var(--muted);font-size:.82rem;letter-spacing:.06em;text-transform:uppercase}

@@ -3,12 +3,19 @@
 
 .risk>*{min-width:0}
 
+/* the answer first: score and meter side by side on wide screens, then one sentence, then the two ways on */
+.risk-acts{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--sp-5)}
+.risk-go{display:inline-flex;align-items:center;gap:var(--sp-1);min-height:40px;color:var(--ink);font-size:.95rem;font-weight:var(--w-semibold);text-decoration-color:var(--accent);text-underline-offset:4px}
+.risk-go .ic{width:var(--ic-sm);height:var(--ic-sm)}
+.risk-all{margin:0}
+
 /* meter: four equal steps, the active one lit, a marker at the score; the level is always also a word */
-.risk-meter{display:grid;gap:var(--sp-3)}
+.risk-meter{display:grid;gap:var(--sp-1)}
+.risk-read{order:-1}
 .risk-gauge{position:relative;padding-block:var(--sp-2)}
 .risk-segs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-1)}
-.risk-segs i{display:block;height:var(--sp-3);border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 14%,transparent)}
-.risk-segs i.low.on{background:var(--gain)}
+.risk-segs i{display:block;height:var(--sp-2);border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 14%,transparent)}
+.risk-segs i.low.on{background:var(--muted)}
 .risk-segs i.moderate.on{background:var(--accent)}
 .risk-segs i.elevated.on{background:color-mix(in oklab,var(--accent) 40%,var(--loss))}
 .risk-segs i.high.on{background:var(--loss)}
@@ -20,17 +27,18 @@
 .risk-summary{margin:0;font-size:1rem}
 .risk-skel{display:grid;gap:var(--sp-2)}
 
-/* status chip: icon + word, tinted by status */
+/* status: icon + word; only an alert is tinted */
 .risk-chip{display:inline-flex;align-items:center;gap:var(--sp-1);padding:0 var(--sp-2);border-radius:var(--r-pill);font-size:.78rem;font-weight:var(--w-semibold);letter-spacing:.04em;white-space:nowrap}
 .risk-chip svg{width:var(--ic-sm);height:var(--ic-sm);flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.risk-chip.ok{color:var(--gain);background:var(--gain-bg)}
+.risk-chip:not(.alert){padding:0}
+.risk-chip.ok{color:var(--muted)}
 .risk-chip.alert{color:var(--loss);background:var(--loss-bg)}
-.risk-chip.watch{color:var(--ink);background:color-mix(in oklab,var(--accent) 24%,transparent)}
-.risk-chip.unknown{color:var(--muted);box-shadow:inset 0 0 0 var(--bw) var(--hair)}
+.risk-chip.watch{color:var(--ink)}
+.risk-chip.unknown{color:var(--muted)}
 
 /* the six factors */
-.risk-factors{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:var(--sp-3)}
-.risk-factor{min-width:0;padding:var(--tile-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow);display:flex;flex-direction:column;gap:var(--sp-2)}
+.risk-factors{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));column-gap:var(--sp-6)}
+.risk-factor{min-width:0;padding-block:var(--sp-3);border-top:var(--bw) solid var(--hair);display:flex;flex-direction:column;gap:var(--sp-1)}
 .risk-factor-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-1) var(--sp-2)}
 .risk-factor-value{margin:0;font-size:1.05rem;font-weight:var(--w-semibold);letter-spacing:-.01em;overflow-wrap:anywhere}
 .risk-rule{margin:0;color:var(--muted);font-size:.78rem}
@@ -39,9 +47,9 @@
 .risk-ideas{display:grid;gap:var(--sp-3)}
 .risk-ideas-h{margin:0;font-size:1.05rem;font-weight:var(--w-semibold)}
 /* the whole section folds: the heading is the toggle; a closed section is out of the tab order (visibility) */
-.risk-ideas-toggle{width:100%;min-height:var(--field-h);padding:var(--sp-2) var(--tile-pad);display:flex;align-items:center;gap:var(--sp-3);border:0;border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.risk-ideas-toggle{width:100%;min-height:var(--field-h);padding:var(--sp-2) 0;display:flex;align-items:center;gap:var(--sp-3);border:0;border-top:var(--bw) solid var(--hair);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .risk-ideas-toggle:focus{outline:none}
-.risk-ideas-toggle:focus-visible{outline:2px solid color-mix(in oklab,var(--ink) 75%,transparent);outline-offset:calc(var(--sp-1) * -1)}
+.risk-ideas-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:calc(var(--sp-1) * -1)}
 .risk-ideas-name{flex:1 1 auto;min-width:0}
 .risk-ideas-count{flex:none;padding:0 var(--sp-2);border-radius:var(--r-pill);font-size:.78rem;font-weight:var(--w-semibold);letter-spacing:.04em;white-space:nowrap;color:var(--muted);box-shadow:inset 0 0 0 var(--bw) var(--hair)}
 .risk-ideas-arrow{width:var(--ic-md);height:var(--ic-md);flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -50,29 +58,27 @@
 .risk-ideas.is-shown .risk-ideas-sec{grid-template-rows:1fr;visibility:visible}
 .risk-ideas-sec-inner{min-height:0;overflow:hidden}
 .risk-ideas:not(.is-shown){gap:0}
-@media (hover:hover){.risk-ideas-toggle:hover{background:color-mix(in oklab,var(--accent) 10%,var(--card))}}
-.risk-idea-list{margin:0;padding:0;list-style:none;display:grid;gap:var(--sp-2)}
-.risk-idea{min-width:0;border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow)}
+@media (hover:hover){.risk-ideas-toggle:hover{background:color-mix(in oklab,var(--accent) 8%,transparent)}}
+.risk-idea-list{margin:0;padding:0 0 0 var(--sp-3);list-style:none}
+.risk-idea{min-width:0;border-top:var(--bw) solid var(--hair)}
 .risk-idea-title{margin:0;font:inherit}
-.risk-idea-btn{width:100%;min-height:var(--field-h);padding:var(--sp-2) var(--tile-pad);display:flex;align-items:center;gap:var(--sp-3);border:0;border-radius:var(--r-in);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.risk-idea-btn{width:100%;min-height:var(--field-h);padding:var(--sp-2) 0;display:flex;align-items:center;gap:var(--sp-3);border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .risk-idea-btn:focus{outline:none}
-.risk-idea-btn:focus-visible{outline:2px solid color-mix(in oklab,var(--ink) 75%,transparent);outline-offset:calc(var(--sp-1) * -1)}
+.risk-idea-btn:focus-visible{outline:2px solid var(--accent);outline-offset:calc(var(--sp-1) * -1)}
 .risk-idea-name{flex:1 1 auto;min-width:0;font-weight:var(--w-semibold)}
 .risk-idea-arrow{width:var(--ic-md);height:var(--ic-md);flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .risk-idea.is-open .risk-idea-arrow{transform:rotate(180deg)}
 .risk-idea-panel{display:grid;grid-template-rows:0fr;visibility:hidden}
 .risk-idea.is-open .risk-idea-panel{grid-template-rows:1fr;visibility:visible}
 .risk-idea-inner{min-height:0;overflow:hidden}
-.risk-idea-body{display:grid;gap:var(--sp-2);padding:0 var(--tile-pad) var(--tile-pad)}
+.risk-idea-body{display:grid;gap:var(--sp-2);padding:0 0 var(--sp-4)}
 .risk-idea-body>*{margin:0;min-width:0}
 .risk-idea-body .dash-k{margin-top:var(--sp-2)}
 .risk-options{padding-left:var(--sp-5)}
-.risk-examples{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:var(--sp-2)}
-.risk-example{min-width:0;padding:var(--sp-2) var(--sp-3);border-radius:var(--r-md);box-shadow:inset 0 0 0 var(--bw) var(--hair);display:grid;gap:var(--sp-1)}
+.risk-examples{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0 var(--sp-5)}
+.risk-example{min-width:0;padding-block:var(--sp-2);border-top:var(--bw) solid var(--hair);display:grid;gap:var(--sp-1)}
 .risk-example>*{overflow-wrap:anywhere}
 .risk-example-detail{font-size:.86rem}
-.risk-disc{margin:0;color:var(--muted);font-size:.82rem}
-.risk-disc a{color:var(--ink)}
 @media (hover:hover){.risk-idea-btn:hover{background:color-mix(in oklab,var(--accent) 10%,transparent)}}
 @media (prefers-reduced-motion:no-preference){
   .risk-marker{transition:left var(--dur-3) var(--ease)}
@@ -85,9 +91,9 @@
 .risk-notes{display:grid;gap:var(--sp-1)}
 .risk-notes:empty{display:none}
 
-/* daily AI check: a nested glass block (concentric radius), the notice before the button, a labelled note with a counter, the answer as text.
+/* daily AI check: the last block of the details, after a hairline: the notice before the button, a labelled note with a counter, the answer as text.
    The only motion is the "Thinking" spinner (dash-spin), which stands still under prefers-reduced-motion. */
-.risk-ai{min-width:0;padding:var(--tile-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow);display:grid;gap:var(--sp-3)}
+.risk-ai{min-width:0;padding-top:var(--sp-4);border-top:var(--bw) solid var(--hair);display:grid;gap:var(--sp-3)}
 .risk-ai>*{margin:0;min-width:0}
 .risk-ai-h{font-size:1.05rem;font-weight:var(--w-semibold)}
 .risk-ai-h:focus{outline:none}
@@ -99,7 +105,7 @@
   background:color-mix(in oklab,var(--room) 42%,transparent);
   box-shadow:inset 0 var(--bw) 0 color-mix(in oklab,var(--edge) 60%,transparent),inset 0 0 0 var(--bw) var(--hair)}
 .risk-ai-field textarea::placeholder{color:var(--muted)}
-.risk-ai-field textarea:focus-visible{outline:2px solid color-mix(in oklab,var(--ink) 75%,transparent);outline-offset:2px}
+.risk-ai-field textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .risk-ai-count{margin:0;padding-right:var(--sp-3);justify-self:end;color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}
 .risk-ai-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);min-width:0}
 .risk-ai-actions .pill{display:inline-flex;align-items:center;gap:var(--sp-2);max-width:100%}
@@ -108,3 +114,15 @@
 .risk-ai-answer p{margin:0}
 .risk-ai-disc{font-size:.82rem;font-weight:var(--w-semibold)}
 .risk-ai-used{font-weight:var(--w-semibold)}
+
+.risk-full{display:flex;flex-direction:column;gap:var(--sp-4)}
+.risk-full[hidden]{display:none}
+
+/* holding types: one line per ticker, its ETF / Stock dock at the right (under the name on a narrow phone) */
+.risk-types{display:grid;gap:var(--sp-2)}
+.risk-types>*{margin:0}
+.risk-types ul{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:var(--sp-2) var(--sp-5)}
+.risk-types li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);min-width:0}
+.risk-types li>.tick-link{min-width:5rem;text-align:start}
+.risk-example>.tick-link{justify-self:start}
+.risk-types .dash-radio{width:10rem;margin-left:auto}

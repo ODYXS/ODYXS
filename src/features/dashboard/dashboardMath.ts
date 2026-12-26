@@ -1,4 +1,5 @@
 // Small pure helpers for the dashboard UI: allocation weights, 52-week marker, gain tone, safe links and safe money text.
+import { formatMoney } from '../../lib/currency';
 
 // Percent weights of `values`, rounded to `decimals` places so that they add up to exactly 100 (largest remainder).
 // Negative, zero and non-finite values weigh 0. An all-zero input gives all zeros.
@@ -52,6 +53,9 @@ export const safeMoney = (format: (amount: number, currency?: string) => string,
     return `${amount} ${currency ?? ''}`.trim();
   }
 };
+
+// The market price of a ticker: public, so it stays visible while the user's own amounts are hidden.
+export const publicPrice = (price: number, currency: string): string => safeMoney((n, code = currency) => formatMoney(n, code), price, currency);
 
 // Segment colour i of n: a ramp from the accent towards the ink, both tokens, so Night and Day follow. Light-on-dark and dark-on-pale
 // stay above 3:1 against the room at every step.

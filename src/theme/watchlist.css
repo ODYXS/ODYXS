@@ -1,0 +1,74 @@
+/* Watchlist and recommendation rows (dashboard/WatchlistSection, RecommendationsSection), plus the two bits of the Stock Deep-Dive every page needs:
+   the ticker button and the page lock. One surface, hairlines between rows, no box per row. Tokens only. */
+
+/* every ticker that opens the Stock Deep-Dive (features/stock/TickerLink.tsx): reads as text, underlined under a pointer */
+.tick-link{display:inline;padding:0;border:0;border-radius:var(--r-xs);background:none;color:inherit;font:inherit;font-weight:var(--w-semibold);letter-spacing:inherit;text-align:inherit;cursor:pointer}
+.tick-link:focus-visible{outline:var(--bw-strong) solid color-mix(in oklab,var(--ink) 75%,transparent);outline-offset:var(--sp-1)}
+@media (hover:hover){.tick-link:hover{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}}
+
+/* the page behind the sheet is pinned where it is (StockPanel sets the offset); the scrollbar track stays, so nothing shifts */
+html.st-lock body{position:fixed;inset-inline:0}
+
+.dash-whatif{margin:0;text-wrap:balance;padding-left:var(--sp-3);font-size:.9rem;line-height:1.45;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.dash-whatif-auto{color:var(--muted);font-weight:var(--w-regular)}
+
+.wl{margin:0 calc(var(--sp-2) * -1);padding:0;list-style:none;display:grid;grid-template-columns:minmax(0,1fr) 76px auto var(--ic-md)}   /* the rows share these columns */
+.wl-row{position:relative;display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;column-gap:var(--sp-4);min-height:56px;padding:var(--sp-2);border-top:var(--bw) solid var(--hair);font-variant-numeric:tabular-nums}
+.wl-row:first-child{border-top:0}
+.wl-open{display:flex;align-items:baseline;gap:var(--sp-2);min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.wl-open::after{content:"";position:absolute;inset:0;border-radius:var(--r-md)}   /* the whole row is the button */
+.wl-open:focus-visible{outline:none}
+.wl-open:focus-visible::after{outline:var(--bw-strong) solid color-mix(in oklab,var(--ink) 75%,transparent);outline-offset:calc(var(--bw-strong) * -1)}
+@media (hover:hover){.wl-open:hover::after{background:color-mix(in oklab,var(--accent) 8%,transparent)}}
+.wl-open b{flex:none;font-weight:var(--w-semibold)}
+.wl-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:.9rem}
+.wl-tag{flex:none;color:var(--muted);font-size:.78rem;white-space:nowrap}
+.wl-target{padding:2px var(--sp-2);border-radius:var(--r-pill);box-shadow:inset 0 0 0 var(--bw) color-mix(in oklab,var(--accent) 55%,transparent);color:var(--ink);font-size:.78rem;font-weight:var(--w-medium);white-space:nowrap}
+.wl-spark{display:block}
+.wl-fig{display:flex;align-items:baseline;justify-content:flex-end;gap:var(--sp-2);white-space:nowrap}
+.wl-fig b{font-weight:var(--w-semibold)}
+.wl-native{order:-1;color:var(--muted);font-size:.82rem}   /* before the main price, so those line up */
+.wl-pct{min-width:5.6em;box-sizing:border-box;padding:2px var(--sp-2);border-radius:var(--r-pill);font-size:.82rem;text-align:center}
+.wl-pct .dash-signed{gap:2px}
+.wl-pct:has(.gain){background:var(--gain-bg)}
+.wl-pct:has(.loss){background:var(--loss-bg)}
+.wl-go{width:var(--ic-md);height:var(--ic-md);fill:none;stroke:var(--muted);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+/* phone: two lines, no sparkline. Ticker and price, then name and day change (the native price before it); a target adds its own line */
+@media (max-width:640px){
+  .wl{margin-inline:0;grid-template-columns:minmax(0,1fr) auto var(--ic-sm)}
+  .wl-row{column-gap:var(--sp-3);min-height:64px;padding-inline:0}
+  .wl-spark{display:none}
+  .wl-open{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 var(--sp-2)}
+  .wl-name{grid-area:2/1/auto/-1;font-size:.82rem}
+  .wl-tag{overflow:hidden;text-overflow:ellipsis}
+  .wl-target{grid-area:3/1/auto/-1;justify-self:start;margin-top:var(--sp-1)}
+  .wl-fig{display:grid;grid-template-columns:auto auto;align-items:center;gap:2px var(--sp-2)}
+  .wl-fig b{grid-area:1/1/auto/-1;justify-self:end}
+  .wl-native{order:0;grid-area:2/1;justify-self:end;font-size:.78rem}
+  .wl-pct{grid-area:2/2;min-width:0}
+  .wl-go{width:var(--ic-sm);height:var(--ic-sm)}
+}
+
+html.rh .rec-intro{margin:0}
+
+/* recommendations: a line per listing, "Details" opens the rest under it */
+.rec-list{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));column-gap:var(--sp-6)}
+.rec-row{min-width:0;padding:var(--sp-3) 0;border-top:var(--bw) solid var(--hair);font-variant-numeric:tabular-nums}
+.rec-line{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:0 var(--sp-3)}
+.rec-line p{margin:0}
+.rec-id{min-width:0;display:grid}
+.rec-id span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:.82rem}
+.rec-id .tick-link{justify-self:start;color:var(--ink);font-size:1rem}
+.rec-fig{display:grid;justify-items:end;white-space:nowrap}
+.rec-fig b{font-weight:var(--w-semibold)}
+.rec-fig span{color:var(--muted);font-size:.82rem}
+.rec-btn{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:var(--r-pill);background:none;color:var(--muted);cursor:pointer}
+.rec-btn svg{width:var(--ic-md);height:var(--ic-md);fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.rec-btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.rec-btn:focus-visible{outline:var(--bw-strong) solid color-mix(in oklab,var(--ink) 75%,transparent)}
+@media (hover:hover){.rec-btn:hover{color:var(--ink);background:color-mix(in oklab,var(--accent) 10%,transparent)}}
+.rec-row .dash-rec-more{margin-top:0}
+.rec-row .dash-rec-body{padding-top:var(--sp-3)}
+.rec-skel i{height:2.6rem}
+@media (prefers-reduced-motion:no-preference){.rec-btn svg{transition:transform var(--dur-1) var(--ease)}}

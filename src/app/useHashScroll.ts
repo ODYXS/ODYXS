@@ -8,11 +8,17 @@ import { bezier, scrollMs } from '../lib/scroll';
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 export const useHashScroll = () => {
-  const { pathname, hash, key } = useLocation();
+  const { pathname, search, hash, key } = useLocation();
   const from = useRef<string | null>(null); // the pathname of the previous run
+  const at = useRef({ page: '', search: '' });
   useEffect(() => {
     const before = from.current;
     from.current = pathname;
+    // only the query changed (a stock sheet opened or closed): the reader stays where they are
+    const page = pathname + hash;
+    const queryOnly = at.current.page === page && at.current.search !== search;
+    at.current = { page, search };
+    if (queryOnly) return;
     const target = hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
     if (!target) return;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -44,5 +50,5 @@ export const useHashScroll = () => {
     if (arrived) timer = window.setTimeout(go, short); else go();
     stop.signal.addEventListener('abort', () => cancelAnimationFrame(frame));
     return () => { clearTimeout(timer); stop.abort(); };
-  }, [pathname, hash, key]);
+  }, [pathname, search, hash, key]);
 };

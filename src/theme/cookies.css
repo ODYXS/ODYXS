@@ -1,15 +1,14 @@
-/* Cookie consent (features/cookies): one glass surface pinned 16px from the bottom-left corner of the viewport that morphs between a bar
-   (<= 660px), a panel (420px) and a round reopen button (48px). Sizes and radius are animated by CookieConsent.tsx (WAAPI); this file holds the
-   three resting shapes and their faces. Frosted like the top bar (it floats over scrolling content). Tokens only; nothing animates at rest. */
+/* Cookie consent (features/cookies). Undecided: a strip in the page flow under the fixed top bar, so it covers nothing at any width. Decided: the
+   preferences panel floats in the bottom-left corner only while the visitor has it open. Tokens only; nothing animates at rest. */
 
-html.rh div.cc.lg{position:fixed;left:var(--sp-4);bottom:calc(var(--sp-4) + env(safe-area-inset-bottom));z-index:var(--z-dialog);box-sizing:border-box;overflow:hidden;
-  background:var(--frost);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6);color:var(--ink)}
-.cc[data-view="bar"]{width:min(660px,calc(100% - 2 * var(--sp-4)));border-radius:var(--r-xl)}
-.cc[data-view="panel"]{width:min(420px,calc(100% - 2 * var(--sp-4)));border-radius:var(--r-xl)}
-.cc[data-view="dot"]{width:var(--field-h);height:var(--field-h);border-radius:calc(var(--field-h) / 2)}   /* a circle; not r-pill, which the morph would animate from 999px */
+html.rh div.cc.lg{box-sizing:border-box;width:var(--page-w);margin:calc(var(--bar-top) + var(--bar-h) + var(--sp-3)) auto 0;border-radius:var(--r-xl);color:var(--ink)}
+html:has(.cc:not([data-float])) main{padding-top:var(--sp-4)}   /* the strip already clears the bar */
+/* floating: frosted like the top bar, because it sits over content */
+html.rh div.cc.lg[data-float]{position:fixed;left:var(--sp-4);bottom:calc(var(--sp-4) + env(safe-area-inset-bottom) + var(--dock-clear,0px));z-index:var(--z-dialog);width:min(420px,calc(100% - 2 * var(--sp-4)));margin:0;
+  max-height:calc(100dvh - 2 * var(--sp-4) - var(--dock-clear,0px));overflow-y:auto;background:var(--frost);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6)}
 .cc-face{box-sizing:border-box;width:100%}
 
-/* bar: message and actions side by side, stacked under 560px */
+/* strip: message and actions side by side, stacked under 560px */
 .cc-bar{padding:var(--sp-4);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--sp-4)}
 .cc-msg{margin:0;font-size:.95rem;line-height:1.5}
 .cc-msg a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
@@ -17,6 +16,8 @@ html.rh div.cc.lg{position:fixed;left:var(--sp-4);bottom:calc(var(--sp-4) + env(
 .cc :is(a,button).pill{min-height:40px;padding:6px var(--sp-4);font-size:.92rem;font-weight:var(--w-semibold)}
 .cc-actions .pill{flex:1 1 auto;white-space:nowrap}
 @media (max-width:559px){
+  .cc-bar{gap:var(--sp-3)}
+  .cc-msg{font-size:.88rem}
   .cc-bar{grid-template-columns:minmax(0,1fr)}
   .cc-bar .cc-actions{display:grid;grid-template-columns:1fr 1fr}
   .cc-bar .pill-ghost{grid-column:1/-1}
@@ -24,9 +25,8 @@ html.rh div.cc.lg{position:fixed;left:var(--sp-4);bottom:calc(var(--sp-4) + env(
 
 /* panel */
 .cc-panel{padding:var(--sp-4);display:grid;gap:var(--sp-3)}
-.cc-panel h2{margin:0;font-size:var(--fs-h3);font-weight:var(--w-semibold);letter-spacing:-.02em;outline:none}
-.cc-row{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);padding:var(--sp-3);border-radius:calc(var(--r-xl) - var(--sp-4));   /* concentric with the surface */
-  background:var(--card);box-shadow:var(--card-shadow)}
+.cc-panel h2{scroll-margin-top:calc(var(--bar-top) + var(--bar-h) + var(--sp-6));margin:0;font-size:var(--fs-h3);font-weight:var(--w-semibold);letter-spacing:-.02em;outline:none}
+.cc-row{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);padding-top:var(--sp-3);border-top:var(--bw) solid var(--hair)}
 .cc-row>div{display:grid;gap:var(--sp-1);min-width:0}
 .cc-row b{font-weight:var(--w-semibold)}
 .cc-row span{color:var(--muted);font-size:.88rem;line-height:1.45}
@@ -41,9 +41,4 @@ html.rh div.cc.lg{position:fixed;left:var(--sp-4);bottom:calc(var(--sp-4) + env(
 .cc-sw[aria-checked="true"]{background:var(--accent-fill)}
 .cc-sw[aria-checked="true"] i{transform:translateX(20px);background:#fff}
 
-/* reopen button: the surface itself is the circle */
-.cc-dot{display:grid;place-items:center;height:var(--field-h);padding:0;border:0;border-radius:inherit;background:none;color:var(--ink);cursor:pointer}
-.cc-dot svg{width:var(--ic-lg);height:var(--ic-lg);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.cc-dot circle{fill:currentColor;stroke:none}
-@media (hover:hover){.cc-dot:hover{background:var(--glass-hi)}}
 .cc-head{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3)}

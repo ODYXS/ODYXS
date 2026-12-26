@@ -3,7 +3,9 @@
 import { useSyncExternalStore } from 'react';
 
 export const CONSENT_KEY = 'fh-consent';
-export const CURRENCY_KEY = 'fh-currency'; // the one "preferences" item the app stores; removed when consent is declined or revoked
+// the two "preferences" items the app stores; both are removed when consent is declined or revoked
+export const CURRENCY_KEY = 'fh-currency';
+export const PREFS_KEY = 'fh-prefs'; // read and written by lib/prefs.ts
 
 export type Consent = { v: 1; preferences: boolean; at: string };
 type State = { consent: Consent | null; panel: boolean; opener: HTMLElement | null };
@@ -55,7 +57,7 @@ export const saveConsent = (preferences: boolean) => {
   const consent: Consent = { v: 1, preferences, at: new Date().toISOString() };
   try {
     localStorage.setItem(CONSENT_KEY, JSON.stringify(consent));
-    if (!preferences) localStorage.removeItem(CURRENCY_KEY); // declining or revoking also clears what was kept
+    if (!preferences) [CURRENCY_KEY, PREFS_KEY].forEach((k) => localStorage.removeItem(k)); // declining or revoking also clears what was kept
   } catch {
     // storage blocked: the choice holds for this visit only
   }

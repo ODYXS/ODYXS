@@ -1,29 +1,82 @@
-// "Risk check": a rule-based, deterministic reading of the portfolio (not an AI, not advice). A four-step meter with the score and one
-// sentence, the six factors as small blocks (each with its status as icon + word and its rule), then the ideas as a one-at-a-time disclosure
-// list: options to look into that would reduce the risk found, with a few real items from the curated screen. It reads what the page already
+// "Risk check": a rule-based, deterministic reading of the portfolio (not an AI, not advice). First the score, a four-step meter and a one-line
+// verdict (with an active alert, a link to the My Plan step that answers it); everything else is behind "Details": the whole summary, the six
+// factors (each with its status as icon + word and its rule), then the ideas as a one-at-a-time disclosure list: options to look into that would reduce the risk found, with a few real items from the curated screen. It reads what the page already
 // has (the priced rows and the evolution series, so no second history request); only the curated screen is fetched here, once, when there are positions.
 // Loading shows bones and a neutral meter, no positions a plain line, a missing history says so on the factor and the rest is still scored.
+// The method and the not-advice note are in the "i" next to the title. The details stay mounted while closed, so an AI check keeps running.
+// The type of each holding (ETF / Stock) comes from the user's choice, else the quote data, else the curated list; one click changes it.
 // At the bottom, the optional daily AI check (RiskAdvice.tsx): the only part that uses an AI, once a day per account, only when the user presses it.
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
+import { TickerLink } from '../stock/TickerLink';
+import { Icon } from '../../components/icons';
 import '../../theme/risk.css';
+import { ADDRESS_RISK, leadFactor } from './cockpitMath';
 import { useCurrency } from './data/CurrencyContext';
 import type { QuotesStatus } from './data/useLiveQuotes';
-import type { RowsStatus } from './data/useOwnedRows';
+import type { MutationResult, RowsStatus } from './data/useOwnedRows';
+import { RadioGroup } from './RadioGroup';
 import type { Evolution } from './data/usePortfolioHistory';
 import { RANGE_NAME } from './evolutionMath';
-import type { PortfolioRow } from '../../lib/portfolio';
-import { ideasFor, kindsOf } from './ideas';
+import type { Quote } from '../../lib/apiTypes';
+import type { AssetType, PortfolioRow } from '../../lib/portfolio';
+import { ExposureLine } from '../overview/ExposureLine';
+import { usePortfolio } from '../portfolio/PortfolioContext';
+import { holdingKinds, ideasFor } from './ideas';
 import type { Idea } from './ideas';
 import { adviceBlockedReason, adviceInput } from './riskAdviceMath';
 import { RiskAdvice } from './RiskAdvice';
-import { portfolioRisk } from './riskMath';
-import type { Factor, RiskHistory, RiskLevel, RiskStatus } from './riskMath';
+import { portfolioRisk, riskSummary } from './riskMath';
+import type { Factor, Kind, RiskHistory, RiskLevel, RiskStatus } from './riskMath';
+import { Trace } from './Trace';
 import { useRecommendations } from './useRecommendations';
 
-type RiskCardProps = { rows: PortfolioRow[]; evo: Evolution; positionsStatus: RowsStatus; quotesStatus: QuotesStatus };
+type RiskCardProps = {
+  rows: PortfolioRow[];
+  quotes: Record<string, Quote>;
+  evo: Evolution;
+  positionsStatus: RowsStatus;
+  quotesStatus: QuotesStatus;
+  extras: boolean | null; // migration 0007 is there: the type of a holding can be saved
+  onSetType: (ticker: string, type: AssetType) => Promise<MutationResult>;
+};
+
+const TYPES: { value: Kind | ''; label: string }[] = [
+  { value: 'ETF', label: 'ETF' },
+  { value: 'Stock', label: 'Stock' },
+];
+
+type TypesProps = { tickers: string[]; kinds: Record<string, Kind>; extras: boolean | null; onSetType: RiskCardProps['onSetType'] };
+
+const HoldingTypes = ({ tickers, kinds, extras, onSetType }: TypesProps) => {
+  const [message, setMessage] = useState<string | null>(null);
+  const set = async (ticker: string, type: Kind) => {
+    setMessage(null);
+    const result = await onSetType(ticker, type);
+    if (!result.ok) setMessage(result.message);
+  };
+  return (
+    <div className="risk-types">
+      <h3 className="dash-k">Holding types</h3>
+      {extras === false && <p className="dash-note-sm">Changing a type is not available yet.</p>}
+      <ul>
+        {tickers.map((t) => {
+          const kind = kinds[t.toUpperCase()];
+          return (
+            <li key={t}>
+              <TickerLink ticker={t} />
+              <span className="dash-muted">{kind ? (extras === true ? '' : kind) : 'Unknown type'}</span>
+              {extras === true && <RadioGroup<Kind | ''> label={`Type of ${t}`} value={kind ?? ''} options={TYPES} onChange={(k) => k && void set(t, k)} />}
+            </li>
+          );
+        })}
+      </ul>
+      {message && <p className="dash-err" role="alert">{message}</p>}
+    </div>
+  );
+};
 
 const LEVELS: { id: Exclude<RiskLevel, 'unknown'>; label: string }[] = [
   { id: 'low', label: 'Low' },
@@ -49,11 +102,11 @@ const StatusChip = ({ status, label }: { status: RiskStatus; label: string }) =>
   </span>
 );
 
-const Shell = ({ busy, children }: { busy?: boolean; children: ReactNode }) => (
+const Shell = ({ busy, trace, children }: { busy?: boolean; trace?: ReactNode; children: ReactNode }) => (
   <section className="glass-card lg dash-card risk" aria-labelledby="risk-title" aria-busy={busy}>
-    <div className="dash-sec-head">
+    <div className="dash-title">
       <h2 id="risk-title" className="dash-h">Risk check</h2>
-      <span className="dash-badge" title="Calculated by fixed rules from your own positions and prices">Rule-based</span>
+      {trace}
     </div>
     {children}
   </section>
@@ -150,7 +203,7 @@ const Ideas = ({ ideas, screenStatus }: IdeasProps) => {
                         <ul className="risk-examples">
                           {idea.examples.map((x) => (
                             <li key={x.symbol} className="risk-example">
-                              <b>{x.symbol}</b>
+                              <TickerLink ticker={x.symbol} />
                               <span className="dash-muted">{x.name}</span>
                               <span className="risk-example-detail">{x.detail}</span>
                             </li>
@@ -179,11 +232,11 @@ const Bones = () => (
   </div>
 );
 
-const RiskBody = ({ rows, evo, positionsStatus, quotesStatus }: RiskCardProps) => {
+const RiskBody = ({ rows, quotes, evo, positionsStatus, quotesStatus, extras, onSetType }: RiskCardProps) => {
   const { currency, ratesStatus } = useCurrency();
   const screen = useRecommendations('all'); // one small request, only mounted when there are positions
   const items = screen.data?.items ?? null;
-  const kinds = useMemo(() => kindsOf(items), [items]);
+  const kinds = useMemo(() => holdingKinds(items, quotes, rows), [items, quotes, rows]);
   const { series } = evo;
   const baseLoading = positionsStatus === 'loading' || ratesStatus === 'loading' || quotesStatus === 'idle' || quotesStatus === 'loading';
   const historyLoading = evo.status === 'loading' && !series;
@@ -197,11 +250,40 @@ const RiskBody = ({ rows, evo, positionsStatus, quotesStatus }: RiskCardProps) =
   const held = useMemo(() => rows.map((r) => r.position.ticker), [rows]);
   const ideas = useMemo(() => ideasFor(risk.factors, items, held), [risk.factors, items, held]);
   const advice = useMemo(() => (loading ? null : adviceInput(risk, rows, evo.shownRange)), [loading, risk, rows, evo.shownRange]);
+  // the score of the month, noted once it rests on everything it needs (a failed request, or a ticker still without a price or a history, would note a wrong one)
+  const { snapshotRisk } = usePortfolio().monthLog;
+  const settled = !loading && quotesStatus === 'ready' && evo.status === 'ready' && screen.status === 'ready' && rows.every((r) => !r.valuation.stale) && series?.staleSymbols.length === 0;
+  useEffect(() => { if (settled && risk.score !== null) snapshotRisk(risk.score); }, [settled, risk.score, snapshotRisk]);
   const { coverage } = risk;
   const stale = series?.staleSymbols ?? [];
+  const [full, setFull] = useState(false);
+  const fullId = useId();
+  const known = risk.factors.filter((f) => f.risk !== null);
+
+  const verdict = riskSummary(leadFactor(risk.factors), coverage, risk.level);
+  const alert = !loading && risk.factors.some((f) => f.status === 'alert');
+
+  const scoreTrace = (
+    <Trace title="Risk score">
+      <p>Calculated by fixed rules from your own positions and prices.</p>
+      {!loading && risk.score !== null && (
+        <>
+          <p>Score = sum of (weight × factor risk from 0 to 1) ÷ sum of weights × 100</p>
+          <ul>
+            {known.map((f) => <li key={f.id}>{f.title}: {f.weight} × {(f.risk ?? 0).toFixed(2)}</li>)}
+          </ul>
+          <p>{known.reduce((s, f) => s + f.weight * (f.risk ?? 0), 0).toFixed(2)} ÷ {known.reduce((s, f) => s + f.weight, 0)} × 100 = {risk.score}</p>
+        </>
+      )}
+      <p className="po-note">
+        Informational only. Not financial advice. This does not consider your goals, time horizon or other assets.{' '}
+        <Link to="/legal" viewTransition>Legal notice</Link>
+      </p>
+    </Trace>
+  );
 
   return (
-    <Shell busy={loading}>
+    <Shell busy={loading} trace={scoreTrace}>
       <Meter score={risk.score} level={risk.level} loading={loading} />
       {loading ? (
         <>
@@ -209,33 +291,41 @@ const RiskBody = ({ rows, evo, positionsStatus, quotesStatus }: RiskCardProps) =
           <Bones />
         </>
       ) : (
-        <p className="risk-summary" role="status">{risk.summary}</p>
+        <p className="risk-summary" role="status">{verdict}</p>
       )}
 
+      <div className="risk-acts">
+        {alert && <Link to={ADDRESS_RISK} className="risk-go">Address this in My Plan<Icon name="arrowRight" /></Link>}
+        <button type="button" className={`hold-more${full ? ' open' : ''}`} aria-expanded={full} aria-controls={fullId} onClick={() => setFull(!full)}>
+          <span className="hold-more-t">Details<span className="sr"> of the risk check</span></span>
+          <Icon name="chevronRight" />
+        </button>
+      </div>
+      <div id={fullId} className="risk-full" hidden={!full}>
+      {!loading && risk.summary !== verdict && <p className="risk-all">{risk.summary}</p>}
       {!baseLoading && risk.factors.length > 0 && (
         <ul className="risk-factors" aria-label="Risk factors">
           {risk.factors.map((f) => <FactorBlock key={f.id} f={f} />)}
         </ul>
       )}
 
+      {!baseLoading && <ExposureLine rows={rows} quotes={quotes} />}
       <div className="risk-notes">
         {!loading && coverage.historyUsed && series && <p className="dash-note-sm">Volatility and largest drop use the range chosen above ({RANGE_NAME[evo.shownRange]}), without counting money you added.</p>}
         {!loading && stale.length > 0 && <p className="dash-note-sm">No price history for {stale.join(', ')}, so {stale.length === 1 ? 'it is' : 'they are'} left out of volatility and largest drop.</p>}
         {!loading && coverage.stale > 0 && <p className="dash-note-sm">{coverage.stale} {coverage.stale === 1 ? 'position is' : 'positions are'} left out until a live price is available.</p>}
         {!loading && screen.status === 'ready' && coverage.unclassified > 0 && coverage.holdings > 0 && (
-          <p className="dash-note-sm">{coverage.unclassified} of your {coverage.holdings} holdings {coverage.unclassified === 1 ? 'is' : 'are'} not in our curated list, so {coverage.unclassified === 1 ? 'it is' : 'they are'} not classed as fund or stock.</p>
+          <p className="dash-note-sm">{coverage.unclassified} of your {coverage.holdings} holdings {coverage.unclassified === 1 ? 'has' : 'have'} no known type, so {coverage.unclassified === 1 ? 'it is' : 'they are'} not classed as fund or stock.</p>
         )}
       </div>
+
+      {!baseLoading && held.length > 0 && <HoldingTypes tickers={[...new Set(held)]} kinds={kinds} extras={extras} onSetType={onSetType} />}
 
       {!loading && ideas.length > 0 && <Ideas ideas={ideas} screenStatus={screen.status} />}
       {!loading && risk.level !== 'unknown' && ideas.length === 0 && <p className="dash-empty-line">No factor is on watch, so there is nothing to look into right now.</p>}
 
       <RiskAdvice input={advice} blocked={adviceBlockedReason(loading, rows.length, advice)} />
-
-      <p className="risk-disc">
-        Informational only. Not financial advice. This does not consider your goals, time horizon or other assets.{' '}
-        <Link to="/legal" viewTransition>Legal notice</Link>
-      </p>
+      </div>
     </Shell>
   );
 };

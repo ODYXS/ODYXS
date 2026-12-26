@@ -107,10 +107,11 @@ export const resample = (values: readonly number[], n: number): number[] => {
   });
 };
 
-// the in-between shape while one series morphs into another (t 0 = from, 1 = to)
+// the in-between shape while one series morphs into another (t 0 = from, 1 = to). NaN is a gap (no value at that point): a point that was
+// a gap appears where it ends up, never sliding in from nowhere.
 export const lerpValues = (from: readonly number[], to: readonly number[], t: number): number[] => {
   const a = resample(from, to.length);
-  return to.map((v, i) => lerp(a[i], v, t));
+  return to.map((v, i) => (Number.isFinite(a[i]) ? lerp(a[i], v, t) : v));
 };
 
 // a series pulled to its baseline: vis 1 = as is, 0 = flat on the baseline (a hidden series)

@@ -1,4 +1,4 @@
-// Ask AI state for the newsletter: three answer cards (one open at a time) and one request in flight. A new request aborts the previous
+// Ask AI state for the Daily Brief: three answer cards (one open at a time) and one request in flight. A new request aborts the previous
 // one, whose card goes back to idle, and a late answer from an older request is ignored. Aborted on unmount. Nothing is stored.
 import { useEffect, useRef, useState } from 'react';
 import { askBody, askErrorMessage, cleanQuestion, parseAskResponse, placeQuestion, STARTERS } from './askAi';
@@ -6,15 +6,14 @@ import type { AskEntry } from './askAi';
 
 const TIMEOUT_MS = 25000; // the server's worst case is about 18.5 s (snapshot, Gemini, Groq), so this only catches a dead connection
 
-type Headline = { title: string; source?: string };
-
-export const useAsk = (headlines: readonly Headline[]) => {
+// tickers: the signed-in user's symbols, nothing else about the portfolio; empty for a visitor
+export const useAsk = (tickers: readonly string[]) => {
   const [entries, setEntries] = useState<AskEntry[]>(() => [...STARTERS]);
   const [openId, setOpenId] = useState<string | null>(null);
   const inflight = useRef<AbortController | null>(null);
   const seq = useRef(0);
-  const context = useRef(headlines);
-  context.current = headlines;
+  const symbols = useRef(tickers);
+  symbols.current = tickers;
 
   useEffect(() => () => inflight.current?.abort(), []);
 
@@ -35,7 +34,7 @@ export const useAsk = (headlines: readonly Headline[]) => {
     fetch('/api/ask', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: askBody(question, context.current),
+      body: askBody(question, symbols.current),
       signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(TIMEOUT_MS)]),
     })
       .then(async (res) => {

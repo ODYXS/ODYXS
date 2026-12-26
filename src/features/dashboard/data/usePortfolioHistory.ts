@@ -7,7 +7,7 @@
 //   usePortfolioHistory(positions, range): the same for the tickers of the positions.
 //   usePortfolioSeries(positions, range) -> { series, status, errors, refresh, ratesStatus }
 //     The above plus the display currency and FX rates from useCurrency(), run through portfolioSeries (src/lib/portfolioSeries.ts).
-//     series.points / staleSymbols / approximations are ready for the chart. Pass a stable positions array (usePositions does) to keep the memo.
+//     series.points / staleSymbols / approximations are ready for the chart. Pass a stable positions array (usePortfolio does) to keep the memo.
 //   useEvolution(positions) -> { range, setRange, series, shownRange, status, refresh }
 //     The range selector's state plus usePortfolioSeries, where `series` keeps the last settled data (of `shownRange`) while another range loads,
 //     so the chart dims instead of going blank. null until the first data, and again with no positions.
@@ -16,6 +16,7 @@ import type { HistoryError, HistoryRange, HistoryResponse, HistorySeries } from 
 import { portfolioSeries } from '../../../lib/portfolioSeries';
 import type { PortfolioSeries } from '../../../lib/portfolioSeries';
 import type { Position } from '../../../lib/portfolio';
+import { readPrefs, useRemember } from '../../../lib/prefs';
 import { DEFAULT_RANGE, historyPath } from '../evolutionMath';
 import { apiFetch } from './apiFetch';
 import { useCurrency } from './CurrencyContext';
@@ -92,7 +93,8 @@ export const usePortfolioSeries = (positions: Position[], range: HistoryRange) =
 };
 
 export const useEvolution = (positions: Position[]) => {
-  const [range, setRange] = useState<HistoryRange>(DEFAULT_RANGE);
+  const [range, setRange] = useState<HistoryRange>(() => readPrefs().range ?? DEFAULT_RANGE);
+  useRemember('range', range);
   const { series, status, refresh, ratesStatus } = usePortfolioSeries(positions, range);
   // until the rates have answered, foreign positions would be left out of the series: that is loading, not data
   const settled = status === 'ready' && ratesStatus !== 'loading';

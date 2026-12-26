@@ -21,6 +21,7 @@ export type DonutChartProps = {
   unit?: string; // under the total
   numberStyle?: NumberStyle; // how the centre figure is written (currency, decimals)
   formatValue?: (value: number) => string; // legend, summary and table
+  plainTotal?: boolean; // the centre figure is formatValue's text, not an odometer (a masked amount)
   totalLabel?: string;
   size?: number;
   thickness?: number;
@@ -48,7 +49,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const defaultFormat = (n: number) => new Intl.NumberFormat().format(n);
 
 export const DonutChart = ({
-  data, label, unit, numberStyle, formatValue = defaultFormat, totalLabel = 'Total', size = 208, thickness = 24, groupBelow = 0.04, maxSegments = 6,
+  data, label, unit, numberStyle, formatValue = defaultFormat, plainTotal = false, totalLabel = 'Total', size = 208, thickness = 24, groupBelow = 0.04, maxSegments = 6,
   otherLabel = 'Other', activeKey, defaultActiveKey = null, onActiveChange, hiddenKeys, defaultHiddenKeys, onHiddenKeysChange, legendAction = 'toggle',
   legend = true, emptyLabel = 'No data yet',
 }: DonutChartProps) => {
@@ -67,6 +68,8 @@ export const DonutChart = ({
   const [tab, setTab] = useState(0); // the one legend row in the tab order
   const [note, setNote] = useState('');
   const [inView, setInView] = useState(() => reduced() || typeof IntersectionObserver === 'undefined');
+
+  useEffect(() => setNote(''), [formatValue]); // what was said in the old format must not stay on the page
 
   const parts = useMemo(() => groupParts(data, groupBelow, maxSegments, otherLabel), [data, groupBelow, maxSegments, otherLabel]);
   const off = (key: string) => hidden.includes(key);
@@ -243,7 +246,9 @@ export const DonutChart = ({
             ) : (
               <>
                 <span ref={drumK} className="dn-k">{headline}</span>
-                <AnimatedNumber className="dn-num" value={act ? act.value : total} animateOnView duration={900} {...numberStyle} />
+                {plainTotal
+                  ? <span className="an dn-num">{formatValue(act ? act.value : total)}</span>
+                  : <AnimatedNumber className="dn-num" value={act ? act.value : total} animateOnView duration={900} {...numberStyle} />}
                 <span ref={drumU} className="dn-u">{subline}</span>
               </>
             )}
@@ -287,16 +292,18 @@ export const DonutChart = ({
         {parts.length === 0 ? emptyLabel : `${label}. ${totalLabel} ${formatValue(total)}. ${parts.filter((p) => !off(p.key)).map(said).join('; ')}.`}
       </p>
       {parts.length > 0 && (
-        <table className="sr">
-          <caption>{label}</caption>
-          <thead><tr><th scope="col">Part</th><th scope="col">Value</th><th scope="col">Share</th></tr></thead>
-          <tbody>
-            {parts.flatMap((p, i) => [
-              <tr key={p.key}><th scope="row">{p.label}{off(p.key) ? ' (hidden)' : ''}</th><td>{formatValue(p.value)}</td><td>{off(p.key) ? 'Hidden' : `${pct[i]}%`}</td></tr>,
-              ...(p.members ?? []).map((m) => <tr key={`${p.key}/${m.key}`}><th scope="row">{p.label}: {m.label}</th><td>{formatValue(m.value)}</td><td>{off(p.key) ? 'Hidden' : `${Math.round((m.value / total) * 1000) / 10}%`}</td></tr>),
-            ])}
-          </tbody>
-        </table>
+        <div className="sr">
+          <table>
+            <caption>{label}</caption>
+            <thead><tr><th scope="col">Part</th><th scope="col">Value</th><th scope="col">Share</th></tr></thead>
+            <tbody>
+              {parts.flatMap((p, i) => [
+                <tr key={p.key}><th scope="row">{p.label}{off(p.key) ? ' (hidden)' : ''}</th><td>{formatValue(p.value)}</td><td>{off(p.key) ? 'Hidden' : `${pct[i]}%`}</td></tr>,
+                ...(p.members ?? []).map((m) => <tr key={`${p.key}/${m.key}`}><th scope="row">{p.label}: {m.label}</th><td>{formatValue(m.value)}</td><td>{off(p.key) ? 'Hidden' : `${Math.round((m.value / total) * 1000) / 10}%`}</td></tr>),
+              ])}
+            </tbody>
+          </table>
+        </div>
       )}
       <div className="sr" role="status" aria-live="polite">{note}</div>
     </figure>

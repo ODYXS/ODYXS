@@ -37,9 +37,18 @@ describe('chartPoints', () => {
 
 describe('toLinePoints', () => {
   it('maps value and invested, with a stable label per date', () => {
-    const [a] = toLinePoints([pt('2026-03-05', 120, 100)], '1m', 'en-GB');
+    const [a] = toLinePoints([pt('2026-03-05', 120, 100)], 'en-GB');
     expect(a).toEqual({ key: '2026-03-05', label: '5 Mar 2026', axisLabel: '5 Mar', values: { value: 120, invested: 100 } });
-    expect(toLinePoints([pt('2026-03-05', 1)], '1y', 'en-GB')[0].axisLabel).toBe('Mar 26');
+  });
+  it('ticks a short range as distinct day-month dates, without the year', () => {
+    const ticks = toLinePoints(days('2026-10-12', 6, 14), 'en-GB').map((p) => p.axisLabel);
+    expect(ticks).toEqual(['12 Oct', '26 Oct', '9 Nov', '23 Nov', '7 Dec', '21 Dec']);
+  });
+  it('adds the year to every tick when the range spans years', () => {
+    const ticks = toLinePoints(days('2021-12-27', 261, 7), 'en-GB').map((p) => p.axisLabel!);
+    expect(ticks[0]).toBe('27 Dec 2021');
+    expect(ticks[1]).toBe('3 Jan 2022');
+    expect(new Set(ticks).size).toBe(ticks.length);
   });
 });
 
@@ -65,6 +74,29 @@ describe('headlineAt', () => {
   it('has no percent when the range starts at zero, and no headline without points', () => {
     expect(headlineAt([pt('2026-01-01', 0), pt('2026-01-02', 5)], null)).toMatchObject({ change: 5, changePct: null });
     expect(headlineAt([], null)).toBeNull();
+  });
+});
+
+describe('headline since purchase', () => {
+  // the case seen live: invested 352.84, first close 354.15, latest 345.64 gave -2.40% against the stats band's -2.04%
+  const live = [pt('2026-10-12', 354.15, 352.84), pt('2026-12-24', 345.64, 352.84)];
+  it('matches value minus cost when every buy is inside the range', () => {
+    const h = headlineAt(live, null, true)!;
+    expect(h.change).toBeCloseTo(-7.2);
+    expect(h.changePct).toBeCloseTo(-2.04, 2);
+  });
+  it('stays a period change when something was bought before the range', () => {
+    const h = headlineAt(live, null)!;
+    expect(h.change).toBeCloseTo(-8.51);
+    expect(h.changePct).toBeCloseTo(-2.4, 2);
+  });
+  it('is flagged by the series only when no lot predates the range', () => {
+    const lot: Position = { id: 'a', ticker: 'AAPL', region: 'US', currency: 'USD', quantity: 1, buy_price: 100, buy_date: '2026-10-10', created_at: '' };
+    const histories = { AAPL: { symbol: 'AAPL', currency: 'USD', points: [{ t: '2026-10-12', c: 101 }, { t: '2026-12-24', c: 99 }] } };
+    const run = (positions: Position[], range: '1m' | '1y') => portfolioSeries({ positions, histories, rates: {}, displayCurrency: 'USD', range }).fromPurchase;
+    expect(run([lot], '1y')).toBe(true);
+    expect(run([lot], '1m')).toBe(false);
+    expect(run([lot, { ...lot, id: 'b', buy_date: '2024-01-02' }], '1y')).toBe(false);
   });
 });
 

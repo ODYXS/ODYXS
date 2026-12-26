@@ -1,8 +1,11 @@
 // Shared list / add / update / remove for a per-user table. RLS isolates users: user_id is never sent, the column default fills it.
-import { useCallback, useEffect, useState } from 'react';
+// `missing` is true when the table is not there yet (its migration has not run). A new `round` loads the rows again.
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Validation } from '../../../lib/portfolio';
+import { isMissingSchema } from '../../../lib/schema';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../auth/useAuth';
+import { NOT_AVAILABLE } from '../../plan/planData';
 
 export type RowsStatus = 'loading' | 'ready' | 'error';
 
@@ -14,18 +17,22 @@ type Row = { id: string };
 const NEEDS_SIGN_IN = 'Sign in to save your data.';
 
 // plain message only: never the raw error object, which could carry request details
-const plain = (e: { message: string; code?: string }): string => (e.code === '23505' ? 'That entry already exists.' : e.message || 'Something went wrong. Please try again.');
+const plain = (e: { message: string; code?: string }): string => (e.code === '23505' ? 'That entry already exists.' : isMissingSchema(e) ? NOT_AVAILABLE : e.message || 'Something went wrong. Please try again.');
 
-export const useOwnedRows = <T extends Row, I>(table: string, validate: (input: I) => Validation<object>) => {
+export const useOwnedRows = <T extends Row, I>(table: string, validate: (input: I) => Validation<object>, round = 0) => {
   const { status: auth, user } = useAuth();
   const userId = auth === 'signed-in' ? user?.id : undefined;
   const [items, setItems] = useState<T[]>([]);
   const [status, setStatus] = useState<RowsStatus>('loading');
   const [error, setError] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
+  const owner = useRef(userId); // an answer that arrives after a sign-out or an account switch is dropped
+  owner.current = userId;
 
   useEffect(() => {
     setItems([]);
     setError(null);
+    setMissing(false);
     if (auth === 'loading') {
       setStatus('loading');
       return;
@@ -44,6 +51,7 @@ export const useOwnedRows = <T extends Row, I>(table: string, validate: (input: 
         if (cancelled) return;
         if (err) {
           setError(plain(err));
+          setMissing(isMissingSchema(err));
           setStatus('error');
         } else {
           setItems(data as T[]);
@@ -57,7 +65,7 @@ export const useOwnedRows = <T extends Row, I>(table: string, validate: (input: 
     return () => {
       cancelled = true;
     };
-  }, [auth, userId, table]);
+  }, [auth, userId, table, round]);
 
   const mutate = useCallback(
     async (input: I | null, run: (value: object) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>, apply: (row: T) => void): Promise<MutationResult> => {
@@ -71,7 +79,7 @@ export const useOwnedRows = <T extends Row, I>(table: string, validate: (input: 
       try {
         const { data, error: err } = await run(value);
         if (err) return { ok: false, message: plain(err) };
-        apply(data as T);
+        if (owner.current === userId) apply(data as T);
         return { ok: true };
       } catch {
         return { ok: false, message: 'Could not reach the server. Check your connection.' };
@@ -93,5 +101,15 @@ export const useOwnedRows = <T extends Row, I>(table: string, validate: (input: 
     [mutate, table],
   );
 
-  return { items, status, error, add, update, remove };
+  // one change on every row that has `value` in `column`, without the form validation (the value comes from a fixed choice)
+  const updateWhere = useCallback(
+    (column: string, value: string, changes: object) =>
+      mutate(null, () => supabase!.from(table).update(changes).eq(column, value).select(), (rows) => {
+        const fresh = rows as unknown as T[];
+        setItems((cur) => cur.map((x) => fresh.find((r) => r.id === x.id) ?? x));
+      }),
+    [mutate, table],
+  );
+
+  return { items, status, error, missing, add, update, remove, updateWhere };
 };

@@ -6,13 +6,15 @@ html.rh{
   --rh-accent:#e8946f;
   --accent-fill:#b4532f;   /* terracotta under white text */
   --page-w:min(1120px,100% - 32px);   /* the one page column: top bar, every page, footer */
-  --card-pad-x:var(--sp-4);   /* side padding of every content card (header cards keep the kit's larger one) */
-  --card-pad:var(--sp-5) var(--card-pad-x);
+  --card-pad-x:var(--sp-4);   /* side padding of every content card: sp-4 on phones, sp-5 from 700px (header cards keep the kit's larger one) */
+  --card-pad:var(--card-pad-x);
+  --sec-gap:20px;             /* between the sections of a page: 20px on phones, sp-5 from 700px */
   --dock-max:420px;                   /* width of a selector dock that sits alone in a centred header */
   /* THE CURVE SYSTEM: page cards r-xl (28), a panel, tile or row nested in a card r-lg (20), a shape nested in that r-md (14), chips and small
      blocks r-sm (10), controls (buttons, docks, inputs) r-pill. Softer than concentric on purpose: a nested block never drops to a boxy 6px. */
   --r-in:var(--r-lg);   /* a panel, tile or row directly in a page card, at every width */
-  /* THE SPACING SYSTEM: sp-5 between sections and between cards, sp-4 inside a card (and between its tiles), sp-2 from a label to its field.
+  /* ONE GLASS SURFACE PER CONCEPT: what sits inside a card is separated by a hairline and space, not by another box.
+     THE SPACING SYSTEM: --sec-gap between sections and between cards, sp-4 inside a card (and between its tiles), sp-2 from a label to its field.
      A panel or tile pads --tile-pad, a one-line row or strip --row-pad. A control is --field-h tall; a dock pads --dock-pad round its items. */
   --tile-pad:var(--sp-4);
   --row-pad:var(--sp-3) var(--sp-4);
@@ -23,17 +25,23 @@ html.rh{
   --gain-bg:color-mix(in oklab,var(--gain) 16%,transparent);
   --loss-bg:color-mix(in oklab,var(--loss) 16%,transparent);
 }
-@media (min-width:700px){html.rh{--card-pad-x:var(--sp-5)}}
+@media (min-width:700px){html.rh{--card-pad-x:var(--sp-5);--sec-gap:var(--sp-5)}}
+@media (max-width:640px){html.rh{--bar-top:8px;--bar-h:52px}}
 html.rh[data-mood="night"]{
-  --rh-room:#0b1324;--rh-muted:#a3b0c8;--solid:#141d34;
+  --rh-room:#0b1324;--rh-muted:#abb7ce;--solid:#141d34;
   --gain:#4ade80;--loss:#ff6b81;   /* pink-red: apart from the orange accent */
   --frost:rgba(20,30,52,.72);--vt-skel:rgba(150,175,235,.11);--vt-sheen:rgba(255,255,255,.1);
 }
 html.rh[data-mood="day"]{
   --rh-accent:#a8441f;   /* deeper salmon: the accent is also text on the pale Day room */
+  --rh-muted:#3b435c;    /* the kit's #4f5873 fell under 4.5:1 where muted text sits over the fluted room */
   --gain:#0b7040;--loss:#b91c3c;
   --frost:rgba(255,255,255,.72);--vt-skel:rgba(255,255,255,.85);--vt-sheen:color-mix(in oklab,var(--accent) 12%,transparent);
 }
+
+/* focus: an accent line (3:1 or more in both moods) and a soft halo. A control with its own shadow keeps it and adds the line. */
+:where(html.rh) :focus-visible{outline:2px solid var(--accent);outline-offset:2px;box-shadow:0 0 0 6px color-mix(in oklab,var(--accent) 20%,transparent)}
+:where(html.rh) :is(main,[tabindex="-1"]):focus-visible{box-shadow:none}
 
 /* disabled (the kit has none): dimmed, no lift, no sheen, not-allowed cursor */
 html.rh :is(a,button).pill:is(:disabled,[aria-disabled="true"]),html.rh [aria-disabled="true"]{opacity:.5;cursor:not-allowed}

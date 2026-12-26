@@ -92,3 +92,13 @@ export const finnhubProvider = (env: Env): MarketDataProvider => {
     },
   };
 };
+
+// Market cap and P/E for the stock detail, only used when Yahoo has none. marketCapitalization is documented in millions.
+export const parseFinnhubValuation = (body: unknown): { marketCap: number | null; pe: number | null } => {
+  const m = (body as { metric?: Record<string, unknown> } | null)?.metric ?? {};
+  const [cap, pe] = [num(m.marketCapitalization), num(m.peTTM)];
+  return { marketCap: cap !== null && cap > 0 ? cap * 1e6 : null, pe: pe !== null && pe > 0 ? pe : null };
+};
+
+export const getFinnhubValuation = async (env: Env, symbol: string) =>
+  parseFinnhubValuation(await fetchJson(`${BASE}/stock/metric?${new URLSearchParams({ symbol: toFinnhub(symbol), metric: 'all' })}`, { headers: { 'X-Finnhub-Token': env.FINNHUB_API_KEY ?? '' } }));

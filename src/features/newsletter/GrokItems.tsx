@@ -1,5 +1,5 @@
 // The items of a Grok brief as plain text: title strong, summary muted, "Read more" only for a safe http(s) link, opened in a new tab.
-// Used by the section and by the owner's live preview, so the preview is exactly what visitors see.
+// Used by the owner's live preview of what was read from the pasted text.
 import { safeHttpUrl } from '../dashboard/dashboardMath';
 import type { GrokItem } from './grokBrief';
 

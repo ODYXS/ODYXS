@@ -1,6 +1,9 @@
-// Ask AI answer area: three expandable cards, at most one open. Opening a starter topic asks it; a question typed in the header search
-// takes the front card. Answers are plain text rendered as text nodes (never HTML), each with the AI disclaimer. State lives in useAsk.
+// Ask AI answer area: three expandable rows, at most one open. Opening a starter topic asks it; a question typed in the header search
+// takes the front row. Answers are plain text rendered as text nodes (never HTML). State lives in useAsk. AskInfo is the "i" beside the Ask AI
+// button: where the question goes and what comes back.
+import { Link } from 'react-router-dom';
 import { Pill } from '../../components/Pill';
+import { Popover } from '../../components/Popover';
 import { describeEntry, paragraphs } from './askAi';
 import type { AskEntry } from './askAi';
 import { ExpandableCard } from './ExpandableCard';
@@ -12,7 +15,6 @@ const Answer = ({ entry, onRetry }: { entry: AskEntry; onRetry: () => void }) =>
     return (
       <>
         <div className="nl-ask-a">{paragraphs(entry.answer).map((p, n) => <p key={n}>{p}</p>)}</div>
-        <p className="dash-muted nl-xc-note">{entry.disclaimer}</p>
       </>
     );
   if (entry.status === 'error')
@@ -35,14 +37,7 @@ export const AskPreview = ({ entries, openId, onToggle, onRetry }: AskPreviewPro
   const live = !open ? '' : open.status === 'ready' ? 'Answer ready.' : open.status === 'error' ? (open.error ?? '') : 'Thinking about your question.';
   return (
     <section className="nl-demo" aria-labelledby="nl-demo-title">
-      <div className="nl-demo-head">
-        <h3 id="nl-demo-title" className="nl-demo-h">Ask AI</h3>
-        <span className="dash-badge nl-demo-badge">AI-generated, can be wrong</span>
-      </div>
-      <p className="dash-muted nl-demo-note">
-        Open a topic, or ask your own question with the Ask AI button in the header. Your question and up to eight headlines go to Google Gemini or
-        Groq to write the answer; this site stores neither. Do not enter personal or sensitive information.
-      </p>
+      <h3 id="nl-demo-title" className="nl-demo-h">Ask AI</h3>
       <div className="nl-xc-row">
         {entries.map((e) => (
           <ExpandableCard key={e.id} title={e.title} description={describeEntry(e)} expanded={openId === e.id} onExpandedChange={(o) => onToggle(e.id, o)}>
@@ -56,3 +51,17 @@ export const AskPreview = ({ entries, openId, onToggle, onRetry }: AskPreviewPro
     </section>
   );
 };
+
+export const AskInfo = () => (
+  <Popover
+    title="About Ask AI"
+    trigger={(props) => (
+      <button type="button" className="po-help" aria-label="About Ask AI and your data" {...props}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v6M12 7h.01" /></svg>
+      </button>
+    )}>
+    <p>Your question and today&apos;s headlines go to Google Gemini or Groq. When you are signed in, your ticker symbols go too, never quantities or amounts.</p>
+    <p>This site stores neither the question nor the answer. Do not enter personal or sensitive information. Answers can be wrong.</p>
+    <p><Link to="/legal#data">How your data is used</Link></p>
+  </Popover>
+);

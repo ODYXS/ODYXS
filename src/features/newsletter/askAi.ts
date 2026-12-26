@@ -1,14 +1,12 @@
-// Pure helpers for Ask AI on the newsletter page: question cleaning, the POST body (with digest headlines as context), the fixed error
+// Pure helpers for Ask AI on the Daily Brief page: question cleaning, the POST body (question and ticker symbols only), the fixed error
 // messages, the response check, answer paragraphs and the three answer cards. No DOM and no network here; useAsk.ts does the fetch.
 import type { AskProvider, AskResponse } from '../../lib/apiTypes';
 
 // Same limits as functions/_lib/ask.ts: the server refuses anything outside them.
 export const QUESTION_MIN = 3;
 export const QUESTION_MAX = 500;
-export const CONTEXT_MAX = 8;
-const TITLE_MAX = 200;
-const SOURCE_MAX = 60;
-const BODY_MAX_BYTES = 4096;
+export const TICKERS_MAX = 20;
+const TICKER = /^[A-Z0-9]{1,8}(?:[.-][A-Z]{1,3})?$/;
 export const ASK_SLOTS = 3; // the answer row is laid out for three cards
 
 export const PROVIDER_LABEL: Record<AskProvider, string> = { gemini: 'Google Gemini', groq: 'Groq' };
@@ -21,18 +19,10 @@ export const cleanQuestion = (raw: string): string | null => {
   return q.length >= QUESTION_MIN && q.length <= QUESTION_MAX ? q : null;
 };
 
-// JSON body for POST /api/ask. Headlines are cut to the server's limits, and dropped from the end until the body fits in 4 KB.
-export const askBody = (question: string, headlines: readonly { title: string; source?: string }[]): string => {
-  let context = headlines.slice(0, CONTEXT_MAX).flatMap((h) => {
-    const title = cleanLine(h.title).slice(0, TITLE_MAX);
-    const source = cleanLine(h.source ?? '').slice(0, SOURCE_MAX);
-    return title ? [source ? { title, source } : { title }] : [];
-  });
-  for (;;) {
-    const body = JSON.stringify(context.length ? { question, context } : { question });
-    if (context.length === 0 || new TextEncoder().encode(body).length <= BODY_MAX_BYTES) return body;
-    context = context.slice(0, -1);
-  }
+// JSON body for POST /api/ask. Symbols the server would refuse are left out, so one odd watchlist entry cannot block the question.
+export const askBody = (question: string, tickers: readonly string[]): string => {
+  const symbols = tickers.filter((t) => TICKER.test(t)).slice(0, TICKERS_MAX);
+  return JSON.stringify(symbols.length ? { question, tickers: symbols } : { question });
 };
 
 // Fixed, friendly text per HTTP status. The server's own message is never shown.
@@ -69,7 +59,7 @@ export type AskEntry = {
 
 // Starter topics: questions only, answered by the AI when a card is opened.
 export const STARTERS: readonly AskEntry[] = [
-  { id: 'mood', title: 'Market mood this week', question: 'In plain words, what is the overall market mood in these recent headlines?', status: 'idle' },
+  { id: 'mood', title: 'Market mood today', question: 'In plain words, what is the overall market mood in today\u2019s brief?', status: 'idle' },
   { id: 'oecd', title: 'What the OECD does', question: 'What does the OECD do, and why do its economic reports matter to markets?', status: 'idle' },
   { id: 'earnings', title: 'Earnings, explained', question: 'What are company earnings, and why can an earnings report move a share price?', status: 'idle' },
 ];

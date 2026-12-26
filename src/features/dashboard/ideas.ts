@@ -3,6 +3,8 @@
 // Informational only: no buy or sell wording, a symbol the user already holds is never shown as an example, nothing is invented.
 import type { Recommendation } from '../../lib/apiTypes';
 import { REGION_LABEL } from './holdingsMath';
+import type { PortfolioRow } from '../../lib/portfolio';
+import type { Quote } from '../../lib/apiTypes';
 import type { Factor, FactorId, Kind } from './riskMath';
 
 export type IdeaExample = { symbol: string; name: string; detail: string };
@@ -25,7 +27,7 @@ const whole = (x: number) => `${Math.round(x)}%`;
 
 const WHY: Record<FactorId, (f: Factor) => string> = {
   concentration: (f) => `${f.tag} is ${whole(n(f, 'top'))} of your portfolio value, so one holding drives much of your result.`,
-  diversification: (f) => `You hold ${n(f, 'holdings')} ${n(f, 'holdings') === 1 ? 'position' : 'positions'}${f.numbers.fundSharePct === undefined ? '' : `, and ${whole(n(f, 'fundSharePct'))} of the value we can classify is in broad funds`}.`,
+  diversification: (f) => `You hold ${n(f, 'holdings')} ${n(f, 'holdings') === 1 ? 'position' : 'positions'}${f.numbers.fundSharePct === undefined ? '' : `, and ${whole(n(f, 'fundSharePct'))} of the value with a known type is in ETFs`}.`,
   region: (f) => `${whole(n(f, 'share'))} of your value sits in ${f.tag === 'US' ? 'the US' : f.tag === 'EU' ? REGION_LABEL.EU : 'one region'}, so one market drives much of your result.`,
   currency: (f) => `${whole(n(f, 'share'))} of your value is not in ${f.tag}, so exchange rates change what it is worth to you.`,
   volatility: (f) => `Your portfolio moved about ${whole(n(f, 'volatilityPct'))} a year over the range shown.`,
@@ -72,3 +74,14 @@ export const ideasFor = (factors: Factor[], screen: Recommendation[] | null, hel
 
 // curated list membership by upper-case symbol, for the diversification factor
 export const kindsOf = (screen: Recommendation[] | null): Record<string, Kind> => Object.fromEntries((screen ?? []).map((r) => [r.symbol.toUpperCase(), r.kind]));
+
+// the type of each holding, by upper-case symbol, strongest last: our curated screen, the quote provider's data, the user's own choice
+export const holdingKinds = (screen: Recommendation[] | null, quotes: Record<string, Quote>, rows: PortfolioRow[]): Record<string, Kind> => {
+  const kinds = kindsOf(screen);
+  for (const { position: p } of rows) {
+    const type = quotes[p.ticker]?.type;
+    if (type) kinds[p.ticker.toUpperCase()] = type;
+  }
+  for (const { position: p } of rows) if (p.asset_type) kinds[p.ticker.toUpperCase()] = p.asset_type;
+  return kinds;
+};

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { EarningsResponse } from '../../lib/apiTypes';
 import { apiFetch } from '../dashboard/data/apiFetch';
-import type { FeedStatus } from './useDigest';
+import type { FeedStatus } from './useBrief';
 import { cleanEvents } from './newsletterMath';
 
 export type EarningsScope = 'mine' | 'market';

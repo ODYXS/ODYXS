@@ -1,15 +1,17 @@
 /* Ask AI control. The width morph is driven from ExpandingSearch.tsx; this file is the resting look, the fades and the unfolding
-   results. The box is absolutely placed at the end of a fixed 44px slot, so opening it never shifts the layout. 100cqw is the width of
+   results. The box is absolutely placed at the end of a fixed slot (the closed pill), so opening it never shifts the layout. 100cqw is the width of
    the nearest container (the digest header row), so the field never outgrows its row. Tokens only. Nothing runs at rest.
    Reduced motion: no width travel and no unfold, opacity fades only. */
-.xs{--morph-dur:var(--dur-3);--morph-ease:var(--ease);--xs-size:44px;--xs-open-w:min(360px,100cqw);position:relative;flex:none;width:var(--xs-size);height:var(--xs-size)}
+.xs{--morph-dur:var(--dur-3);--morph-ease:var(--ease);--xs-size:44px;--xs-shut-w:7rem;--xs-open-w:min(360px,100cqw);position:relative;flex:none;width:var(--xs-shut-w);height:var(--xs-size)}
 .xs.is-open{z-index:var(--z-lifted)}
-.xs .xs-box{position:absolute;top:0;right:0;width:var(--xs-size);height:var(--xs-size);overflow:clip;border-radius:var(--r-pill)} /* clip, not hidden: a hidden box is still scrollable, and the focused input scrolled it sideways while it shrank */
+.xs .xs-box{position:absolute;top:0;right:0;width:var(--xs-shut-w);height:var(--xs-size);overflow:clip;border-radius:var(--r-pill)} /* clip, not hidden: a hidden box is still scrollable, and the focused input scrolled it sideways while it shrank */
 .xs.is-open .xs-box{width:var(--xs-open-w)}
-.xs .xs-box:has(.xs-input:focus-visible){outline:2.5px solid var(--ink);outline-offset:3px}
+.xs .xs-box:has(.xs-input:focus-visible){outline:var(--bw) solid var(--accent);outline-offset:0;box-shadow:0 0 0 var(--sp-1) color-mix(in oklab,var(--accent) 35%,transparent),var(--shadow-2)}   /* soft, but clear for keyboard users */
 
-.xs-trigger{position:absolute;left:0;top:0;z-index:3;display:grid;place-items:center;width:var(--xs-size);height:var(--xs-size);padding:0;border:0;border-radius:var(--r-pill);background:none;color:var(--ink);cursor:pointer}
+.xs-trigger{position:absolute;left:0;top:0;z-index:3;display:flex;align-items:center;justify-content:center;gap:var(--sp-2);white-space:nowrap;font:inherit;font-weight:var(--w-semibold);width:var(--xs-shut-w);height:var(--xs-size);padding:0;border:0;border-radius:var(--r-pill);background:none;color:var(--ink);cursor:pointer}
 .xs-trigger:focus-visible{outline-offset:-4px}
+.xs.is-open .xs-trigger{width:var(--xs-size)}   /* open: only the icon stays, beside the field */
+.xs.is-open .xs-label{display:none}
 .xs-trigger svg{width:var(--ic-lg);height:var(--ic-lg);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .xs-input{position:absolute;left:var(--xs-size);top:0;z-index:3;width:calc(var(--xs-open-w) - 2 * var(--xs-size));height:100%;padding:0;border:0;outline:none;background:none;color:var(--ink);font:inherit;font-size:1rem;opacity:0;transition:opacity var(--dur-1) linear}
 .xs-input::placeholder{color:var(--muted)}

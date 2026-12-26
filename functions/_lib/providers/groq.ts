@@ -36,7 +36,7 @@ const modelMissing = (err: unknown) => err instanceof ProviderError && (err.mess
 export const groqProvider = (env: Env): AiProvider => ({
   id: 'groq',
   configured: !!env.GROQ_API_KEY,
-  answer: async (system, user, signal) => {
+  answer: async (system, user, signal, maxTokens = MAX_COMPLETION_TOKENS) => {
     const list = groqModelList(env.GROQ_MODEL);
     const order = workingModel ? [workingModel, ...list.filter((m) => m !== workingModel)] : list;
     let last = 'HTTP 404';
@@ -44,7 +44,7 @@ export const groqProvider = (env: Env): AiProvider => ({
       const body = {
         model,
         messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-        max_completion_tokens: MAX_COMPLETION_TOKENS,
+        max_completion_tokens: maxTokens,
         temperature: 0.2,
       };
       try {

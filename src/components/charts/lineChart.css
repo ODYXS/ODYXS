@@ -12,6 +12,7 @@
 
 .lc-line{fill:none;stroke:var(--c);stroke-width:var(--bw-strong);stroke-linejoin:round;stroke-linecap:round}
 .lc-line[data-dashed]{stroke-dasharray:6 5}
+.lc-line[data-dashed="dot"]{stroke-dasharray:1 5}
 .lc-area{stroke:none}
 .lc-plot[data-phase="wait"] .lc-series{opacity:0}
 .lc[data-loading] .lc-series{opacity:.6;animation:lc-pulse 1.4s ease-in-out infinite}
@@ -44,6 +45,7 @@
 @media (hover:hover){.lc-chip:hover{background:var(--card)}}
 .lc-sw{flex:none;display:inline-block;width:var(--ic-sm);height:var(--bw-strong);border-radius:var(--r-pill);background:var(--c)}
 .lc-sw[data-dashed]{background:repeating-linear-gradient(90deg,var(--c) 0 4px,transparent 4px 7px)}
+.lc-sw[data-dashed="dot"]{background:repeating-linear-gradient(90deg,var(--c) 0 2px,transparent 2px 4px)}
 
 @media (prefers-reduced-motion:reduce){
   .lc *{animation:none!important;transition:none!important}

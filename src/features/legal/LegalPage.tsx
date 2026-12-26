@@ -5,7 +5,7 @@ import { GlassCard } from '../../components/GlassCard';
 import '../../theme/legal.css';
 import { openConsentPreferences } from '../cookies/consentStore';
 import { contactEmail, PROFILE } from '../discover/profile';
-import { formatDate, LAST_UPDATED, SOURCES, STORAGE_ITEMS } from './legalContent';
+import { AI_NOTICE, formatDate, LAST_UPDATED, SOURCES, STORAGE_ITEMS } from './legalContent';
 
 const CONTENTS = [
   ['informational', 'Informational only'],
@@ -15,6 +15,7 @@ const CONTENTS = [
   ['accounts', 'Accounts and your data'],
   ['cookies', 'Cookies and local storage'],
   ['publisher', 'Publisher and contact'],
+  ['copyright', 'Copyright'],
 ] as const;
 
 export const LegalPage = () => {
@@ -25,7 +26,7 @@ export const LegalPage = () => {
       <GlassCard
         eyebrow="Legal"
         display={<><b>Legal</b> <span className="lite">notice</span></>}
-        lede={<>Last updated <time dateTime={LAST_UPDATED}>{formatDate(LAST_UPDATED)}</time>. This page is a plain-language notice, not legal advice, and has not been reviewed by a lawyer.</>}
+        lede={<>Last updated <time dateTime={LAST_UPDATED}>{formatDate(LAST_UPDATED)}</time>. This plain-language disclaimer is for information only. It says how ODYXS works and what it does not promise, and it is not legal advice.</>}
       />
 
       <article className="glass-card lg lgl-card">
@@ -69,22 +70,32 @@ export const LegalPage = () => {
             ))}
           </ul>
           <p>
-            Newsletter headlines, short summaries and links come from the publishers’ public RSS feeds. They belong to those publishers, and every
-            card links back to the original page.
+            The Daily Brief normally comes from a text written by the ODYXS bot, built on Grok, an AI. The site owner publishes it, or the bot does
+            with a secret key of the owner’s. When it is published, that text is sent to Google Gemini, or to Groq if Gemini fails, which puts it
+            into short stories. If that fails, the text is shown as it was written. It is AI-generated, may contain errors and is not financial
+            advice. Anyone can read it; only the site owner can delete a posted one.
           </p>
           <p>
-            The Grok section at the top of the newsletter holds summaries written with Grok, an AI, that the site owner pastes in and posts by hand.
-            They are AI-generated, may contain errors, and are not financial advice. Anyone can read them; only the site owner can post or delete one.
+            When there is no such brief from the last 24 hours, the page shows headlines, short summaries and links from the publishers’ public
+            RSS feeds instead. They belong to those publishers, and every story links back to the original pages. When an AI key is set, those
+            stories are rewritten by Google Gemini or Groq and can be wrong.
           </p>
           <p>
             Data can be delayed, incomplete or wrong, and a source can fail or change without notice. Check the figures at the source before you act on them.
           </p>
           <p>
             Ask AI answers are written by an AI model (Google Gemini, or Groq as a fallback). They are general information, not advice, and they can be
-            wrong or out of date. Your question, and up to eight headlines from the digest, are sent to that provider to produce the answer. Ask AI
+            wrong or out of date. Your question, your ticker symbols if you are signed in (no quantities or amounts) and the headlines of the brief are sent to that provider to produce the answer. Ask AI
             stores no questions and no answers. Do not enter personal or sensitive information, such as your name, account numbers or details of your
             own finances. The free tiers of these services may allow the provider to use submitted content, for example to improve their models:
             check the terms of Google and Groq before you ask.
+          </p>
+          <p>
+            The stress test in Buy Next, only when you press it, sends the ticker you are weighing to Google Gemini, or to Groq if Gemini fails,
+            with percentages and scores of your portfolio before and after that idea (weights, risk score, your largest holding’s ticker and weight,
+            the split between the US and Europe), your target share of broad funds, how full your safety buffer is, your comfort level, public
+            figures about the ticker and up to three headlines of the brief that mention it. Amounts and quantities are never sent. The answer is
+            not stored.
           </p>
           <p>
             The daily AI check in the dashboard’s Risk check works the same way, once per account per day, and only when you press its button. It sends
@@ -97,20 +108,23 @@ export const LegalPage = () => {
           <h2 id="infrastructure-h">4. Infrastructure</h2>
           <p>
             ODYXS is hosted on Cloudflare (Workers). Sign-in and saved data are handled by Supabase, with Google sign-in. Each account can
-            only read and write its own rows. The one exception is the Grok briefs table, which anyone can read and only the site owner can write.
+            only read and write its own rows. The one exception is the table of posted briefs, which anyone can read and only the site owner can write. A brief the bot publishes itself is kept in Cloudflare storage for 24 hours.
           </p>
         </section>
 
         <section id="accounts" aria-labelledby="accounts-h">
           <h2 id="accounts-h">5. Accounts and your data</h2>
           <p>
-            Signing in is optional. The public pages, including the savings calculator and the newsletter, work without an account. When you sign in, we store:
+            Signing in is optional. The public pages, including the savings calculator and the Daily Brief, work without an account. When you sign in, we store:
           </p>
           <ul>
             <li>your email address, as provided by your Google account;</li>
             <li>your display currency preference;</li>
-            <li>your portfolio positions (ticker, quantity, buy price and date);</li>
-            <li>your watchlist;</li>
+            <li>your portfolio positions (ticker, quantity, buy price, date, and the fees, ETF or stock choice and note if you give them);</li>
+            <li>your savings plan, including the cash and savings balance, if you enter one;</li>
+            <li>your watchlist, with a target price if you set one;</li>
+            <li>the tickers you plan to buy next, with a planned amount if you give one;</li>
+            <li>a monthly log: what you say you invested each month, and your risk score of that month;</li>
             <li>if you use the daily AI check, its answer for that day, with the date, the time and which AI wrote it.</li>
           </ul>
           <p>
@@ -119,7 +133,7 @@ export const LegalPage = () => {
           <p>
             The code does not sell or share this data, and has no analytics, advertising or tracking scripts. Two things to know: the page loads the Geist
             font from Google Fonts, so Google sees a normal font request from your browser, and our servers use your IP address briefly in memory to limit
-            how often the data endpoints, Ask AI and the daily AI check are called (for the daily check, your account id too). When prices load, only ticker symbols and currency codes are passed on to the data sources above, not your name or email.
+            how often the data endpoints, Ask AI, the stress test and the daily AI check are called (for the last two, your account id too). When prices load, only ticker symbols and currency codes are passed on to the data sources above, not your name or email. When you use Ask AI, your question and ticker symbols go to the AI provider. The stress test sends the ticker with percentages and scores, never amounts or quantities.
           </p>
           <p>
             Only you can read a stored AI check answer: row level security limits it to your own account, and nobody can edit it. Answers older than
@@ -145,7 +159,7 @@ export const LegalPage = () => {
           <p>
             You can change your choice at any time with{' '}
             <button type="button" className="lgl-link" onClick={openConsentPreferences}>Cookie preferences</button>
-            {' '}(also in the footer), or clear the items in your browser settings.
+            {' '}(or Cookies in the footer), or clear the items in your browser settings.
           </p>
         </section>
 
@@ -155,6 +169,22 @@ export const LegalPage = () => {
             ODYXS is published by {PROFILE.name}. Contact: {mail}.
           </p>
         </section>
+
+        <section id="copyright" aria-labelledby="copyright-h">
+          <h2 id="copyright-h">8. Copyright</h2>
+          <p>
+            &copy; {new Date().getFullYear()} {PROFILE.name}. The design, code, texts and logo of ODYXS are protected by copyright. Do not copy or
+            republish them without written permission. Using ODYXS, and sharing its link, is welcome.
+          </p>
+          <p>
+            Copying ODYXS, its design or its content with automated tools or AI, to rebuild or republish them, is not allowed without written permission.
+          </p>
+          <p>Headlines and summaries in the Daily Brief belong to their publishers (section 3). Geist, the font, is used under the SIL Open Font Licence.</p>
+        </section>
+
+        <div className="ai-note" aria-hidden="true" data-nosnippet>
+          {AI_NOTICE.map((p) => <p key={p}>{p}</p>)}
+        </div>
       </article>
     </div>
   );

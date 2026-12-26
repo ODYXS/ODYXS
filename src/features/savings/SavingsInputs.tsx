@@ -35,14 +35,12 @@ type TextFieldProps = {
   value: string;
   onChange: (value: string) => void;
   error?: string;
-  describedBy?: string; // id of a hint paragraph that sits outside the field
   inputMode?: 'decimal' | 'numeric';
   maxLength?: number;
   labelHint?: ReactNode; // sits inline after the label text (a help button)
 };
 
-const TextField = ({ id, label, value, onChange, error, describedBy: hintId, inputMode, maxLength, labelHint }: TextFieldProps) => {
-  const describedBy = [hintId, error && `${id}-err`].filter(Boolean).join(' ') || undefined;
+const TextField = ({ id, label, value, onChange, error, inputMode, maxLength, labelHint }: TextFieldProps) => {
   return (
     <div className={`dash-field${error ? ' err' : ''}`}>
       {labelHint ? (
@@ -54,7 +52,7 @@ const TextField = ({ id, label, value, onChange, error, describedBy: hintId, inp
         <label htmlFor={id}>{label}</label>
       )}
       <input id={id} type="text" inputMode={inputMode} value={value} maxLength={maxLength} autoComplete="off" spellCheck={false}
-        aria-invalid={error ? true : undefined} aria-describedby={describedBy} onChange={(e) => onChange(e.target.value)} />
+        aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-err` : undefined} onChange={(e) => onChange(e.target.value)} />
       {error && <p id={`${id}-err`} className="dash-err">{error}</p>}
     </div>
   );
@@ -66,6 +64,7 @@ const PeaHelp = () => (
       <li>Deposits are capped at 150,000 EUR for a classic PEA.</li>
       <li>Withdrawing before the end of the 5th year closes the plan (with legal exceptions) and the gains are taxed.</li>
       <li>After 5 years the gains are free of income tax, but social charges still apply. No rate is shown here: check service-public.gouv.fr or your broker.</li>
+      <li>A PEA is held in euros, so the currency is fixed to EUR.</li>
       <li>The cash account earns nothing and cannot go negative.</li>
       <li>This tool buys whole shares only. If your broker allows fractions, turn the switch on.</li>
     </ul>
@@ -74,9 +73,10 @@ const PeaHelp = () => (
   </PopoverHelp>
 );
 
-type SavingsInputsProps = { draft: Draft; errors: Record<string, string>; onChange: (patch: Partial<Draft>) => void; funds: PricedFund[]; priceStatus: PeaPricesStatus };
+// summary: the phone's sticky result bar, at the top of this card so it follows the reader down the fields
+type SavingsInputsProps = { draft: Draft; errors: Record<string, string>; onChange: (patch: Partial<Draft>) => void; funds: PricedFund[]; priceStatus: PeaPricesStatus; summary?: ReactNode };
 
-export const SavingsInputs = ({ draft, errors, onChange, funds, priceStatus }: SavingsInputsProps) => {
+export const SavingsInputs = ({ draft, errors, onChange, funds, priceStatus, summary }: SavingsInputsProps) => {
   const { currency } = useCurrency();
   const symbol = CURRENCIES.find((c) => c.code === currency)?.symbol ?? currency;
   const pea = draft.account === 'pea';
@@ -93,7 +93,18 @@ export const SavingsInputs = ({ draft, errors, onChange, funds, priceStatus }: S
 
   return (
     <section className="glass-card lg dash-card" aria-labelledby="sv-in-title">
-      <h2 id="sv-in-title" className="dash-h">Your plan</h2>
+      {summary}
+      <div className="dash-title">
+        <h2 id="sv-in-title" className="dash-h">Your plan</h2>
+        <PopoverHelp label="How the projection is calculated" title="How it is calculated">
+          <p>
+            The projection runs month by month. The monthly rate comes from your annual return and the frequency, and each contribution is added at the end of its month.
+            {pea && " Then whole shares are bought at that month's price; cash earns nothing, as in a PEA."}
+          </p>
+          {!pea && <p>The index name is only a label. It does not set the return.</p>}
+          <p className="po-note">Fees, taxes and inflation are not included.</p>
+        </PopoverHelp>
+      </div>
       <form className="dash-form sv-form" noValidate onSubmit={(e) => e.preventDefault()}>
         <div className="dash-field">
           <div className="dash-lab-row">
@@ -104,7 +115,6 @@ export const SavingsInputs = ({ draft, errors, onChange, funds, priceStatus }: S
         </div>
         {pea ? (
           <>
-            <p className="dash-note-sm sv-hint">A PEA is held in euros, so the currency is fixed to EUR.</p>
             <div className="dash-field">
               <Select label="Fund" value={draft.asset} options={assetOptions} describedBy="sv-asset-hint sv-asset-price" onValueChange={(asset) => onChange({ asset })} />
               <p id="sv-asset-hint" className="dash-note-sm sv-hint">{details}</p>
@@ -121,8 +131,7 @@ export const SavingsInputs = ({ draft, errors, onChange, funds, priceStatus }: S
               <CurrencyPager />
             </div>
             <div className="dash-field">
-              <Select label="Index" value={draft.preset} options={PRESET_OPTIONS} describedBy="sv-index-hint" onValueChange={(preset) => onChange({ preset })} />
-              <p id="sv-index-hint" className="dash-note-sm sv-hint">The index name is only a label. It does not set the return below.</p>
+              <Select label="Index" value={draft.preset} options={PRESET_OPTIONS} onValueChange={(preset) => onChange({ preset })} />
             </div>
             {draft.preset === 'custom' && (
               <TextField id="sv-custom" label={`Custom name (up to ${CUSTOM_LABEL_MAX} characters)`} value={draft.customLabel} maxLength={CUSTOM_LABEL_MAX} onChange={(customLabel) => onChange({ customLabel })} />
@@ -143,15 +152,14 @@ export const SavingsInputs = ({ draft, errors, onChange, funds, priceStatus }: S
               </PopoverHelp>
             } />
         </div>
-        <div className="dash-field">
-          <div className="dash-form-row">
-            <TextField id="sv-years" label="Time horizon (years)" value={draft.years} inputMode="numeric" error={errors.years} onChange={(years) => onChange({ years })} />
-            <TextField id="sv-return" label="Annual return (%)" value={draft.annualReturnPct} inputMode="decimal" error={errors.annualReturnPct}
-              describedBy="sv-return-hint" onChange={(annualReturnPct) => onChange({ annualReturnPct })} />
-          </div>
-          <p id="sv-return-hint" className="dash-note-sm sv-hint">
-            The expected return is an illustrative assumption you can change. 7% is a neutral starting point, not a forecast.{pea && ' The fund fee is not included in it.'}
-          </p>
+        <div className="dash-form-row">
+          <TextField id="sv-years" label="Time horizon (years)" value={draft.years} inputMode="numeric" error={errors.years} onChange={(years) => onChange({ years })} />
+          <TextField id="sv-return" label="Annual return (%)" value={draft.annualReturnPct} inputMode="decimal" error={errors.annualReturnPct} onChange={(annualReturnPct) => onChange({ annualReturnPct })}
+            labelHint={
+              <PopoverHelp label="About the annual return" title="Annual return">
+                <p>The expected return is an illustrative assumption you can change. 7% is a neutral starting point, not a forecast.{pea && ' The fund fee is not included in it.'}</p>
+              </PopoverHelp>
+            } />
         </div>
         <div className="dash-field">
           <span className="dash-lab">Compounding frequency</span>
@@ -164,10 +172,6 @@ export const SavingsInputs = ({ draft, errors, onChange, funds, priceStatus }: S
             <p id="sv-fractions-hint" className="dash-note-sm">Off: only whole shares are bought and the rest waits as cash.</p>
           </div>
         )}
-        <p className="dash-muted sv-help">
-          The projection runs month by month. The monthly rate comes from your annual return and the frequency, and each contribution is added at the end of its month.
-          {pea && " Then whole shares are bought at that month's price; cash earns nothing, as in a PEA."} Fees, taxes and inflation are not included.
-        </p>
       </form>
     </section>
   );

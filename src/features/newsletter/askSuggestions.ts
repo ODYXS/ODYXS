@@ -1,10 +1,10 @@
 // Pure helpers for Ask AI: the suggested questions, the client-side filter and the wrap-around highlight index.
 // Nothing here touches the DOM or the network. Suggestions are general questions only (no facts, no figures), the kind a model can
-// answer from general knowledge plus the digest headlines; questions about this site itself would get invented answers.
+// answer from general knowledge plus the brief's headlines; questions about this site itself would get invented answers.
 export type Suggestion = { id: string; title: string; keywords: readonly string[] };
 
 export const SUGGESTIONS: readonly Suggestion[] = [
-  { id: 'mood', title: 'What is the market mood in these headlines?', keywords: ['mood', 'sentiment', 'week', 'markets', 'overview', 'headlines', 'news'] },
+  { id: 'mood', title: 'What is the market mood in today\u2019s brief?', keywords: ['mood', 'sentiment', 'week', 'markets', 'overview', 'headlines', 'news'] },
   { id: 'earnings', title: 'Why do earnings reports move share prices?', keywords: ['earnings', 'results', 'eps', 'quarter', 'calendar', 'dates', 'stocks'] },
   { id: 'oecd', title: 'What does the OECD do?', keywords: ['oecd', 'economy', 'policy', 'research', 'imf'] },
   { id: 'inflation', title: 'What is inflation and why does it matter?', keywords: ['inflation', 'prices', 'cpi', 'cost of living'] },

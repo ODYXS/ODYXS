@@ -23,14 +23,15 @@ const clean = (value: unknown, max: number): string => (typeof value === 'string
 const OTC_EXCHANGES = new Set(['PNK', 'OQB', 'OQX', 'OEM', 'OBB']);
 
 // One Yahoo quote row as a result, or null when the app cannot use it (not a stock or ETF, unsupported symbol, no name, OTC).
-const toResult = (item: Record<string, unknown>): SearchResult | null => {
+// `otc` allows over-the-counter venues: not suggested, but a company that moved there still has a name.
+const toResult = (item: Record<string, unknown>, otc = false): SearchResult | null => {
   const symbol = clean(item?.symbol, 12).toUpperCase();
   const region = regionOf(symbol);
   const type = item?.quoteType === 'EQUITY' ? 'Equity' : item?.quoteType === 'ETF' ? 'ETF' : null;
   const exchange = clean(item?.exchDisp, 40) || clean(item?.exchange, 40);
   const name = clean(item?.longname, NAME_MAX) || clean(item?.shortname, NAME_MAX);
   if (!region || !type || !name) return null;
-  if (OTC_EXCHANGES.has(clean(item?.exchange, 10)) || /otc/i.test(exchange)) return null;
+  if (!otc && (OTC_EXCHANGES.has(clean(item?.exchange, 10)) || /otc/i.test(exchange))) return null;
   return { symbol, name, exchange, type, region };
 };
 
@@ -64,12 +65,12 @@ export type SymbolInfo = { name: string; sector?: string };
 const sectorOf = (item: Record<string, unknown>): string | undefined =>
   item?.quoteType === 'ETF' ? 'ETF' : clean(item?.sectorDisp, SECTOR_MAX) || clean(item?.sector, SECTOR_MAX) || undefined;
 
-// Names lookup on the raw answer: name and sector of exactly the requested symbol, or undefined. Same filter as the suggestions.
+// Names lookup on the raw answer: name and sector of exactly the requested symbol, or undefined. Same filter as the suggestions, OTC included.
 export const lookupSymbol = (body: unknown, symbol: string): SymbolInfo | undefined => {
   const quotes = (body as { quotes?: unknown })?.quotes;
   if (!Array.isArray(quotes)) return undefined;
   for (const item of quotes as Record<string, unknown>[]) {
-    const result = toResult(item);
+    const result = toResult(item, true);
     if (result?.symbol !== symbol.toUpperCase()) continue;
     const sector = sectorOf(item);
     return { name: result.name, ...(sector ? { sector } : {}) };

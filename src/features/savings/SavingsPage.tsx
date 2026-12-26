@@ -1,11 +1,15 @@
 // /savings: a compound-growth calculator. Pure client side (the only call is the PEA fund prices): inputs in, projection out, recalculated on every change.
 // Two account types: Standard (plain compound growth) and PEA (whole-share simulation in euros, lib/pea.ts).
-// While an input is invalid the last valid result stays on screen, marked "paused", never NaN.
+// While an input is invalid the last valid result stays on screen, marked "paused", never NaN. "Save as my personal plan" carries the figures
+// to My Plan on the dashboard (through sign-in when needed); nothing is saved there until the visitor confirms.
 import { useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { GlassCard } from '../../components/GlassCard';
 import { Pill } from '../../components/Pill';
+import { PopoverHelp } from '../../components/Popover';
+import { StickySummary } from '../../components/StickySummary';
 import { project, validateInputs } from '../../lib/compound';
 import type { ProjectParams, Projection } from '../../lib/compound';
 import { parsePrice, PEA_CEILING, simulatePea } from '../../lib/pea';
@@ -14,6 +18,7 @@ import '../../theme/dashboard.css';
 import '../../theme/savings.css';
 import { useCurrency } from '../dashboard/data/CurrencyContext';
 import { Money, SignedMoney } from '../dashboard/Signed';
+import { saveHandoff } from '../plan/planForm';
 import { EuroOnly } from './EuroOnly';
 import { tickerOf } from './peaFunds';
 import { ceilingLine, eur, firstBuyLine } from './peaText';
@@ -31,7 +36,9 @@ type Good = { params: ProjectParams; pea: boolean; fractions: boolean; name: str
 
 const View = ({ draft, setDraft }: { draft: Draft; setDraft: (patch: Partial<Draft>) => void }) => {
   const [showTable, setShowTable] = useState(false);
-  const { format } = useCurrency();
+  const { format, currency } = useCurrency();
+  const navigate = useNavigate();
+  const [blocked, setBlocked] = useState(false); // the browser refused to keep the figures
   const pea = draft.account === 'pea';
   const { funds, status } = usePeaPrices(pea);
   const fund = funds.find((f) => f.symbol === draft.asset);
@@ -64,19 +71,29 @@ const View = ({ draft, setDraft }: { draft: Draft; setDraft: (patch: Partial<Dra
   const chars = Math.max(format(result.finalValue).length, format(result.totalContributed).length, format(Math.abs(result.totalGrowth)).length + 2);
   const notes = peaResult ? [firstBuyLine(peaResult, params.monthly, good.label, eur), ceilingLine(peaResult, PEA_CEILING, eur)].filter(Boolean) : [];
 
+  const keep = () => {
+    if (!saveHandoff({ currency, initial: params.initial, monthly: params.monthly, years: params.years, rate: params.annualReturnPct })) return setBlocked(true);
+    void navigate('/dashboard?tab=plan', { viewTransition: true });
+  };
+
   return (
     <div className="dash sv">
       <GlassCard
-        eyebrow="Tools"
         display={<><b>Savings</b> <span className="lite">calculator</span></>}
-        lede="See how regular saving and compound growth could add up over time. Change any figure and the result updates at once."
+        lede={
+          <>
+            Illustrative projection, not a forecast or advice.{' '}
+            <PopoverHelp label="About this projection" title="About this projection">
+              <p>See how regular saving and compound growth could add up over time. Change any figure and the result updates at once.</p>
+              <p className="po-note">Real returns vary and are not guaranteed. Fees, taxes and inflation are not included.</p>
+            </PopoverHelp>
+          </>
+        }
       />
-      <p className="dash-note sv-note" role="note">
-        Illustrative projection, not a forecast or advice. Real returns vary and are not guaranteed. Fees, taxes and inflation are not included.
-      </p>
 
       <div className="sv-cols">
-        <SavingsInputs draft={draft} errors={errors} onChange={setDraft} funds={funds} priceStatus={status} />
+        <SavingsInputs draft={draft} errors={errors} onChange={setDraft} funds={funds} priceStatus={status}
+          summary={<StickySummary label={ok ? `In ${params.years} ${params.years === 1 ? 'year' : 'years'}` : 'Paused: fix the highlighted fields'} main={format(result.finalValue)} sub={`${format(result.totalContributed)} put in`} />} />
 
         <section className="glass-card lg dash-card sv-results" aria-labelledby="sv-res-title" data-paused={ok ? undefined : ''} style={{ '--chars': chars } as CSSProperties}>
           <div className="dash-sec-head">
@@ -88,21 +105,29 @@ const View = ({ draft, setDraft }: { draft: Draft; setDraft: (patch: Partial<Dra
             {good.pea && (good.fractions ? ' Fractions of a share allowed.' : ' Whole shares only.')}
           </p>
 
-          <dl className="dash-tiles">
-            <div className="dash-tile lg">
+          <dl className="sv-stats">
+            <div>
               <dt>Final projected value</dt>
-              <dd className="dash-big"><Money amount={result.finalValue} /></dd>
+              <dd className="sv-num"><Money amount={result.finalValue} /></dd>
             </div>
-            <div className="dash-tile lg">
+            <div>
               <dt>Total contributed</dt>
-              <dd className="dash-big"><Money amount={result.totalContributed} /></dd>
+              <dd className="sv-num"><Money amount={result.totalContributed} /></dd>
             </div>
-            <div className="dash-tile lg">
+            <div>
               <dt>Total growth</dt>
-              <dd className="dash-big"><SignedMoney amount={result.totalGrowth} animated /></dd>
+              <dd className="sv-num"><SignedMoney amount={result.totalGrowth} animated /></dd>
               {share !== null && <dd className="dash-muted"><AnimatedNumber value={share} decimals={1} suffix="%" /> of the final value</dd>}
             </div>
           </dl>
+
+          <div className="sv-keep">
+            <Pill variant="primary" disabled={!ok} onClick={keep}>Save as my personal plan</Pill>
+            <PopoverHelp label="What saving as a plan does" title="Save as my personal plan">
+              <p>Opens My Plan with these figures filled in. You check them and confirm before anything is saved.</p>
+            </PopoverHelp>
+            {blocked && <p className="dash-err" role="alert">Your browser blocks storage, so these figures cannot be carried over.</p>}
+          </div>
 
           {peaResult && (
             <div className="sv-pea">

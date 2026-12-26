@@ -1,18 +1,25 @@
-// Two cards under the positions: Composition (a donut of market value by ticker) and Where your holdings sit (a treemap, Region > holding,
-// sized by market value and shaded by unrealised gain %). Both read the same priced holdings in the display currency, so they match the
+// One card under the positions: Composition (a donut of market value by ticker) and, after a hairline, Where your holdings sit (a treemap, Region >
+// holding, sized by market value and shaded by unrealised gain %; up to 640px it waits behind one press). Both read the same priced holdings in the display currency, so they match the
 // summary: positions without a live price stay out. While data loads they show bones like the stats band; with nothing to show, a line.
-import { useMemo } from 'react';
+// With every holding in one region the treemap would be one giant box: it gives way to a one-line note under the donut.
+import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DonutChart } from '../../components/charts/DonutChart';
 import { Treemap } from '../../components/charts/Treemap';
+import { Icon } from '../../components/icons';
+import { usePhone } from '../../components/usePhone';
+import type { Quote } from '../../lib/apiTypes';
 import { CURRENCIES, formatPct } from '../../lib/currency';
 import type { PortfolioRow } from '../../lib/portfolio';
+import { ExposureLine } from '../overview/ExposureLine';
 import { useCurrency } from './data/CurrencyContext';
 import type { QuotesStatus } from './data/useLiveQuotes';
 import type { RowsStatus } from './data/useOwnedRows';
-import { donutData, holdingsTree, pricedHoldings } from './holdingsMath';
+import { donutData, holdingsTree, pricedHoldings, REGION_LABEL } from './holdingsMath';
+import { Trace } from './Trace';
+import { ratioFormula, sumFormula } from './traceMath';
 
-type HoldingsCompositionProps = { rows: PortfolioRow[]; positionsStatus: RowsStatus; quotesStatus: QuotesStatus };
+type HoldingsCompositionProps = { rows: PortfolioRow[]; quotes: Record<string, Quote>; positionsStatus: RowsStatus; quotesStatus: QuotesStatus };
 
 const Bones = ({ what, children }: { what: string; children: ReactNode }) => (
   <>
@@ -21,8 +28,8 @@ const Bones = ({ what, children }: { what: string; children: ReactNode }) => (
   </>
 );
 
-export const HoldingsComposition = ({ rows, positionsStatus, quotesStatus }: HoldingsCompositionProps) => {
-  const { currency, format, ratesStatus } = useCurrency();
+export const HoldingsComposition = ({ rows, quotes, positionsStatus, quotesStatus }: HoldingsCompositionProps) => {
+  const { currency, format, hidden, ratesStatus } = useCurrency();
   const holdings = useMemo(() => pricedHoldings(rows), [rows]);
   const data = useMemo(() => donutData(holdings), [holdings]);
   const nodes = useMemo(() => holdingsTree(holdings), [holdings]);
@@ -30,23 +37,53 @@ export const HoldingsComposition = ({ rows, positionsStatus, quotesStatus }: Hol
   const loading = positionsStatus === 'loading' || ratesStatus === 'loading' || (rows.length > 0 && (quotesStatus === 'idle' || quotesStatus === 'loading'));
   const left = new Set(rows.map((r) => r.position.ticker)).size - holdings.length; // tickers that could not be valued
   const emptyLabel = rows.length === 0 ? 'Add a position to see your holdings' : 'No live prices yet';
+  const oneRegion = !loading && nodes.length === 1 ? REGION_LABEL[holdings[0].region] : null;
+  const total = holdings.reduce((s, h) => s + h.value, 0);
+  const phone = usePhone();
+  const [map, setMap] = useState(false); // phones: the region map is open
 
   return (
-    <div className="dash-pair">
-      <section className="glass-card lg dash-card dash-viz" aria-labelledby="comp-title" aria-busy={loading}>
-        <h2 id="comp-title" className="dash-h">Composition</h2>
+    <div className="glass-card lg dash-card dash-pair">
+      <section className="dash-viz" aria-labelledby="comp-title" aria-busy={loading}>
+        <div className="dash-title">
+          <h2 id="comp-title" className="dash-h">Composition</h2>
+          {!loading && holdings.length > 0 && (
+            <Trace title="Composition">
+              <p>Total {sumFormula(holdings.map((h) => ({ name: h.ticker, amount: h.value })), format)}</p>
+              <p>Share of {holdings[0].ticker}: {ratioFormula(holdings[0].value, total, format)?.replace('+', '')}. Every slice is holding value ÷ total.</p>
+              <p className="po-note">Value is quantity × live price at today's exchange rate.</p>
+            </Trace>
+          )}
+        </div>
         <div className="dash-viz-body">
           {loading ? (
             <Bones what="composition"><i className="dash-bone dash-bone-ring" /><i className="dash-bone" /><i className="dash-bone dash-bone-sm" /></Bones>
           ) : (
-            <DonutChart data={data} label="Composition by market value" unit={currency} numberStyle={numberStyle} formatValue={format} emptyLabel={emptyLabel} />
+            <DonutChart data={data} label="Composition by market value" unit={currency} numberStyle={numberStyle} formatValue={format} plainTotal={hidden} emptyLabel={emptyLabel} />
           )}
         </div>
         {!loading && left > 0 && <p className="dash-note-sm">{left} {left === 1 ? 'position is' : 'positions are'} left out until a live price is available.</p>}
+        {oneRegion && <p className="dash-note-sm">All your priced holdings are in one region ({oneRegion}), so there is no region map to show.</p>}
+        {!loading && <ExposureLine rows={rows} quotes={quotes} />}
       </section>
 
-      <section className="glass-card lg dash-card dash-viz" aria-labelledby="map-title" aria-busy={loading}>
-        <h2 id="map-title" className="dash-h">Where your holdings sit</h2>
+      {!oneRegion && phone && (
+        <button type="button" className={`hold-more${map ? ' open' : ''}`} aria-expanded={map} aria-controls="map-panel" onClick={() => setMap(!map)}>
+          <span className="hold-more-t">Region map</span>
+          <Icon name="chevronRight" />
+        </button>
+      )}
+      {!oneRegion && (!phone || map) && <section id="map-panel" className="dash-viz" aria-labelledby="map-title" aria-busy={loading}>
+        <div className="dash-title">
+          <h2 id="map-title" className="dash-h">Where your holdings sit</h2>
+          {!loading && holdings.length > 0 && (
+            <Trace title="Holdings map">
+              <p>Box size = quantity × live price. Colour = (value − cost) ÷ cost.</p>
+              <p>{holdings[0].ticker}: {format(holdings[0].gain)} ÷ {format(holdings[0].cost)}{holdings[0].cost > 0 && ` = ${formatPct((holdings[0].gain / holdings[0].cost) * 100)}`}</p>
+              <p className="po-note">A region's colour is its own total gain ÷ its total cost.</p>
+            </Trace>
+          )}
+        </div>
         <div className="dash-viz-body">
           {loading ? (
             <Bones what="holdings map"><i className="dash-bone dash-bone-block" /></Bones>
@@ -62,7 +99,7 @@ export const HoldingsComposition = ({ rows, positionsStatus, quotesStatus }: Hol
             />
           )}
         </div>
-      </section>
+      </section>}
     </div>
   );
 };

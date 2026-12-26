@@ -1,14 +1,38 @@
-// Earnings rows with company names: which rows are on screen (pages of 25, all in "mine"), which tickers are asked for, how a /api/names
+// Earnings rows with company names: one row per company per day, which rows are on screen (pages of 25, all in "mine"), which tickers are asked for, how a /api/names
 // answer is read (malformed values and unasked symbols dropped), and the batching rules of the shared names store (chunks of 25, known skipped).
 import { describe, expect, it } from 'vitest';
 import type { EarningsEvent } from '../src/lib/apiTypes';
 import { countriesToAsk, missingSymbols, readAnswer, readCountries, readCurrencies } from '../src/features/dashboard/data/useNames';
 import { chunk } from '../src/features/dashboard/data/useLiveQuotes';
-import { PAGE_SIZE, countryName, filterEstimate, rowSymbols, visibleEvents } from '../src/features/newsletter/earningsRows';
+import { PAGE_SIZE, countryName, filterEstimate, mergeSameDay, quartersLabel, rowSymbols, visibleEvents } from '../src/features/newsletter/earningsRows';
 import { groupByDate } from '../src/features/newsletter/newsletterMath';
 
 const ev = (symbol: string, date = '2026-11-30'): EarningsEvent => ({ symbol, date, epsEstimate: null });
 const many = (n: number): EarningsEvent[] => Array.from({ length: n }, (_, i) => ev(`T${String(i).padStart(3, '0')}`));
+
+describe('mergeSameDay', () => {
+  const q = (symbol: string, quarter: number, epsEstimate: number | null, date = '2026-11-30', year = 2026): EarningsEvent => ({ symbol, date, epsEstimate, quarter, year });
+  it('makes one row of two quarters on the same day, oldest first, keeping both figures', () => {
+    const rows = mergeSameDay([q('MODV', 3, -0.2), q('MODV', 2, null), ev('AAPL')]);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ symbol: 'MODV', date: '2026-11-30', epsEstimate: -0.2 });
+    expect(rows[0]!.parts!.map((p) => [p.quarter, p.epsEstimate])).toEqual([[2, null], [3, -0.2]]);
+    expect(quartersLabel(rows[0]!.parts!)).toBe('Q2 & Q3 2026');
+    expect(filterEstimate(rows, true).listed.map((r) => r.symbol)).toEqual(['MODV']); // one quarter with an estimate keeps the company
+  });
+  it('keeps different days and different companies apart', () => {
+    expect(mergeSameDay([q('A', 2, 1), q('A', 3, 1, '2026-12-01'), q('B', 2, 1)])).toHaveLength(3);
+  });
+  it('folds a repeated quarter into one plain row that keeps every known figure', () => {
+    const [row, ...rest] = mergeSameDay([q('DVLT', 3, null), { ...q('DVLT', 3, 0.1), revenueEstimate: 5 }]);
+    expect(rest).toEqual([]);
+    expect(row).toEqual({ ...q('DVLT', 3, 0.1), revenueEstimate: 5 });
+  });
+  it('writes the years when they differ, and nothing without a quarter', () => {
+    expect(quartersLabel([q('A', 4, 1, '2026-11-30', 2025), q('A', 1, 1)])).toBe('Q4 2025 & Q1 2026');
+    expect(quartersLabel([ev('A')])).toBeNull();
+  });
+});
 
 describe('visibleEvents', () => {
   it('shows 25 rows of the market list, then 25 more per page, and counts what is hidden', () => {

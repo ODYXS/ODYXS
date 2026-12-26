@@ -9,6 +9,9 @@ export const num = (value: unknown): number | null => {
   return typeof n === 'number' && Number.isFinite(n) ? n : null;
 };
 
+// the currency the provider names (kept as written: 'GBp' is pence, not 'GBP'), else the fallback
+export const currencyIn = (value: unknown, fallback: string): string => (typeof value === 'string' && /^[A-Za-z]{3}$/.test(value) ? value : fallback);
+
 // Runs one request per symbol. Failed symbols are left out; if all fail, the first failure is rethrown.
 export const perSymbol = async (symbols: string[], fn: (symbol: string) => Promise<Quote>): Promise<Quote[]> => {
   const results = await Promise.allSettled(symbols.map(fn));
