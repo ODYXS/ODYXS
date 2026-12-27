@@ -10,11 +10,8 @@
 .dash-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sec-gap)}
 .dash-panel[hidden]{display:none}
 .dash-card:has(.sel-anchor[data-open]){z-index:var(--z-lifted)}   /* the card is its own stacking context: its open list must clear the cards below */
-.dash .dash-lists{display:none}
-@media (max-width:767.98px){   /* the bottom dock has the tabs; Holdings and Watchlist share one of its items */
-  .dash-view{gap:var(--sec-gap)}
-  .dash .dash-tabs{display:none}
-  .dash .dash-lists{display:grid}
+@media (max-width:767.98px){   /* the bottom bar has no Holdings or Watchlist item: the tabs stay */
+  html.rh .dash .dash-tabs button.pill{min-height:44px}
 }
 .dash-title{display:flex;align-items:center;gap:var(--sp-2);min-width:0}
 .evo-top .dash-radio{width:min(100%,320px)}
@@ -68,6 +65,7 @@ html.rh .dash-radio button.pill{min-width:0;min-height:calc(var(--field-h) - 2 *
 /* the selection is the liquid pill (theme/liquid.css), not the item: no ring or lift on the items, hover is a faint tint */
 @media (hover:hover){
   html.rh .dash-radio button.pill:hover:not(:is(:disabled,[aria-disabled="true"])){transform:none;box-shadow:none;background-color:color-mix(in oklab,var(--accent) 10%,transparent)}
+  html.rh .dash-radio button.pill:active:not(:is(:disabled,[aria-disabled="true"])){transform:scale(.97)}   /* the hover rule above would swallow the press */
   html.rh .dash-radio button.pill:is([aria-checked="true"],[aria-selected="true"]):hover:not(:is(:disabled,[aria-disabled="true"])){background-color:transparent}
 }
 
@@ -93,7 +91,6 @@ html.rh .dash-radio button.pill{min-width:0;min-height:calc(var(--field-h) - 2 *
 .dash-stat-line{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--sp-2);min-height:var(--sp-5);color:var(--muted);font-size:.88rem}
 .dash-stat .dash-stat-line:has(>.dash-hero-day){display:none}
 .dash-hero-day{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 var(--sp-2)}
-html.rh .dash-stat .dash-cash{--pill-gx:0px;min-height:var(--sp-5);padding-block:0;color:var(--ink);font-size:.88rem;text-decoration:underline;text-underline-offset:3px}
 .dash-vis{width:100%;margin-top:var(--sp-1)}
 @container (max-width:759px){
   .dash-band{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -122,7 +119,13 @@ html.rh .dash-stat .dash-cash{--pill-gx:0px;min-height:var(--sp-5);padding-block
 .dash-band-skel .dash-stat-hero{min-height:120px}
 @media (prefers-reduced-motion:no-preference){
   .dash-bone{animation:dash-pulse 1.4s ease-in-out infinite}
-  .dash-band:not(.dash-band-skel) .dash-stat{animation:dash-rise var(--dur-3) var(--ease) both;animation-delay:calc(var(--i) * 90ms)}
+  /* cards rise 30ms apart, on the first load and on a tab switch (a hidden panel's animations start again when it shows);
+     data-enter is off when a link brought the visitor, the page transition does it then (DashboardView) */
+  .dash-view[data-enter] .dash-panel>*{animation:dash-rise var(--dur-2) var(--ease) backwards}
+  .dash-view[data-enter] .dash-panel>:nth-child(2){animation-delay:30ms}
+  .dash-view[data-enter] .dash-panel>:nth-child(3){animation-delay:60ms}
+  .dash-view[data-enter] .dash-panel>:nth-child(4){animation-delay:90ms}
+  .dash-view[data-enter] .dash-panel>:nth-child(n+5){animation-delay:120ms}
 }
 @keyframes dash-pulse{50%{opacity:.35}}
 @keyframes dash-rise{from{opacity:0;transform:translateY(var(--sp-2))}}
@@ -213,10 +216,17 @@ html.rh .dash-fill{align-self:flex-start;display:inline-flex;align-items:center;
 .dash-ov{align-items:safe center}
 .dash-ov .share-x{display:inline-grid;place-items:center;width:40px;height:40px;padding:0}
 .sheet-grip{display:none}
+/* motion (every way of closing is played by Dialog.tsx): the scrim fades, the dialog rises and grows a little; a phone's sheet slides up */
+@media (prefers-reduced-motion:no-preference){
+  .dash-ov{animation:sheet-fade var(--dur-1) var(--ease)}
+  .dash-ov .share-box{animation:dialog-in var(--dur-2) var(--ease) backwards}
+}
+@keyframes dialog-in{from{opacity:0;transform:translateY(10px) scale(.97)}}
+.dash-ov[data-leaving],.dash-ov[data-leaving] *{pointer-events:none;animation:none!important;transition:none!important}   /* the copy on its way out stands as it was */
 /* phones: a bottom sheet. The overlay is the scroller (so a list that opens inside the form is never cut), the header and the action row stick to
    its edges, and --kb (Dialog.tsx) lifts it above the on-screen keyboard. Only transform and opacity move. */
 @media (max-width:767.98px){
-  html:has(.dash-ov){overflow:hidden}
+  html:has(.dash-ov:not([data-leaving])){overflow:hidden}
   .dash-ov{bottom:var(--kb,0px);flex-direction:column;align-items:stretch;justify-content:flex-start;padding:0;overscroll-behavior:contain}
   .dash-ov::before{content:"";flex:1 0 64px}   /* the room above the sheet; not a padding, which would hold the sticky header down */
   .dash-ov .share-box{flex:none;width:100%;padding:0 var(--sp-4) calc(var(--sp-4) + env(safe-area-inset-bottom));box-sizing:border-box;border-radius:var(--r-xl) var(--r-xl) 0 0;gap:var(--sp-4)}

@@ -1,7 +1,7 @@
 // The shell's rules: where the toolbar shows, that a signed-out visitor is never offered a sign-in wall, one overlay at a time, and when amounts
 // start hidden. Run: npx vitest run tests/dock.test.ts
 import { afterEach, describe, expect, it } from 'vitest';
-import { dockItems, toolbarOn } from '../src/features/dock/dockMath';
+import { dockCurrent, dockItems, toolbarOn } from '../src/features/dock/dockMath';
 import { closeOverlay, getOverlay, openOverlay } from '../src/features/dock/overlayStore';
 import { parsePrefs, startsHidden } from '../src/lib/prefs';
 
@@ -14,13 +14,16 @@ describe('toolbarOn', () => {
 });
 
 describe('dockItems', () => {
-  it('gives a member the four sections', () => {
-    expect(dockItems(true, '').map((i) => i.to)).toEqual(['/dashboard?tab=overview', '/dashboard?tab=holdings', '/dashboard?tab=plan', '/brief']);
-    expect(dockItems(true, '/dev').map((i) => i.to)).toEqual(['/dev/dashboard?tab=overview', '/dev/dashboard?tab=holdings', '/dev/dashboard?tab=plan', '/dev/newsletter']);
+  it('is the same Home, Dashboard, Plan, Brief for everyone', () => {
+    expect(dockItems('').map((i) => [i.label, i.to])).toEqual([['Home', '/'], ['Dashboard', '/dashboard?tab=overview'], ['Plan', '/dashboard?tab=plan'], ['Brief', '/brief']]);
+    expect(dockItems('/dev').map((i) => i.to)).toEqual(['/', '/dev/dashboard?tab=overview', '/dev/dashboard?tab=plan', '/dev/newsletter']);
   });
-  it('gives a signed-out visitor Dashboard and Brief, no signed-in tabs', () => {
-    expect(dockItems(false, '').map((i) => [i.label, i.to])).toEqual([['Dashboard', '/dashboard'], ['Brief', '/brief']]);
-    expect(dockItems(false, '/dev').map((i) => i.to)).toEqual(['/dev/dashboard', '/dev/newsletter']);
+  it('marks one item on every page and dashboard tab', () => {
+    expect(dockCurrent('/', 'plan')).toBe('home');
+    for (const tab of ['overview', 'holdings', 'watchlist'] as const) expect(dockCurrent('/dashboard/', tab), tab).toBe('dashboard');
+    expect(dockCurrent('/dev/dashboard', 'plan')).toBe('plan');
+    for (const page of ['/brief', '/newsletter', '/dev/newsletter']) expect(dockCurrent(page, 'plan'), page).toBe('brief');
+    expect(dockCurrent('/legal', 'overview')).toBe('');
   });
 });
 

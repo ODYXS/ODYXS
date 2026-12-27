@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onRequestPost } from '../functions/api/positions/parse-screenshot';
 import { clearRateLimit } from '../functions/_lib/ratelimit';
-import { imageType, parseScreenshot, SHOT_MAX_BYTES, SHOT_MAX_ROWS, toBase64 } from '../functions/_lib/screenshot';
+import { imageType, parseScreenshot, priceRow, SHOT_MAX_BYTES, SHOT_MAX_ROWS, toBase64 } from '../functions/_lib/screenshot';
 import type { Env } from '../functions/_lib/types';
 
 const SB = 'https://abcdefgh.supabase.co';
@@ -13,16 +13,17 @@ const NOW = new Date('2026-12-27T12:00:00Z');
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3];
 
 const ROW = { ticker: 'NVDA', name: 'NVIDIA', market: 'US', quantity: 2.5, amount: null, buyPrice: 120.5, currency: 'USD', buyDate: '2026-03-04', fees: 1, unsure: ['buyDate'] };
-const CLEAN = { ticker: 'NVDA', name: 'NVIDIA', market: 'US', quantity: 2.5, amount: null, buyPrice: 120.5, currency: 'USD', buyDate: '2026-03-04', fees: 1, check: ['buyDate'] };
-const parse = (...rows: unknown[]) => parseScreenshot(JSON.stringify({ positions: rows }), NOW);
+const CLEAN = { ticker: 'NVDA', name: 'NVIDIA', market: 'US', quantity: 2.5, amount: null, buyPrice: 120.5, currency: 'USD', buyDate: '2026-03-04', fees: 1, check: ['buyDate'], derived: null };
+const parse = (...rows: unknown[]) => parseScreenshot(JSON.stringify({ positions: rows }), NOW)?.map((r) => priceRow(r));
 const one = (over: Record<string, unknown>) => parse({ ...ROW, unsure: [], ...over })![0];
 
 type Reply = () => Response;
 const gemini = (text: string): Reply => () => Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text }] } }] });
-const stub = ({ user = () => Response.json({ id: 'u1' }), g = gemini(JSON.stringify({ positions: [ROW] })) }: { user?: Reply; g?: Reply } = {}) => {
+const stub = ({ user = () => Response.json({ id: 'u1' }), g = gemini(JSON.stringify({ positions: [ROW] })), quote = () => new Response('', { status: 500 }) }: { user?: Reply; g?: Reply; quote?: () => Response | Promise<Response> } = {}) => {
   const calls: { url: string; body: string }[] = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, body: String(init?.body ?? '') });
+    if (/finnhub|yahoo/.test(url)) return quote();
     return url.startsWith(SB) ? user() : g();
   }));
   return calls;
@@ -95,6 +96,25 @@ describe('/api/positions/parse-screenshot', () => {
     expect(sent.map((c) => 'responseSchema' in c)).toEqual([true, false]);
   });
 
+  it('sends the quote provider the ticker only, and leaves the price empty when it fails or is late', async () => {
+    const env = { ...ENV, FINNHUB_API_KEY: 'sekret-fin' };
+    const g = gemini(JSON.stringify({ positions: [{ ...ROW, buyPrice: null, pnlPercent: '−36.68%' }] }));
+    const calls = stub({ g, quote: () => Response.json({ c: 132.61, d: 1, dp: 1, t: 1_780_000_000 }) });
+    expect(await post(png(), { env })).toMatchObject({ status: 200, body: { positions: [{ buyPrice: 209.4283, derived: { source: 'derived_from_live_quote', currency: 'USD' } }] } });
+    const asked = calls.filter((c) => c.url.includes('finnhub'));
+    expect(asked).toHaveLength(1);
+    expect(new URL(asked[0].url).searchParams.get('symbol')).toBe('NVDA');
+    expect(asked[0].url + asked[0].body).not.toMatch(/36|2\.5/);
+    stub({ g });
+    expect(await post(png(), { env })).toMatchObject({ status: 200, body: { positions: [{ buyPrice: null, derived: null }] } });
+    vi.useFakeTimers();
+    stub({ g, quote: () => new Promise<Response>(() => {}) });
+    const late = post(png(), { env });
+    await vi.advanceTimersByTimeAsync(5100);
+    vi.useRealTimers();
+    expect(await late).toMatchObject({ status: 200, body: { positions: [{ buyPrice: null }] } });
+  });
+
   it('allows 8 an hour per user and 3 a minute per address', async () => {
     stub();
     for (let i = 0; i < 8; i += 1) expect((await post(png())).status).toBe(200);
@@ -125,7 +145,7 @@ describe('the image', () => {
 describe('the answer', () => {
   it('leaves what is missing or not usable empty, and never puts a value in its place', () => {
     const empty = { quantity: null, amount: null, buyPrice: null, currency: null, buyDate: null, fees: null };
-    expect(parse({ name: 'Apple' })).toEqual([{ ...empty, ticker: null, name: 'Apple', market: null, check: [] }]);
+    expect(parse({ name: 'Apple' })).toEqual([{ ...empty, ticker: null, name: 'Apple', market: null, check: [], derived: null }]);
     for (const bad of [-1, 0, '12', Infinity, 2e9, NaN, {}]) expect(one({ quantity: bad, buyPrice: bad, amount: bad })).toMatchObject({ quantity: null, buyPrice: null, amount: null });
     for (const buyDate of ['2027-01-15', '2026-02-30', '04/03/2026', 'today', '0001-01-01', 20260304]) expect(one({ buyDate }).buyDate, String(buyDate)).toBeNull();
     for (const ticker of ['VOD.L', 'A'.repeat(13), '<b>', 'NASDAQ:NVDA', 5]) expect(one({ ticker }).ticker, String(ticker)).toBeNull();

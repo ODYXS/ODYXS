@@ -160,11 +160,22 @@ export type ScreenshotPosition = {
   market: 'US' | 'EU' | null;
   quantity: number | null;
   amount: number | null; // total invested
-  buyPrice: number | null; // per share
-  currency: string | null; // of the amount, the price and the fees
+  buyPrice: number | null; // per share: as printed, or worked out from the figures in `derived`
+  currency: string | null; // of the amount, the fees and a printed price; a derived price has its own
   buyDate: string | null; // YYYY-MM-DD
   fees: number | null;
   check: ScreenshotField[];
+  derived: DerivedPrice | null; // set = the buy price is an estimate, not on the image
+};
+// What an estimated buy price was worked out from, for the note under the field. With a live quote, currentPrice is that quote.
+export type DerivedPrice = {
+  source: 'derived_from_price_and_pct' | 'derived_from_value_and_pnl' | 'derived_from_value_and_pct' | 'derived_from_price_and_pnl' | 'derived_from_live_quote';
+  currency: string; // of the buy price and of every amount here
+  currentPrice?: number;
+  currentValue?: number;
+  pnlAmount?: number;
+  pnlPercent?: number;
+  accountCurrency?: string; // another currency on the screenshot: the percent then includes exchange-rate moves
 };
 export type ScreenshotResponse = { positions: ScreenshotPosition[] };
 

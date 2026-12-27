@@ -15,10 +15,13 @@ What is compared (tolerance 1px unless said):
     from 768px, at the bottom of the page, footer pill | Ask AI (bottom offset, height).
 (c) same vertical centre: header brand, nav pill, switch, account button; the nav links; the phone row (search circle, page pill, tools
     circle); the icons of the page pill; the Ask AI and Tools icons; the icon cells of the open dock (768px up).
-(e) phones: the corner bubbles of every page sit on one inset (12px) and one centre line (40px off the bottom); the page pill's items stay
-    inside the capsule.
-(f) "/" on phones (390x844, 360x740): on a first visit the first card's button is clear of the cookie card; the arrows under the carousel
-    bring each card fully into view and mark it; at the end of the page no text lies under a corner bubble.
+(e) phones: the corner bubbles of every page sit on one inset (12px) and one centre line (40px off the bottom), with the bottom bar (on "/",
+    the dashboard and the brief) on the same centre; the bar's items stay inside the capsule.
+(f) "/" on phones (390x844, 360x740): on a first visit the first card's button, the carousel arrows and dots, the cookie buttons and the
+    bottom bar are all what a finger would hit (elementFromPoint), and the cookie card sits above the bar; the arrows over the carousel
+    bring each card fully into view and mark it; at the end of the page no text lies under a corner bubble or the bar.
+(g) the bottom bar on phones (390x844, 360x740): Home, Dashboard, Plan, Brief, 44px targets, labels not cut, exactly one current item on every
+    page and dashboard tab; the dashboard's own tabs are on screen and 44px tall.
 (d) no horizontal overflow, and no two visible controls overlapping: at the top of the page, everything except page content passing
     under the floating toolbar; at the bottom, everything except page content passing under the top bar (so footer links are measured
     against the fixed toolbar, Tools closed and open). The phone's open tray is a dismissible overlay over the page: only its own
@@ -42,6 +45,8 @@ PAGES = [
     ('/legal', False, True),
     ('/this-page-does-not-exist', False, True),
 ]
+# the pages with the phone's bottom bar, and the item that is current on each
+BAR = {'/': 'Home', '/dev/dashboard': 'Dashboard', '/brief': 'Brief', '/dev/newsletter': 'Brief'}
 CONSENT = "localStorage.setItem('fh-consent', JSON.stringify({v:1,preferences:false,at:'2026-01-01T00:00:00Z'}))"
 
 NOW = datetime.datetime.now(datetime.timezone.utc)
@@ -54,7 +59,7 @@ def api(route):
     symbols = [s for s in query.get('symbols', [''])[0].split(',') if s]
     stamp = NOW.isoformat()
     if path == '/api/fx':
-        body = {'base': 'EUR', 'rates': {'EUR': 1, 'USD': 1.1, 'GBP': 0.85, 'CHF': 0.95, 'JPY': 160, 'CAD': 1.5, 'AUD': 1.65, 'CNY': 7.8}, 'asOf': stamp, 'source': 'audit'}
+        body = {'base': 'EUR', 'rates': {'EUR': 1, 'USD': 1.1, 'GBP': 0.85, 'CHF': 0.95, 'JPY': 160}, 'asOf': stamp, 'source': 'audit'}
     elif path == '/api/quotes':
         body = {'quotes': [{'symbol': s, 'price': 123.45, 'change': 1.2, 'changePct': 0.98, 'currency': 'USD', 'asOf': stamp, 'source': 'audit'} for s in symbols], 'errors': []}
     elif path == '/api/history':
@@ -178,9 +183,10 @@ class Audit:
         if len(values) > 1:
             self.ok(max(values) - min(values) <= tol, f'{label} differ by {max(values) - min(values):.1f}px ({", ".join(f"{v:.1f}" for v in values)})')
 
-    def landmarks(self, m, device, toolbar, headline):
+    def landmarks(self, m, device, toolbar, headline, bar):
         vw, phone = m['vw'], device == 'phone'
-        want = ['bar', 'foot', 'brand', 'mode'] + ([] if phone else ['nav']) + (['ask', 'toggle'] + (['pill'] if phone else ['dock']) if toolbar else [])
+        want = ['bar', 'foot', 'brand', 'mode'] + ([] if phone else ['nav']) + (['ask', 'toggle'] + ([] if phone else ['dock']) if toolbar else [])
+        want += ['pill', 'cornerL', 'cornerR'] if phone and bar else []
         for key in want:
             self.ok(m[key] is not None, f'{key} is not on screen')
         if headline:
@@ -224,7 +230,7 @@ class Audit:
         self.same([b['y'] for b in m['pillIcons']], 'page pill icons: vertical centres')
         self.same([m[k]['y'] for k in ('askIcon', 'toggleIcon') if m[k]], 'Ask AI and Tools icons: vertical centres')
         if device == 'phone':
-            self.same([m[k]['y'] for k in ('ask', 'pill', 'toggle') if m[k]], 'phone row pieces: vertical centres')
+            self.same([m[k]['y'] for k in ('cornerL', 'pill', 'cornerR') if m[k]], 'phone row pieces: vertical centres')
         elif m['toolCells']:
             cells = m['toolCells'] + ([m['toggleIcon']] if m['toggleIcon'] else [])
             axis, way = ('x', 'horizontal') if device == 'tablet' else ('y', 'vertical')  # the dock is a column below 900px
@@ -266,7 +272,7 @@ def run_page(audit, page, device, path, toolbar, headline):
     page.wait_for_timeout(600)
 
     closed = page.evaluate(MEASURE)
-    audit.landmarks(closed, device, toolbar, headline)
+    audit.landmarks(closed, device, toolbar, headline, path in BAR)
     audit.pairs(closed, device)
     audit.siblings(closed, device)
     audit.collide(page, at_top, 'top of page')
@@ -277,7 +283,7 @@ def run_page(audit, page, device, path, toolbar, headline):
         page.wait_for_timeout(300)
         opened = page.evaluate(MEASURE)
         audit.where = f'{device} {path} (Tools open)'
-        audit.landmarks(opened, device, toolbar, headline)
+        audit.landmarks(opened, device, toolbar, headline, path in BAR)
         audit.siblings(opened, device)
         audit.shift(closed, opened, 'Tools')
         audit.collide(page, at_top, 'top of page')
@@ -312,9 +318,74 @@ def run_page(audit, page, device, path, toolbar, headline):
     audit.ok(not errors, f'page errors: {errors[:3]}')
 
 
-# text lines of the page and the footer that lie under a corner bubble
+# whether the middle of each match is what a finger would hit there
+HIT = """(sel) => [...document.querySelectorAll(sel)].map((el) => {
+  const r = el.getBoundingClientRect();
+  return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+})"""
+
+BAR_ITEMS = """() => [...document.querySelectorAll('.tb nav.tabdock a')].map((a) => {
+  const r = a.getBoundingClientRect(), s = a.querySelector('span');
+  return { label: s.textContent, w: r.width, h: r.height, cut: s.scrollWidth > s.clientWidth, current: a.getAttribute('aria-current') === 'page' };
+})"""
+
+
+def check_bar(audit, page, current):
+    items = page.evaluate(BAR_ITEMS)
+    labels = [i['label'] for i in items]
+    audit.ok(labels == ['Home', 'Dashboard', 'Plan', 'Brief'], f'bottom bar items {labels}')
+    marked = [i['label'] for i in items if i['current']]
+    audit.ok(marked == [current], f'current bar item(s) {marked} at {page.url}, expected {current}')
+    audit.ok(all(i['w'] >= 44 and i['h'] >= 44 for i in items), f'a bar target is under 44px: {[(round(i["w"]), round(i["h"])) for i in items]}')
+    audit.ok(not [i for i in items if i['cut']], f'bar labels cut: {[i["label"] for i in items if i["cut"]]}')
+    try:  # a page transition still running covers everything: give it time to end
+        page.wait_for_function(f"({HIT})('.tb nav.tabdock a').every(Boolean)", timeout=3000)
+    except Exception:
+        pass  # reported just below
+    hit = page.evaluate(HIT, '.tb nav.tabdock a')
+    audit.ok(all(hit), f'bar items covered at {page.url}: {hit}')
+
+
+def bar_phone(audit, browser, width, height):
+    audit.where = f'phone {width}x{height} bottom bar'
+    context = browser.new_context(viewport={'width': width, 'height': height}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    context.add_init_script(CONSENT)
+    context.route(lambda url: urlparse(url).path.startswith('/api/'), api)
+    page = context.new_page()
+
+    def press(locator, current):
+        locator.click()
+        page.wait_for_timeout(400)
+        check_bar(audit, page, current)
+
+    def item(label):
+        return page.locator('.tb nav.tabdock a', has_text=label)
+
+    try:
+        page.goto(BASE + '/', wait_until='networkidle')
+        check_bar(audit, page, 'Home')
+        for label in ('Dashboard', 'Plan', 'Brief', 'Home'):  # the real pages, signed out
+            press(item(label), label)
+
+        page.goto(BASE + '/dev/dashboard', wait_until='networkidle')
+        tabs = page.locator('.dash-tabs [role="tab"]')
+        heights = [round(b['height']) for b in (tabs.nth(i).bounding_box() for i in range(tabs.count())) if b]
+        audit.ok(len(heights) == 4 and min(heights) >= 44, f'dashboard tabs on a phone: heights {heights}')
+        for name, current in (('Holdings', 'Dashboard'), ('Watchlist', 'Dashboard'), ('My Plan', 'Plan'), ('Overview', 'Dashboard')):
+            press(page.get_by_role('tab', name=name), current)
+            audit.ok(page.get_by_role('tab', name=name).get_attribute('aria-selected') == 'true', f'the {name} tab did not open')
+        press(item('Plan'), 'Plan')
+        press(item('Dashboard'), 'Dashboard')
+        audit.ok(page.get_by_role('tab', name='Overview').get_attribute('aria-selected') == 'true', 'Dashboard does not leave My Plan')
+    except Exception as e:
+        audit.ok(False, f'could not be audited: {str(e).splitlines()[0]}')
+    context.close()
+    print(f'phone    bottom bar {width}x{height}', flush=True)
+
+
+# text lines of the page and the footer that lie under a corner bubble or the bottom bar
 UNDER_BUBBLES = """() => {
-  const bubs = [...document.querySelectorAll('.bub.at-l, .bub.at-r')].map((b) => b.getBoundingClientRect());
+  const bubs = [...document.querySelectorAll('.bub.at-l, .bub.at-r, .tb nav.tabdock')].map((b) => b.getBoundingClientRect());
   const found = [];
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -341,6 +412,14 @@ def home_phone(audit, browser, width, height):
         page.wait_for_timeout(600)
         go, cc = page.locator('.dc-go').first.bounding_box(), page.locator('.cc').bounding_box()
         audit.ok(go['y'] + go['height'] <= cc['y'], f'the first button ends at {go["y"] + go["height"]:.0f}px, under the cookie card from {cc["y"]:.0f}px')
+        nav, pill = page.locator('.dc-nav').bounding_box(), page.locator('.tb nav.tabdock').bounding_box()
+        audit.ok(nav['y'] + nav['height'] <= cc['y'], f'the dots end at {nav["y"] + nav["height"]:.0f}px, under the cookie card from {cc["y"]:.0f}px')
+        audit.ok(cc['y'] + cc['height'] <= pill['y'], f'the cookie card ends at {cc["y"] + cc["height"]:.0f}px, over the bar from {pill["y"]:.0f}px')
+        audit.ok(page.evaluate(HIT, '.dc-go')[0], 'the first card button cannot be tapped')
+        for sel in ('.dc-nav button', '.cc-b', '.bub.at-l'):
+            hit = page.evaluate(HIT, sel)
+            audit.ok(hit and all(hit), f'{sel} covered on a first visit: {hit}')
+        check_bar(audit, page, 'Home')
 
         page.get_by_role('button', name='Reject all').click()
         for control, card in (('.dc-next', 2), ('.dc-next', 3), ('.dc-prev', 2), ('.dc-dot >> nth=0', 1)):
@@ -354,7 +433,7 @@ def home_phone(audit, browser, width, height):
             audit.ok(page.evaluate('() => document.documentElement.scrollWidth <= document.documentElement.clientWidth'), f'the page scrolls sideways after {control}')
         scroll(page, True)
         under = page.evaluate(UNDER_BUBBLES)
-        audit.ok(not under, f'text under a corner bubble at the end of the page: {under[:4]}')
+        audit.ok(not under, f'text under a corner bubble or the bar at the end of the page: {under[:4]}')
     except Exception as e:
         audit.ok(False, f'could not be audited: {str(e).splitlines()[0]}')
     context.close()
@@ -382,6 +461,7 @@ def main():
             context.close()
         for width, height in ((390, 844), (360, 740)):
             home_phone(audit, browser, width, height)
+            bar_phone(audit, browser, width, height)
         browser.close()
     print()
     for line in audit.fails:

@@ -36,7 +36,7 @@ import { NOT_FOUND_MESSAGE, OFFLINE_MESSAGE, PRICE_NOTE } from './marketCheck';
 import { previewHint, Spin } from './MarketHint';
 import { RadioGroup } from './RadioGroup';
 import type { Kind } from './riskMath';
-import { currencyClash, formOf, toCheck } from './screenshotMath';
+import { currencyClash, estimateNote, formOf, toCheck } from './screenshotMath';
 import { ScreenshotPanel } from './ScreenshotPanel';
 import { ScreenshotRows } from './ScreenshotRows';
 import { TickerCombobox } from './TickerCombobox';
@@ -311,7 +311,7 @@ export const PositionDialog = ({ position, prefill, opener, extras, onSubmit, on
             {errors.region && <p id="pos-region-err" className="dash-err">{errors.region}</p>}
           </div>
           <RadioGroup label="Enter as shares or as an amount" value={mode} options={MODES} onChange={changeMode} />
-          <div className="dash-form-row">
+          <div className={`dash-form-row${shot?.derived ? ' shot-wide' : ''}`}>
             {mode === 'shares' ? (
               <Field id="pos-qty" label="Quantity" error={errors.quantity} check={toCheck(shot, 'quantity', quantity)}>
                 <input {...aria('pos-qty', errors.quantity)} data-autofocus={prefill ? true : undefined} type="text" inputMode="decimal" {...mask('pos-qty', quantity)} readOnly={pending || checking} autoComplete="off" onChange={(e) => setQuantity(e.target.value)} />
@@ -322,7 +322,7 @@ export const PositionDialog = ({ position, prefill, opener, extras, onSubmit, on
                 <input {...aria('pos-amount', errors.quantity, true)} type="text" inputMode="decimal" {...mask('pos-amount', amount)} readOnly={pending || checking} autoComplete="off" onChange={(e) => setAmount(e.target.value)} />
               </Field>
             )}
-            <Field id="pos-price" label={`Buy price, ${shownCurrency}`} error={errors.buy_price ?? errors.currency} check={toCheck(shot, 'price', price)} hint={clashing ?? filled} hintBad={clashing !== null || filled === NO_PRICE}>
+            <Field id="pos-price" label={`Buy price, ${shownCurrency}`} error={errors.buy_price ?? errors.currency} check={toCheck(shot, 'price', price)} hint={clashing ?? filled ?? estimateNote(shot, price, hidden)} hintBad={clashing !== null || filled === NO_PRICE}>
               <input {...aria('pos-price', errors.buy_price ?? errors.currency, true)} data-autofocus={prefill?.amount ? true : undefined} type="text" inputMode="decimal" {...mask('pos-price', price)} readOnly={pending || checking} autoComplete="off" onChange={(e) => { setFilled(null); setPrice(e.target.value); }} />
             </Field>
             <Field id="pos-date" label="Buy date" error={errors.buy_date} check={toCheck(shot, 'date', date)}>

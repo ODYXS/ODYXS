@@ -114,7 +114,8 @@ const Panel = ({ opener, prefill = '' }: { opener: HTMLElement | null; prefill?:
     if (item.ticker && item.act === 'add') return positionDialog.open({ ticker: item.ticker, opener });
     if (item.ticker) return open(item.ticker, opener);
     if (!item.section) return;
-    navigate(sectionPath(item.section, pathname));
+    const to = sectionPath(item.section, pathname);
+    navigate(to, { viewTransition: to.split('?')[0] !== pathname }); // another page: the route transition
     if (item.section === 'brief' || item.section === 'earnings') showTab(`nl-tab-${item.section}`);
   };
 

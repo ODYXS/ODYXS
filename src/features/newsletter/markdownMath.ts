@@ -50,7 +50,7 @@ export const parseInline = (text: string, depth = 0): Inline[] => {
 const HEADING = /^\s{0,3}(#{1,6})\s+(.*)$/;
 const ITEM = /^\s{0,8}(?:([-*+•])|\d{1,3}[.)])\s+(.*)$/;
 const SKIPPED = /^\s*(?:(?:```|~~~).*|([-*_])(?:\s{0,3}\1){2,}\s*)$/; // code fences and rules
-const UNSEEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+export const UNSEEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
 
 export const parseMarkdown = (source: string): Block[] => {
   const blocks: Block[] = [];

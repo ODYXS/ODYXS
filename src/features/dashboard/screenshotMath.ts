@@ -1,6 +1,7 @@
 // Add position from a screenshot, the part without React: the request to /api/positions/parse-screenshot, the form values made from an answer,
 // and the checks before a row is added. A value that was not read stays an empty string. Fixed texts for every failure.
 import type { ScreenshotField, ScreenshotPosition, ScreenshotResponse } from '../../lib/apiTypes';
+import { formatMoney, formatPct } from '../../lib/currency';
 import { regionOfTicker, validatePosition } from '../../lib/portfolio';
 import type { NewPosition, Validation } from '../../lib/portfolio';
 import { entryInput, sharesFromAmount } from './entryMath';
@@ -9,7 +10,7 @@ import type { EntryForm } from './entryMath';
 export const SHOT_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const SHOT_MAX_BYTES = 8 * 1024 * 1024;
 export const SHOT_MAX_ROWS = 25; // the server's cap
-const TIMEOUT_MS = 60_000; // the upload, then the server's 33 s at worst
+const TIMEOUT_MS = 60_000; // the upload, then the server's 38 s at worst
 
 export const NOTHING_READ = 'No stock or fund position could be read in this image. Try a sharper screenshot, or use Manual.';
 export const fileProblem = (file: Pick<File, 'type' | 'size'>): string | null =>
@@ -66,10 +67,25 @@ export const toCheck = (p: ScreenshotPosition | null, key: keyof typeof KEYS, va
 
 // Brokers often show a US stock in euros. A price read in one currency must not be saved as another, so this speaks up while a figure is still as read.
 export const currencyClash = (p: ScreenshotPosition | null, form: Partial<Pick<EntryForm, 'price' | 'amount' | 'fees'>>, currency: string | undefined): string | null => {
-  if (!p?.currency || !currency || p.currency === currency) return null;
+  if (!p || !currency) return null;
   const read = formOf(p);
-  const kept = (['price', 'amount', 'fees'] as const).some((k) => form[k] && Number(form[k]) > 0 && form[k] === read[k]);
-  return kept ? `The screenshot shows amounts in ${p.currency}, but this ticker trades in ${currency}. Enter them in ${currency}.` : null;
+  const kept = (k: 'price' | 'amount' | 'fees', readIn: string | null) => readIn !== null && readIn !== currency && Number(form[k]) > 0 && form[k] === read[k];
+  if (p.derived && kept('price', p.derived.currency)) return `The buy price was estimated in ${p.derived.currency}, but this ticker trades in ${currency}. Enter it in ${currency}.`;
+  return kept('amount', p.currency) || kept('fees', p.currency) || (!p.derived && kept('price', p.currency))
+    ? `The screenshot shows amounts in ${p.currency}, but this ticker trades in ${currency}. Enter them in ${currency}.`
+    : null;
+};
+export const priceCurrency = (p: ScreenshotPosition): string | null => p.derived?.currency ?? p.currency;
+
+// The line under an estimated buy price: what it was worked out from. null once the price is edited. With amounts hidden it names no figure,
+// since a current price and a percent together give the buy price away.
+export const estimateNote = (p: ScreenshotPosition | null, price: string, hidden: boolean): string | null => {
+  if (!p?.derived || price === '' || price !== formOf(p).price) return null;
+  const { source, currency, currentPrice, currentValue, pnlAmount, pnlPercent, accountCurrency } = p.derived;
+  const money = (n: number) => (hidden ? '' : `${formatMoney(n, currency, 'en-US')} `);
+  const now = currentPrice !== undefined ? `${money(currentPrice)}${source === 'derived_from_live_quote' ? `live ${p.ticker} price` : 'current price'}` : `${money(currentValue ?? 0)}current value`;
+  const pnl = pnlPercent !== undefined ? (hidden ? 'percent ' : `${formatPct(pnlPercent, 'en-US')} `) : money(pnlAmount ?? 0);
+  return `Estimated from ${now} and ${pnl}P&L${accountCurrency ? `, which includes ${accountCurrency} exchange moves` : ''}. Edit if needed.`;
 };
 
 // One line of the checklist: the same rules as the form, plus a ticker the screenshot shows on another market ("MC" on Euronext is not the US stock MC).

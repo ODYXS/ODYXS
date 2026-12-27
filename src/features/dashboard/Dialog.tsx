@@ -2,8 +2,10 @@
 // and focus goes back to the button that opened it (or to <main> if that button is gone, e.g. after a delete).
 // onEscape, when given, answers Escape instead of onClose (a step inside the dialog that Escape steps back from).
 // Under 768px it is a bottom sheet (theme/dashboard.css): it slides up, its header drags it down to close, a long form scrolls under the header
-// and the action row (.dash-actions) stays at the bottom, above the on-screen keyboard. Reduced motion: it appears and goes at once.
-import { useEffect, useRef } from 'react';
+// and the action row (.dash-actions) stays at the bottom, above the on-screen keyboard.
+// Closing: the dialog unmounts at once (focus, keys and scroll are free straight away) and an inert copy of it plays the way out, whatever
+// closed it (Escape, the scrim, a button, a save). Reduced motion: it appears and goes at once.
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { PointerEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../components/icons';
@@ -17,21 +19,38 @@ const FLICK = 0.5; // or let go while moving down faster than this (px per ms)
 
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
+// called while `node` is still in the page and about to be removed
+const playExit = (node: HTMLElement) => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ghost = node.cloneNode(true) as HTMLElement;
+  const scrolled = node.scrollTop;
+  const away = isPhone() ? 'translateY(100%)' : 'translateY(10px) scale(.97)';
+  queueMicrotask(() => {
+    if (node.isConnected) return; // StrictMode's test unmount: the dialog is still there
+    for (const el of [ghost, ...ghost.querySelectorAll('[id],[role]')]) for (const a of ['id', 'role', 'aria-modal']) el.removeAttribute(a);
+    ghost.dataset.leaving = '';
+    ghost.inert = true;
+    ghost.setAttribute('aria-hidden', 'true');
+    // under a dialog that has already taken its place
+    document.body.insertBefore(ghost, document.querySelector('body>.dash-ov:not([data-leaving])'));
+    ghost.scrollTop = scrolled;
+    const opts: KeyframeAnimationOptions = { duration: parseFloat(token('--dur-1')) * 1000, easing: 'ease-in', fill: 'forwards' };
+    ghost.querySelector('.share-box')?.animate([{ transform: away }], opts);
+    ghost.animate([{ opacity: 0 }], opts).onfinish = () => ghost.remove();
+  });
+};
+
 export const Dialog = ({ titleId, title, opener, busy = false, onClose, onEscape, children }: DialogProps) => {
   const ov = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; at: number; last: number; speed: number } | null>(null);
-  const leaving = useRef(false);
 
-  // a sheet slides out from where it is, then closes; a centred dialog closes at once
-  const close = (then: () => void = onClose) => {
-    if (busy || leaving.current) return;
-    if (!isPhone() || !box.current || matchMedia('(prefers-reduced-motion: reduce)').matches) return then();
-    leaving.current = true;
-    const opts: KeyframeAnimationOptions = { duration: parseFloat(token('--dur-1')) * 1000, easing: 'ease-in', fill: 'forwards' };
-    ov.current?.animate([{ opacity: 1 }, { opacity: 0 }], opts);
-    box.current.animate([{ transform: box.current.style.transform || 'none' }, { transform: 'translateY(100%)' }], opts).onfinish = then;
-  };
+  const close = () => { if (!busy) onClose(); };
+
+  useLayoutEffect(() => {
+    const node = ov.current;
+    return () => { if (node) playExit(node); };
+  }, []);
 
   // the key handler reads the latest props without being re-attached on every render
   const latest = useRef({ busy, close, onEscape });

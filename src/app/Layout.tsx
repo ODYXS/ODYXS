@@ -1,7 +1,8 @@
 // Page frame: skip link, top bar, the cookie consent, the routed page, the footer and the two corner bubbles ("/": Updates and Cookies; working
-// pages: the floating toolbar), over the fluted room (wide screens) or a plain glow (phones).
+// pages: the floating toolbar), over the fluted room (wide screens) or a plain glow (phones). Phones: the bottom bar sits between the two bubbles.
 import { useEffect, useLayoutEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { Dock } from '../components/Dock';
 import { Footer } from '../components/Footer';
 import { TopBar } from '../components/TopBar';
 import { AccountControl } from '../features/account/AccountControl';
@@ -24,8 +25,13 @@ export const Layout = () => {
   const { pathname } = useLocation();
   useOverlayRules(pathname);
   const row = toolbarOn(pathname, import.meta.env.DEV);
+  const home = pageKey(pathname) === '/';
   // before the first paint, so the footer and the cookie card never move when the toolbar mounts (theme/dock.css)
-  useLayoutEffect(() => { document.documentElement.toggleAttribute('data-row', row); }, [row]);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (row || home) root.setAttribute('data-row', home ? 'home' : '');
+    else root.removeAttribute('data-row');
+  }, [row, home]);
   const known = useAuth().status !== 'loading'; // until then the signed-out toolbar would flash
   // the dev pages stand in for a signed-in visitor; /dev/dashboard mounts its own toolbar, over its own data
   const member = usePortfolio().signedIn || (import.meta.env.DEV && pathname === '/dev/newsletter');
@@ -68,7 +74,12 @@ export const Layout = () => {
         <Outlet />
       </main>
       <Footer />
-      {pageKey(pathname) === '/' && <Updates />}
+      {home && (
+        <>
+          <Updates />
+          <div className="tb tb-home"><Dock /></div>
+        </>
+      )}
       {known && row && pathname !== '/dev/dashboard' && <Toolbar member={member} />}
     </>
   );

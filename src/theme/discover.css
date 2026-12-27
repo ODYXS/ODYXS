@@ -1,6 +1,6 @@
 /* ODYXS Discover page (/): compact headline, the three-step loop with a static preview in each card, and the identity block. Tokens
    only. Phone first: one column, >= 16px gutter, every grid child has min-width:0, the page never scrolls sideways at 360px.
-   Below 768px the three steps are a swipeable row with arrows and dots. 768-1024px: two columns, the third step centred under them at the
+   Below 768px the three steps are a swipeable row under its arrows and dots. 768-1024px: two columns, the third step centred under them at the
    same width. From 1025px: three columns.
    Hover only under (hover:hover). Nothing runs at rest; the shell's reduced-motion rule covers the rest. */
 
@@ -75,13 +75,13 @@
   .dc-prev .ic{transform:scaleX(-1)}
   .dc-dot::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}
   .dc-dot[aria-current="true"]::before{background:var(--ink);transform:scale(1.5)}
-
-  /* as behind the bottom row of the working pages (dock.css .tb::before): the page fades into the room behind the two corner bubbles; the
-     footer, which stands between them at the end of the page, stays above the fade */
-  .dc::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(var(--bub-bottom) + var(--bub) + var(--sp-5));z-index:var(--z-lifted);pointer-events:none;
-    background:linear-gradient(transparent,color-mix(in oklab,var(--room) 90%,transparent) var(--sp-5),var(--room) 60%)}
-  html.rh:has(.dc) footer.foot{position:relative;z-index:var(--z-shell)}
 }
+/* short phones: the headline takes a line less, so the first card's button stays over the first-visit cookie card */
+@media (max-width:767.98px) and (max-height:760px){
+  .dc-hero .display{font-size:1.6rem}
+  .dc-car{margin-top:calc(-1 * var(--sp-2))}
+}
+@media (max-width:767.98px) and (max-height:700px){.dc-hero .eyebrow{display:none}}   /* iPhone SE: the top bar already says ODYXS */
 
 @media (min-width:768px){
   .dc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}

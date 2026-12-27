@@ -89,7 +89,7 @@ export const CookieConsent = () => {
     );
   }
   return (
-    <div ref={surface} className="cc lg" data-view={view} data-home={home || undefined}>
+    <div ref={surface} className="cc lg" data-view={view}>
       {view === 'bar' && (
         <div className="cc-face cc-bar" role="dialog" aria-modal="false" aria-label="Cookie choices">
           <p className="cc-msg">{NOTE} Remembering your currency and display choices is optional. <DetailsLink />.</p>

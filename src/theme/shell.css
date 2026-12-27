@@ -94,6 +94,7 @@ html.rh[data-pointer] .bub:focus-visible .bub-tip{opacity:0}
   html.rh[data-touch] .bub:hover{transform:none;background-color:var(--bub-bg,var(--glass))}
   html.rh[data-touch] .bub:hover .bub-tip{opacity:0}
 }
+html.rh .bub:hover:active{transform:scale(.97)}   /* after the hover rule, so a mouse press shows too */
 
 @keyframes bub-spin{to{transform:rotate(1turn)}}
 
@@ -132,4 +133,4 @@ html.rh[data-pointer] .bub:focus-visible .bub-tip{opacity:0}
 .ds-gain{color:var(--gain);background:var(--gain-bg)}
 .ds-loss{color:var(--loss);background:var(--loss-bg)}
 
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

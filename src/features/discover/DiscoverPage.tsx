@@ -1,6 +1,6 @@
 // "/" (public): the whole of ODYXS at a glance. One headline, the three-step loop (track, plan, understand), each card with a static
 // sample preview of the tool it opens, and who is behind it. The previews are made-up figures: no API call. Below 768px the three cards
-// are a swipeable carousel with arrows and dots. Text of the identity block lives in profile.ts. Styles: theme/discover.css.
+// are a swipeable carousel under its arrows and dots. Text of the identity block lives in profile.ts. Styles: theme/discover.css.
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -84,7 +84,7 @@ const STEPS: Step[] = [
   },
 ];
 
-// the three cards: a grid from 768px, below it a scroll-snap row (theme/discover.css) that the buttons under it also drive
+// the three cards: a grid from 768px, below it a scroll-snap row (theme/discover.css) that the buttons over it also drive
 const Steps = () => {
   const list = useRef<HTMLOListElement>(null);
   const [at, setAt] = useState(0);
@@ -99,6 +99,19 @@ const Steps = () => {
 
   return (
     <div className="dc-car">
+      {/* over the cards, so a phone first visit never hides it behind the cookie card. aria-disabled, not disabled: an arrow at the end keeps the focus */}
+      <div className="dc-nav">
+        <button type="button" className="dc-prev" aria-label="Previous card" aria-disabled={at === 0} onClick={() => show(Math.max(at - 1, 0))}>
+          <Icon name="chevronRight" />
+        </button>
+        {STEPS.map(({ title, to }, i) => (
+          <button key={to} type="button" className="dc-dot" aria-label={`Card ${i + 1}: ${title}`} aria-current={at === i || undefined} onClick={() => show(i)} />
+        ))}
+        <button type="button" className="dc-next" aria-label="Next card" aria-disabled={at === last} onClick={() => show(Math.min(at + 1, last))}>
+          <Icon name="chevronRight" />
+        </button>
+        <p className="sr" aria-live="polite">{`Card ${at + 1} of ${STEPS.length}: ${STEPS[at].title}`}</p>
+      </div>
       <ol ref={list} className="dc-grid" aria-label="How ODYXS works, in three steps" onScroll={() => setAt(Math.round(list.current!.scrollLeft / step()))}>
         {STEPS.map(({ title, copy, to, cta, preview }, i) => (
           // a card that takes the focus comes fully into view
@@ -118,19 +131,6 @@ const Steps = () => {
           </li>
         ))}
       </ol>
-      {/* aria-disabled, not disabled: an arrow that reaches the end keeps the focus */}
-      <div className="dc-nav">
-        <button type="button" className="dc-prev" aria-label="Previous card" aria-disabled={at === 0} onClick={() => show(Math.max(at - 1, 0))}>
-          <Icon name="chevronRight" />
-        </button>
-        {STEPS.map(({ title, to }, i) => (
-          <button key={to} type="button" className="dc-dot" aria-label={`Card ${i + 1}: ${title}`} aria-current={at === i || undefined} onClick={() => show(i)} />
-        ))}
-        <button type="button" className="dc-next" aria-label="Next card" aria-disabled={at === last} onClick={() => show(Math.min(at + 1, last))}>
-          <Icon name="chevronRight" />
-        </button>
-        <p className="sr" aria-live="polite">{`Card ${at + 1} of ${STEPS.length}: ${STEPS[at].title}`}</p>
-      </div>
     </div>
   );
 };

@@ -16,7 +16,7 @@ import type { MutationResult } from './data/useOwnedRows';
 import { SEARCH_MAX } from './data/useSymbolSearch';
 import { aria, Field, useMask } from './Field';
 import { amountText, NOT_FOUND_MESSAGE, OFFLINE_MESSAGE } from './marketCheck';
-import { checkRow, currencyClash, rowOf, SHOT_MAX_ROWS, toCheck } from './screenshotMath';
+import { checkRow, currencyClash, estimateNote, priceCurrency, rowOf, SHOT_MAX_ROWS, toCheck } from './screenshotMath';
 import type { RowForm } from './screenshotMath';
 import { TickerCombobox } from './TickerCombobox';
 
@@ -58,7 +58,7 @@ export const ScreenshotRows = ({ read, extras, onAdd, onBusy, onClose }: Screens
     if (found.kind !== 'found') return { ok: false, message: found.kind === 'failed' ? OFFLINE_MESSAGE : NOT_FOUND_MESSAGE };
     const row = rows.find((r) => r.id === line)!;
     const clash = currencyClash(row.read, row.form, found.currency);
-    const unexpected = found.currency !== currencyOf(row) && !(found.currency === row.read.currency && row.form.price === rowOf(row.read).price);
+    const unexpected = found.currency !== currencyOf(row) && !(found.currency === priceCurrency(row.read) && row.form.price === rowOf(row.read).price);
     if (clash || unexpected) {
       setRows((cur) => cur.map((r) => (r.id === line ? { ...r, currency: found.currency } : r)));
       return { ok: false, message: clash ?? `This ticker trades in ${found.currency}. Check that the price is in ${found.currency}, then add it again.` };
@@ -112,6 +112,7 @@ export const ScreenshotRows = ({ read, extras, onAdd, onBusy, onClose }: Screens
           const key = (k: string) => `shot-${id}-${k}`;
           const currency = currencyOf(row);
           const unit = currency ? `, ${currency}` : '';
+          const clash = p.derived && currencyClash(p, { price: form.price }, currency);
           return (
             <li key={id}>
               <label className="io-pick">
@@ -123,7 +124,7 @@ export const ScreenshotRows = ({ read, extras, onAdd, onBusy, onClose }: Screens
                   {errors.row && <span className="io-why bad">{errors.row}</span>}
                 </span>
               </label>
-              <fieldset className="shot-fields" disabled={!on}>
+              <fieldset className={`shot-fields${p.derived ? ' shot-wide' : ''}`} disabled={!on}>
                 <legend className="sr">{name}</legend>
                 <Field id={key('t')} label="Ticker" error={errors.ticker ?? errors.region} check={toCheck(p, 'ticker', form.ticker)}>
                   <TickerCombobox {...aria(key('t'), errors.ticker ?? errors.region)} value={form.ticker} maxLength={SEARCH_MAX} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="Ticker or name"
@@ -132,8 +133,8 @@ export const ScreenshotRows = ({ read, extras, onAdd, onBusy, onClose }: Screens
                 <Field id={key('q')} label="Quantity" error={errors.quantity} check={toCheck(p, 'quantity', form.quantity) || (p.quantity === null && form.quantity !== '' && form.quantity === rowOf(p).quantity)}>
                   <input {...aria(key('q'), errors.quantity)} {...mask(key('q'), form.quantity)} type="text" inputMode="decimal" autoComplete="off" onChange={(e) => edit(id, { quantity: e.target.value })} />
                 </Field>
-                <Field id={key('p')} label={`Buy price${unit}`} error={errors.buy_price} check={toCheck(p, 'price', form.price)}>
-                  <input {...aria(key('p'), errors.buy_price)} {...mask(key('p'), form.price)} type="text" inputMode="decimal" autoComplete="off" onChange={(e) => edit(id, { price: e.target.value })} />
+                <Field id={key('p')} label={`Buy price${unit}`} error={errors.buy_price} check={toCheck(p, 'price', form.price)} hint={p.derived ? clash ?? estimateNote(p, form.price, hidden) : undefined} hintBad={!!clash}>
+                  <input {...aria(key('p'), errors.buy_price, p.derived !== null)} {...mask(key('p'), form.price)} type="text" inputMode="decimal" autoComplete="off" onChange={(e) => edit(id, { price: e.target.value })} />
                 </Field>
                 <Field id={key('d')} label="Buy date" error={errors.buy_date} check={toCheck(p, 'date', form.date)}>
                   <input {...aria(key('d'), errors.buy_date)} type="date" value={form.date} max={localToday()} onChange={(e) => edit(id, { date: e.target.value })} />

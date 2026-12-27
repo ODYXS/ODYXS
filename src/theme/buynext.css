@@ -60,6 +60,7 @@ html.rh .bn-next{flex:none;color:var(--ink);box-shadow:inset 0 0 0 var(--bw) col
   .bn-arrow{width:44px;height:44px}
   .bn-row .hold-more{width:44px;min-height:44px}
 }
+@media (prefers-reduced-motion:no-preference){.bn-add{animation:dash-rise var(--dur-2) var(--ease) backwards}}   /* "Add an idea" opens */
 .bn-said:empty{display:none}
 .bn-said{margin:0}
 

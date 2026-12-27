@@ -1,7 +1,8 @@
 // Brief tab view, made to be scanned: a 30-second recap under one attribution pill, the stories that touch the user's tickers (signed in),
 // one card per story (topic and tickers, headline, summary, why it can matter, sources), the raw list folded under them and one short line.
 // A quiet day is one calm card.
-// A 'direct' brief is the bot's Markdown. A brief older than 24 h says its date. Refresh goes up into the page header (NewsletterView).
+// A 'direct' brief (the bot's text as written) is read into the same cards without AI (directMath.ts), the whole text folded under them; a text
+// that cannot be read that way is shown as Markdown. A brief older than 24 h says its date. Refresh goes up into the page header (NewsletterView).
 // Feed, bot and AI text is rendered as text nodes only. The loading skeletons have fixed heights so nothing jumps.
 import { useContext, useMemo } from 'react';
 import type { ReactNode } from 'react';
@@ -14,6 +15,8 @@ import { TickerLink } from '../stock/TickerLink';
 import { BriefMarkdown } from './BriefMarkdown';
 import { attribution, bottomLine, clockTime, matchStories, recap, topic } from './briefMath';
 import type { Holding, Match } from './briefMath';
+import { directStories, recapOrder } from './directMath';
+import type { DirectStory } from './directMath';
 import { absoluteTime, relativeTime } from './newsletterMath';
 import { HeaderSlot } from './NewsletterView';
 import type { FeedStatus } from './useBrief';
@@ -43,7 +46,10 @@ const Source = ({ name, url }: { name: string; url: string }) => {
   );
 };
 
-const Story = ({ story, id, rules }: { story: BriefStory; id: string; rules: boolean }) => (
+// strip: a direct brief says whether its own sentence is something to watch
+type Card = BriefStory & { strip?: DirectStory['strip'] };
+
+const Story = ({ story, id, rules }: { story: Card; id: string; rules: boolean }) => (
   <li id={id} className="bf-story">
     <ul className="bf-chips bf-meta" aria-label="Topic and tickers">
       <li><span className="bf-tag">{topic(story.group)}</span></li>
@@ -52,7 +58,7 @@ const Story = ({ story, id, rules }: { story: BriefStory; id: string; rules: boo
     <h3 className="bf-title">{story.headline}</h3>
     {story.what && <p>{story.what}</p>}
     {/* in rules mode the text says itself that it is general context, not an analysis of this story */}
-    {story.why && (rules ? <p className="dash-muted">{story.why}</p> : <p className="bf-why"><b>Impact:</b> {story.why}</p>)}
+    {story.why && (rules ? <p className="dash-muted">{story.why}</p> : <p className="bf-why"><b>{story.strip ?? 'Impact'}:</b> {story.why}</p>)}
     {story.sources.length > 0 && (
       <ul className="bf-chips bf-src" aria-label="Sources">
         {story.sources.map((s, n) => <Source key={n} {...s} />)}
@@ -108,14 +114,16 @@ const Skeleton = () => (
 );
 
 export const BriefView = ({ status, data, onRefresh, mine, owner, earnings, lastBriefAt, now = Date.now() }: BriefViewProps) => {
-  const stories = data?.stories ?? [];
+  const cards = useMemo(() => (data?.mode === 'direct' ? directStories(data.direct ?? '') : []), [data]);
   const ready = status === 'ready' && data !== null;
   const direct = ready && data.mode === 'direct';
+  const stories: readonly Card[] = direct ? cards : data?.stories ?? [];
+  const asWritten = direct && cards.length === 0;
   const quiet = ready && !direct && stories.length === 0;
   const old = ready && now - Date.parse(data.generatedAt) > 24 * 3_600_000; // the server's holiday fallback: never passed off as today's
-  const points = ready && !direct ? recap(data.stories, data.mode) : [];
+  const points = ready ? recap(direct ? recapOrder(cards) : data.stories, data.mode) : [];
   const day = old ? 'Latest brief' : 'Today\u2019s brief';
-  const matches = useMemo(() => matchStories(data?.stories ?? [], mine?.holdings ?? []), [data, mine]);
+  const matches = useMemo(() => matchStories(data?.mode === 'direct' ? cards : data?.stories ?? [], mine?.holdings ?? []), [data, cards, mine]);
   const slot = useContext(HeaderSlot);
   const updated = data ? clockTime(data.generatedAt) : '';
   // a quiet ODYXS brief is itself the last one; the news feed fallback is not
@@ -152,7 +160,7 @@ export const BriefView = ({ status, data, onRefresh, mine, owner, earnings, last
           </div>
         )}
         {points.length > 0 && <ul className="bf-take">{points.map((p) => <li key={p.id}><b>{p.lead}:</b> {p.text}</li>)}</ul>}
-        {direct && <BriefMarkdown source={data.direct ?? ''} />}
+        {asWritten && <BriefMarkdown source={data.direct ?? ''} />}
         {quiet && (
           <>
             {data.takeaways.length === 0 ? <p>Nothing from the last 24 hours needs your attention.</p>
@@ -176,10 +184,16 @@ export const BriefView = ({ status, data, onRefresh, mine, owner, earnings, last
             {stories.map((story, index) => <Story key={story.id} story={story} id={`bf-s-${index}`} rules={data.mode === 'rules'} />)}
           </ul>
           {data.raw.length > 0 && <RawSources raw={data.raw} now={now} />}
+          {direct && (
+            <details className="bf-raw">
+              <summary>Read the full brief</summary>
+              <BriefMarkdown source={data.direct ?? ''} />
+            </details>
+          )}
         </section>
       )}
 
-      <p className="dash-muted bf-end">{bottomLine(ready ? data.mode : undefined)}</p>
+      <p className="dash-muted bf-end">{bottomLine(ready ? data.mode : undefined, direct && !asWritten)}</p>
     </div>
   );
 };

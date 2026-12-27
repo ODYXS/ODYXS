@@ -39,7 +39,10 @@ html.rh .nl-actions .nl-icon{display:inline-grid;place-items:center;flex:none;wi
 .bf-tag{display:inline-flex;align-items:center;min-height:32px;padding:0 var(--sp-3);border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 7%,transparent);font-size:.78rem;font-weight:var(--w-semibold)}
 .bf-story .bf-why{align-self:stretch;padding:var(--sp-2) var(--sp-3);border-radius:var(--r-sm);background:color-mix(in oklab,var(--accent) 12%,transparent)}
 .bf-chips{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:var(--sp-2);min-width:0;max-width:100%}
-.bf-src{margin-top:auto;padding-top:var(--sp-1)}
+/* sources keep to one row and scroll sideways; the padding leaves room for the focus ring */
+.bf-src{align-self:stretch;flex-wrap:nowrap;margin:auto -4px -4px;padding:var(--sp-1) 4px 4px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+.bf-src>li{flex:none}
+.bf-src .bf-chip{white-space:nowrap}
 .bf-chip{display:inline-flex;align-items:center;min-height:32px;padding:var(--sp-1) var(--sp-3);border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 7%,transparent);color:var(--ink);font-size:.82rem;font-weight:var(--w-medium);text-decoration:none}
 @media (hover:hover){a.bf-chip:hover,.bf .tick-link:hover{color:var(--accent)}}
 /* phones: the 32px pills answer over 44px; rows are 12px apart, so two hit areas never meet */
@@ -47,6 +50,7 @@ html.rh .nl-actions .nl-icon{display:inline-grid;place-items:center;flex:none;wi
   .bf-chips,.bf-matches{row-gap:var(--sp-3)}
   .bf-chips a.bf-chip,.bf-chips .tick-link,.bf-matches .tick-link{position:relative}
   .bf-chips a.bf-chip::after,.bf-chips .tick-link::after,.bf-matches .tick-link::after{content:"";position:absolute;inset:-6px 0}
+  .bf-chips.bf-src{margin-block:auto -6px;padding-block:6px}   /* the 44px hit area is not clipped by the scrolling row */
 }
 /* the takeaways' head: the one attribution pill, and for the owner the two controls */
 .bf-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2) var(--sp-4);min-width:0}
@@ -69,9 +73,12 @@ html.rh .nl-actions .nl-icon{display:inline-grid;place-items:center;flex:none;wi
 .bf-next li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3);font-size:.92rem}
 .bf-end{margin:0;padding-inline:var(--sp-2);text-align:center;font-size:.82rem}
 .bf-raw summary{min-height:44px;display:flex;align-items:center;font-weight:var(--w-semibold);cursor:pointer}
+.bf-raw summary::after{content:"";flex:none;width:.45em;height:.45em;margin-inline-start:var(--sp-3);border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.bf-raw[open]>summary::after{transform:rotate(225deg)}
 .bf-raw ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--sp-3)}
 .bf-raw li{display:grid;gap:var(--sp-1);min-width:0;overflow-wrap:anywhere;font-size:.92rem}
 .bf-raw a{color:var(--ink)}
+.bf-raw .bf-md{padding-top:var(--sp-2)}
 /* loading: fixed heights, about those of the loaded summary, story cards and source row */
 .bf-skel{display:flex;flex-direction:column;gap:var(--sp-3);overflow:hidden}
 .bf-skel i{display:block;flex:none;height:var(--sp-4);border-radius:var(--r-pill);background:var(--vt-skel)}

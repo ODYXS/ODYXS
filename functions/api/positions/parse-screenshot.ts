@@ -1,19 +1,29 @@
 // POST /api/positions/parse-screenshot, Authorization: Bearer <Supabase JWT>, body = the PNG, JPEG or WebP image -> ScreenshotResponse.
 // Signed-in users only, same origin, its own per-IP and per-user limits. The image is held in memory for this one request and passed to Google
 // Gemini (no other provider): the image and the answer are never stored, cached or logged. Every error carries a fixed message.
+// When a buy price can only be worked out with a live quote, the quote providers get the ticker and nothing else.
 import type { ScreenshotResponse } from '../../../src/lib/apiTypes';
 import { ProviderError } from '../../_lib/backoff';
+import { providersFor, runChain } from '../../_lib/chain';
 import { errorJson, json, readCappedBytes } from '../../_lib/http';
 import { crossOrigin } from '../../_lib/postBody';
 import { askGemini } from '../../_lib/providers/gemini';
 import { shotRateLimited, shotUserRateLimited } from '../../_lib/ratelimit';
-import { imageType, parseScreenshot, SHOT_CONFIG, SHOT_MAX_BYTES, SHOT_SYSTEM, SHOT_TIMEOUT_MS, toBase64 } from '../../_lib/screenshot';
+import { imageType, parseScreenshot, priceRow, quotesNeeded, SHOT_CONFIG, SHOT_MAX_BYTES, SHOT_SYSTEM, SHOT_TIMEOUT_MS, toBase64 } from '../../_lib/screenshot';
 import { bearerToken, supabaseConfig, verifyUser } from '../../_lib/supabaseAuth';
-import type { Env } from '../../_lib/types';
+import type { Env, Quote } from '../../_lib/types';
 
 const SIGN_IN = 'Sign in to read a screenshot.';
 const TOO_LARGE = 'The image is larger than 8 MB.';
 const WRONG_TYPE = 'Send a PNG, JPEG or WebP image.';
+const QUOTES_TIMEOUT_MS = 5000;
+
+// a late or failed quote only leaves the price empty
+const liveQuotes = async (env: Env, symbols: string[]): Promise<Quote[]> => {
+  if (symbols.length === 0) return [];
+  const late = new Promise<Quote[]>((resolve) => setTimeout(resolve, QUOTES_TIMEOUT_MS, []));
+  return Promise.race([runChain(symbols, providersFor(env)).then((found) => found.quotes), late]).catch(() => []);
+};
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const refused = crossOrigin(request) ?? shotRateLimited(request);
@@ -51,8 +61,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       const { responseSchema: _dropped, ...plainConfig } = SHOT_CONFIG;
       return ask(plainConfig);
     });
-    const positions = parseScreenshot(answer);
-    if (positions) return json({ positions } satisfies ScreenshotResponse, 0);
+    const rows = parseScreenshot(answer);
+    if (rows) {
+      const quotes = await liveQuotes(env, quotesNeeded(rows));
+      const positions = rows.map((r) => priceRow(r, quotes.find((q) => q.symbol === r.row.ticker)));
+      return json({ positions } satisfies ScreenshotResponse, 0);
+    }
   } catch {
     // busy, blocked or timed out: the same fixed message
   }

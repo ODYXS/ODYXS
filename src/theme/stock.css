@@ -16,8 +16,8 @@
 html.rh .st-scroll:focus-visible{outline:none;box-shadow:none}   /* it holds the focus on opening, for the scroll keys */
 .st-scroll>*{flex:none;min-width:0}
 .st-panel :is(p,h2,h3,dl,dd,ul){margin:0}
-@keyframes st-in{from{transform:translateX(calc(100% + var(--sp-3)))}}
-@keyframes st-out{to{transform:translateX(calc(100% + var(--sp-3)))}}
+@keyframes st-in{from{opacity:0;transform:translateX(28px)}}
+@keyframes st-out{to{opacity:0;transform:translateX(28px)}}
 @keyframes st-show{from{opacity:0}}
 @keyframes st-dim{to{opacity:0}}
 
@@ -85,7 +85,7 @@ html.rh .st-actions .pill[aria-pressed="true"]{--pill-bg:color-mix(in oklab,var(
 .st-note,.st-sub{color:var(--muted);font-size:.82rem;line-height:1.4}
 .st-note{min-height:1.4em}
 /* what arrives in place of a skeleton (price, chart, figures) fades in */
-@media (prefers-reduced-motion:no-preference){.st-svg,.st-price>:not(.dash-bone),.st-read>:not(.dash-bone),.st-metrics:not(.st-metrics-skel){animation:st-show var(--dur-2) var(--ease)}}
+@media (prefers-reduced-motion:no-preference){.st-svg,.st-scroll>.st-sec,.st-price>:not(.dash-bone),.st-read>:not(.dash-bone),.st-metrics:not(.st-metrics-skel){animation:st-show var(--dur-2) var(--ease)}}
 
 /* six figures: two columns, three rows, hairlines only */
 .st-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}

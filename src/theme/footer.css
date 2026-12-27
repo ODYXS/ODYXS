@@ -24,6 +24,7 @@ html.rh footer.foot .foot-links .pill:active{transform:scale(.97)}
   html.rh footer.foot .foot-links .pill:hover::after{opacity:1;animation:none}
   /* a tapped pill keeps the hover on a hybrid screen: after a touch it rests */
   html.rh[data-touch] footer.foot .foot-links .pill:hover{transform:none;background-color:var(--pill-bg);box-shadow:var(--pill-sh)}
+  html.rh footer.foot .foot-links .pill:hover:active{transform:scale(.97)}
   html.rh[data-touch] footer.foot .foot-links .pill:hover::after{opacity:0}
 }
 html.rh[data-pointer] footer.foot .foot-links .pill:focus-visible{outline:none;box-shadow:var(--pill-sh)}

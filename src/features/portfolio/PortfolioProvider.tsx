@@ -24,7 +24,7 @@ export const PortfolioProvider = ({ children }: { children: ReactNode }) => {
   const buyNext = useOwnedRows<BuyNextItem, BuyNextInput>('buy_next', validateBuyNext, round);
   const monthLog = useMonthLog(round);
   const plan = usePlan(round);
-  const { refresh: refreshQuotes, ...prices } = usePortfolioQuotes(positions.items, watchlist.items, buyNext.items);
+  const { refresh: refreshQuotes, ...prices } = usePortfolioQuotes(positions, watchlist, buyNext);
 
   const failed = [positions, watchlist, monthLog, plan].some((x) => x.status === 'error') || (buyNext.status === 'error' && !buyNext.missing);
   const refresh = useCallback(() => {

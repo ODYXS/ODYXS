@@ -6,8 +6,9 @@
    behind the tools as .tb-surf, so it can grow on its own and the dock itself blurs nothing.
    Order: bar < dock (--z-dock) < tray and tool panels (--z-tray) < dialogs. Tokens only; nothing moves at rest. */
 
-/* data-row (app/Layout, from the address) reserves the room before the first paint: the toolbar itself mounts only once the sign-in state is known */
-html.rh[data-row]{--dock-h:var(--bub);--dock-gap:var(--sp-4);--dock-clear:calc(var(--dock-h) + var(--sp-3));scroll-padding-bottom:calc(var(--dock-clear) + var(--dock-gap) + env(safe-area-inset-bottom))}
+/* data-row (app/Layout, from the address) reserves the room before the first paint: the toolbar itself mounts only once the sign-in state is known.
+   data-row="home" is "/": it has the bottom bar on phones only, so nothing is reserved for it from 768px */
+html.rh[data-row=""]{--dock-h:var(--bub);--dock-gap:var(--sp-4);--dock-clear:calc(var(--dock-h) + var(--sp-3));scroll-padding-bottom:calc(var(--dock-clear) + var(--dock-gap) + env(safe-area-inset-bottom))}
 .tb-glass,.tb-pop{background:color-mix(in oklab,var(--solid) 86%,transparent);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6);
   box-shadow:inset 0 var(--bw) 0 var(--edge),0 0 0 var(--bw) var(--hair),var(--shadow-3)}
 .tb button,.tb a{font:inherit;color:var(--ink);text-decoration:none;cursor:pointer}
@@ -69,7 +70,7 @@ html.rh .tb .tb-dock>.lg{background-color:var(--frost);-webkit-backdrop-filter:b
 }
 
 @media (max-width:767.98px){
-  html.rh[data-row]{--dock-h:var(--row-h);--dock-gap:var(--row-gap);--dock-clear:calc(var(--dock-h) + 2 * var(--sp-3))}
+  html.rh[data-row]{--dock-h:var(--row-h);--dock-gap:var(--row-gap);--dock-clear:calc(var(--dock-h) + 2 * var(--sp-3));scroll-padding-bottom:calc(var(--dock-clear) + var(--dock-gap) + env(safe-area-inset-bottom))}
   .tb{--bub-bg:color-mix(in oklab,var(--solid) 94%,transparent);position:fixed;left:var(--bub-inset);right:var(--bub-inset);bottom:calc(var(--dock-gap) + env(safe-area-inset-bottom));z-index:var(--z-dock);display:grid;grid-template-columns:var(--bub) minmax(0,1fr) var(--bub);align-items:center;gap:var(--sp-2);
     height:var(--dock-h);transition:transform var(--dur-2) var(--ease),opacity var(--dur-2) var(--ease),visibility 0s}
   /* nothing reads through or around the row: its pieces are near solid, and the page fades into the room behind it */
@@ -81,6 +82,9 @@ html.rh .tb .tb-dock>.lg{background-color:var(--frost);-webkit-backdrop-filter:b
   .tb-ask{view-transition-name:dock-ask}
   .tb-toggle{view-transition-name:dock-tools}
   .tb-dock{display:contents}
+  /* "/": the bar alone, between the Updates and Cookies bubbles; under them in the stacking order, so its fade passes behind */
+  .tb.tb-home{z-index:var(--z-shell)}
+  .tb-home .tabdock{grid-column:2}
   /* the page pill: one row that cannot grow (large text is clipped inside it, never out of the capsule), equal columns, the active pill concentric
      (28 - 4 = 24 = half of its 48). The pill's height is set here, not measured: only its place and width along the row come from the script */
   nav.tabdock{view-transition-name:dock;display:grid;grid-template-rows:minmax(0,1fr);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);box-sizing:border-box;height:var(--dock-h);padding:var(--sp-1);overflow:hidden;border-radius:var(--r-pill);
@@ -111,16 +115,26 @@ html.rh .tb .tb-dock>.lg{background-color:var(--frost);-webkit-backdrop-filter:b
   .tb-pop{animation:tb-in var(--dur-1) var(--ease)}
 }
 @media (min-width:768px) and (prefers-reduced-motion:no-preference){
-  .tb-dock[data-state="open"]>.tb-surf{animation:dock-grow var(--dur-1) var(--soft-spring)}
-  .tb-dock[data-state="open"]>.tb-tools{animation:dock-in var(--dur-1) var(--soft-spring)}
+  .tb-dock[data-state="open"]>.tb-surf{animation:dock-grow var(--dur-2) var(--soft-spring)}
+  .tb-dock[data-state="open"]>.tb-tools{animation:dock-in var(--dur-2) var(--soft-spring)}
   .tb-dock[data-state="leaving"]{pointer-events:none}
   .tb-dock[data-state="leaving"]>.tb-surf{animation:dock-shrink var(--dur-1) var(--ease) forwards}
   .tb-dock[data-state="leaving"]>.tb-tools{animation:dock-out var(--dur-1) var(--ease) forwards}
 }
 @media (max-width:767.98px) and (prefers-reduced-motion:no-preference){
-  .dock-tray{animation:dock-up var(--dur-1) var(--soft-spring)}
+  .dock-tray{animation:dock-up var(--dur-2) var(--soft-spring)}
   .tb-dock[data-state="leaving"] .dock-tray{pointer-events:none;animation:dock-down var(--dur-1) var(--ease) forwards}
 }
+/* the tools come in one after another, 20ms apart (their names must not start with dock-: Toolbar.tsx waits for those on the way out) */
+@media (prefers-reduced-motion:no-preference){
+  .tb-dock[data-state="open"]>.tb-tools>*{animation:tool-in var(--dur-2) var(--soft-spring) backwards}
+  .tb-dock[data-state="open"]>.tb-tools>:nth-child(2){animation-delay:20ms}
+  .tb-dock[data-state="open"]>.tb-tools>:nth-child(3){animation-delay:40ms}
+  .tb-dock[data-state="open"]>.tb-tools>:nth-child(4){animation-delay:60ms}
+  .tb-dock[data-state="open"]>.tb-tools>:nth-child(5){animation-delay:80ms}
+  .tb-dock[data-state="open"]>.tb-tools>:nth-child(n+6){animation-delay:100ms}
+}
+@keyframes tool-in{from{opacity:0;transform:translateY(var(--sp-1))}}
 @keyframes tb-in{from{opacity:0;transform:translateY(var(--sp-1))}}
 @keyframes dock-grow{from{opacity:0;transform:var(--shrunk)}}
 @keyframes dock-shrink{to{opacity:0;transform:var(--shrunk)}}

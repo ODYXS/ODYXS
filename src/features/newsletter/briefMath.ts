@@ -25,10 +25,10 @@ export const attribution = ({ mode, formatter }: Pick<Brief, 'mode' | 'formatter
   return mode === 'ai' ? `News feed \u00b7 Rewritten by ${by}` : 'News feed \u00b7 No AI rewrite';
 };
 
-// The one short line at the bottom of the page.
-export const bottomLine = (mode: Brief['mode'] | undefined): string => {
+// The one short line at the bottom of the page. cards: a direct brief that was sorted into story cards, so no longer shown as written.
+export const bottomLine = (mode: Brief['mode'] | undefined, cards = false): string => {
   if (mode === 'editorial') return 'AI can get things wrong, so check the sources. Not financial advice.';
-  if (mode === 'direct') return 'Shown as written, without AI formatting. Not financial advice.';
+  if (mode === 'direct') return cards ? 'Cards built from the brief\u2019s own text, without AI. Not financial advice.' : 'Shown as written, without AI formatting. Not financial advice.';
   if (mode === 'ai') return 'No ODYXS brief in the last 24 hours: public news rewritten by AI, which can be wrong. Not financial advice.';
   if (mode === 'rules') return 'No ODYXS brief in the last 24 hours: the publishers\u2019 own words, without AI. Not financial advice.';
   return 'Not financial advice.';

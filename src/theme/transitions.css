@@ -1,5 +1,5 @@
-/* Page transition: a click on an internal link (Link with `viewTransition`) fades the old page out while the new one fades in, so the two
-   merge (opacity and transform only). The top bar and the footer have their own names and no animation, so only the page content moves. Browsers without the View
+/* Page transition: a click on an internal link (Link with `viewTransition`) fades the old page out while the new one fades in and rises 6px,
+   so the two merge (opacity and transform only). The top bar and the footer have their own names and no animation, so only the page content moves. Browsers without the View
    Transitions API never reach these rules. Reduced motion: a short plain crossfade. */
 
 .topbar{view-transition-name:topbar}
@@ -10,8 +10,8 @@ footer.foot{view-transition-name:foot}
 ::view-transition-old(root),::view-transition-new(root){mix-blend-mode:normal;animation-fill-mode:both}
 ::view-transition-old(root){animation:vt-out var(--dur-2) var(--glide) both}
 ::view-transition-new(root){animation:vt-in var(--dur-2) var(--ease) both}   /* the old page stays opaque under the new one until late, so the two merge with no dark dip */
-@keyframes vt-out{60%{opacity:1}to{opacity:0;transform:scale(.985)}}
-@keyframes vt-in{from{opacity:0;transform:scale(1.01)}}
+@keyframes vt-out{60%{opacity:1}to{opacity:0}}
+@keyframes vt-in{from{opacity:0;transform:translateY(6px)}}
 
 @media (prefers-reduced-motion:reduce){
   ::view-transition-old(root){animation:vt-fade-out var(--dur-1) linear both}

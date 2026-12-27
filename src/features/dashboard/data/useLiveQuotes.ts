@@ -18,7 +18,7 @@ export const chunk = <T,>(items: T[], size: number): T[][] => {
 };
 
 export const useLiveQuotes = (symbols: string[], enabled = true, intervalMs = 60000) => {
-  const key = normaliseSymbols(symbols).join(',');
+  const key = normaliseSymbols(symbols).sort().join(','); // sorted: a reordered queue is the same request
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
   const [errors, setErrors] = useState<QuoteError[]>([]);
   const [status, setStatus] = useState<QuotesStatus>('idle');

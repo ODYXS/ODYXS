@@ -1,0 +1,8 @@
+/* Quick actions of the dashboard: the cash chip under the Overview figures, the Update cash dialog and the Positions header button. */
+.dash-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2) var(--sp-3)}
+html.rh .dash-foot>.dash-cash-chip{margin-inline-start:auto}
+.cash-now,.cash-next{margin:0;color:var(--muted)}
+.cash-now b{display:block;color:var(--ink);font-size:1.6rem;font-weight:var(--w-semibold);letter-spacing:-.02em;overflow-wrap:anywhere}
+.cash-next b{color:var(--ink);overflow-wrap:anywhere}
+.cash-presets{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+@media (max-width:699px){html.rh :is(.dash-cash-chip,.dash-add,.cash-presets .pill),html.rh .dash-form .dash-radio button.pill{min-height:44px}}

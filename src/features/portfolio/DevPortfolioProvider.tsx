@@ -36,7 +36,7 @@ export const DevPortfolioProvider = ({ scenario = 'seed', signedIn = true, child
   const shown = signedIn ? data : { positions: [], watchlist: [], buyNext: [], monthLog: [], plan: DEFAULT_PLAN };
   const buyNext = extras8 ? shown.buyNext : [];
   const rows = extras8 ? shown.monthLog : [];
-  const prices = usePortfolioQuotes(shown.positions, shown.watchlist, buyNext);
+  const prices = usePortfolioQuotes({ items: shown.positions }, { items: shown.watchlist }, { items: buyNext });
   const set = (change: (cur: typeof data) => Partial<typeof data>) => setData((cur) => ({ ...cur, ...change(cur) }));
 
   const value: Portfolio = {

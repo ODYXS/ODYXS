@@ -1,11 +1,11 @@
 // Proves the browser side of Add position from a screenshot: what is sent and the fixed failure texts, empty values staying empty, the "Check" marks,
 // and the two traps (another currency, another market) that must not be saved silently. Run: npx vitest run tests/screenshot-math.test.ts
 import { describe, expect, it, vi } from 'vitest';
-import { checkRow, currencyClash, fileProblem, formOf, NOTHING_READ, readScreenshot, rowOf, toCheck } from '../src/features/dashboard/screenshotMath';
+import { checkRow, currencyClash, estimateNote, fileProblem, formOf, NOTHING_READ, readScreenshot, rowOf, toCheck } from '../src/features/dashboard/screenshotMath';
 import type { ScreenshotPosition } from '../src/lib/apiTypes';
 
 const NOW = new Date(2026, 11, 27, 12);
-const P: ScreenshotPosition = { ticker: 'NVDA', name: 'NVIDIA', market: 'US', quantity: 2, amount: null, buyPrice: 120.5, currency: 'USD', buyDate: '2026-03-04', fees: null, check: ['quantity'] };
+const P: ScreenshotPosition = { ticker: 'NVDA', name: 'NVIDIA', market: 'US', quantity: 2, amount: null, buyPrice: 120.5, currency: 'USD', buyDate: '2026-03-04', fees: null, check: ['quantity'], derived: null };
 const image = new Blob(['x'], { type: 'image/jpeg' });
 const never = new AbortController().signal;
 const read = (reply: Response | Error, token: string | null = 'a.b.c') => {
@@ -57,6 +57,26 @@ describe('the form', () => {
     expect(currencyClash(eur, { price: '130', fees: '' }, 'USD')).toBeNull();
     expect(currencyClash(eur, { price: '120.5' }, 'EUR')).toBeNull();
     expect(currencyClash({ ...eur, currency: null }, { price: '120.5' }, 'USD')).toBeNull();
+  });
+});
+
+describe('an estimated buy price', () => {
+  const est: ScreenshotPosition = { ...P, buyPrice: 209.4283, currency: 'EUR', derived: { source: 'derived_from_price_and_pct', currency: 'USD', currentPrice: 132.61, pnlPercent: -36.68 } };
+  it('says what it comes from until it is edited, with no figure while amounts are hidden', () => {
+    expect(estimateNote(est, '209.4283', false)).toBe('Estimated from $132.61 current price and -36.68% P&L. Edit if needed.');
+    expect(estimateNote(est, '210', false)).toBeNull();
+    expect(estimateNote(P, '120.5', false)).toBeNull();
+    expect(estimateNote({ ...est, derived: { source: 'derived_from_live_quote', currency: 'USD', currentPrice: 132.61, pnlPercent: -36.68, accountCurrency: 'EUR' } }, '209.4283', false))
+      .toBe('Estimated from $132.61 live NVDA price and -36.68% P&L, which includes EUR exchange moves. Edit if needed.');
+    const value: ScreenshotPosition = { ...est, derived: { source: 'derived_from_value_and_pnl', currency: 'EUR', currentValue: 114.2, pnlAmount: -9.22 } };
+    expect(estimateNote(value, '209.4283', false)).toBe('Estimated from €114.20 current value and -€9.22 P&L. Edit if needed.');
+    for (const p of [est, value]) expect(estimateNote(p, '209.4283', true)).not.toMatch(/\d/);
+  });
+
+  it('is held against its own currency, not the one of the other amounts', () => {
+    expect(currencyClash(est, { price: '209.4283' }, 'USD')).toBeNull();
+    expect(currencyClash(est, { price: '209.4283' }, 'EUR')).toContain('estimated in USD');
+    expect(currencyClash({ ...est, fees: 1 }, { price: '209.4283', fees: '1' }, 'USD')).toContain('EUR');
   });
 });
 

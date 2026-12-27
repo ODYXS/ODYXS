@@ -12,8 +12,8 @@ const HOVER_MS = 70; // the pointer must rest on an item this long before the pi
 const LEAVE_MS = 160; // after the pointer leaves the host the pill returns to the selected item
 
 // `key` changes when the selection does. `follow`: the pill also tracks the hovered (hover:hover, with intent) and keyboard-focused item, jumps to a clicked
-// one, then rests on the selected one.
-export const useLiquidIndicator = (host: RefObject<HTMLElement | null>, key: string, follow = false) => {
+// one, then rests on the selected one. `from`: on mount, the item the pill glides from (read once).
+export const useLiquidIndicator = (host: RefObject<HTMLElement | null>, key: string, follow = false, from?: () => Element | null) => {
   const sync = useRef<(snap?: boolean) => void>(() => {});
   const settle = useRef<() => void>(() => {});
   useLayoutEffect(() => {
@@ -22,10 +22,15 @@ export const useLiquidIndicator = (host: RefObject<HTMLElement | null>, key: str
     let want: Element | null = null; // the item the pill is sent to; null = the selected one
     let timer = 0;
     let live = true;
+    let written = ''; // the box the pill was last sent to
     const item = (n: EventTarget | null) => [...el.children].find((c) => c.contains(n as Node)) ?? null;
     const place = (snap = false) => {
       const t = (want ?? el.querySelector(SELECTED)) as HTMLElement | null;
       if (!t || !t.offsetWidth) { delete el.dataset.lq; return; } // nothing selected, or the host is hidden
+      const box = `${[t.offsetLeft, t.offsetTop, t.offsetWidth, t.offsetHeight]}`;
+      // observers also report boxes that did not move: a snap then would cut a glide short
+      if (snap && el.dataset.lq && box === written) return;
+      written = box;
       if (snap) el.dataset.lq = 'snap'; // jump: no transition for this write (first paint, resize, font load)
       for (const [k, v] of Object.entries({ x: t.offsetLeft, y: t.offsetTop, w: t.offsetWidth, h: t.offsetHeight })) el.style.setProperty(`--lq-${k}`, `${v}px`);
       void el.offsetWidth; // commit the box before the transitions switch on
@@ -52,7 +57,9 @@ export const useLiquidIndicator = (host: RefObject<HTMLElement | null>, key: str
       on('focusin', (e) => { const it = (e.target as Element).matches(':focus-visible') ? item(e.target) : null; if (it) go(it); });
       on<FocusEvent>('focusout', (e) => { if (!el.contains(e.relatedTarget as Node)) go(null); }); // focus moving to a sibling item: its focusin places the pill
     }
-    place(true);
+    const start = from?.() ?? null;
+    if (start) { want = start; place(true); want = null; }
+    place(!start);
     return () => { live = false; clearTimeout(timer); ro.disconnect(); off.abort(); delete el.dataset.lq; };
   }, [host, follow]);
   useLayoutEffect(() => { settle.current(); }, [key]); // a new selection is the new resting place

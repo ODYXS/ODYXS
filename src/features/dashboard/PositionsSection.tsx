@@ -10,6 +10,7 @@ import { Pill } from '../../components/Pill';
 import type { Quote } from '../../lib/apiTypes';
 import { MASKED } from '../../lib/currency';
 import type { PortfolioRow, Position, PositionInput, Valuation } from '../../lib/portfolio';
+import '../../theme/quickactions.css';
 import { shownPrice } from '../stock/stockMath';
 import { TickerLink } from '../stock/TickerLink';
 import { safeMoney } from './dashboardMath';
@@ -155,7 +156,10 @@ export const PositionsSection = ({ rows, quotes, status, error, extras, onUpdate
 
   return (
     <section className="glass-card lg dash-card" aria-labelledby="positions-title">
-      <h2 id="positions-title" className="dash-h">Positions</h2>
+      <div className="dash-sec-head">
+        <h2 id="positions-title" className="dash-h">Positions</h2>
+        {status === 'ready' && <Pill size="compact" className="dash-add" aria-haspopup="dialog" onClick={(e) => positionDialog.open({ opener: e.currentTarget as HTMLElement })}><Icon name="plus" /><span>Add position</span></Pill>}
+      </div>
 
       {status === 'loading' && <div className="dash-skel-list" role="status" aria-busy="true" aria-label="Loading positions"><i /><i /><i /></div>}
       {status === 'error' && <p className="dash-err" role="alert">{error ?? 'Could not load your positions.'}</p>}

@@ -55,9 +55,9 @@ html.rh .cc :is(button,a):focus-visible{outline:2.5px solid var(--ink);outline-o
 .cc-sw[aria-checked="true"]{background:var(--accent-fill)}
 .cc-sw[aria-checked="true"] i{transform:translateX(20px);background:#fff}
 
-/* phones: the card spans the width, over the bottom row (on "/", over the two corner bubbles) */
+/* phones: the card spans the width, just over the bottom bar */
 @media (max-width:767.98px){
-  html.rh:has(.cc[data-home]){--ck-lift:calc(var(--bub) + var(--sp-2))}
+  html.rh[data-row] div.cc.lg{bottom:calc(var(--dock-gap) + env(safe-area-inset-bottom) + var(--dock-h) + var(--sp-2))}
   .cc-msg{font-size:.88rem;line-height:1.4}
   .cc-b{min-height:44px;padding:var(--sp-2) var(--sp-3);font-size:.86rem}
   /* the first-visit card is compact: a short message and the three buttons on one row */

@@ -104,6 +104,25 @@ export const BuyNextCard = (props: BuyNextCardProps) => {
     if (m && (at === document.body || list.current?.contains(at))) list.current?.querySelector<HTMLElement>(`[data-id="${m.id}"] [data-step="${m.step}"]`)?.focus({ preventScroll: true });
   }, [items]);
 
+  // the order changed (arrows, drag, a drop from the queue, a save that failed): each row glides from where it was (FLIP, transform only).
+  // Read after every commit, so a row that opens above keeps the places current
+  const places = useRef<{ order: string; top: Map<string, number> }>({ order: '', top: new Map() });
+  useLayoutEffect(() => {
+    const lines = [...(list.current?.children ?? [])] as HTMLElement[];
+    const order = lines.map((li) => li.dataset.id).join();
+    const { order: before, top } = places.current;
+    const glide = order !== before && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const css = glide ? getComputedStyle(document.documentElement) : null;
+    const next = new Map<string, number>();
+    for (const li of lines) {
+      const id = li.dataset.id!;
+      const was = top.get(id);
+      next.set(id, li.offsetTop);
+      if (css && was !== undefined && was !== li.offsetTop) li.animate([{ transform: `translateY(${was - li.offsetTop}px)` }, { transform: 'none' }], { duration: parseFloat(css.getPropertyValue('--dur-2')) * 1000, easing: css.getPropertyValue('--ease').trim() });
+    }
+    places.current = { order, top: next };
+  });
+
   const move = async (item: BuyNextItem, to: number) => {
     const ids = items.map((i) => i.id);
     const from = ids.indexOf(item.id);

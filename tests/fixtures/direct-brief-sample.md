@@ -1,0 +1,15 @@
+GLOBAL MARKETS MIDDAY BRIEF — FRIDAY, DECEMBER 25, 2026
+
+SNAPSHOT (CHRISTMAS DAY)
+Western, Hong Kong, Korean, and Taiwanese exchanges are closed today for Christmas, leaving Japan and mainland China as the main active equity venues. While Wall Street and Europe rallied to multi-week highs on Thursday's shortened Christmas Eve sessions after Washington and Beijing extended their trade truce by six months, open Asian markets reversed lower Friday as looming U.S. AI chip export legislation dampened tech sentiment. Thin holiday liquidity keeps FX and commodities tightly range-bound ahead of Monday's Western reopening.
+
+ASIA-PACIFIC (DEC 25 SESSION & DEC 24 CLOSES)
+• Nikkei 225: 60,245.04 (-0.61%) | Topix: 3,910.96 (-0.37%). Tokyo stocks slipped ~370 points on Christmas Day, giving back most of Thursday's +0.70% advance (60,615.39) after trading between 60,153.62 and 60,722.85. Semiconductor-related shares led the decline as markets priced in supply-chain risk from the U.S. AI chip export bill headed to President Trump's desk. Watch whether chip-equipment names stabilize when U.S. and Taiwanese peers reopen Monday. (https://edgeconsultancykw.com/asia-market-wrap-25-december-2026/)
+• Hang Seng (Closed; Dec 24: 22,697, +0.46%) | KOSPI (Closed; Dec 24: 5,246.43, +0.44%) | TAIEX (Closed; Dec 24: 38,040.02, +2.06%). All three venues are closed for Christmas (and Constitution Day in Taiwan) after Thursday's truce-driven rally. In Seoul, institutions bought 1.8 trillion won and Hyundai Motor rose 3.16%, though foreigners turned net sellers. These markets face catch-up risk to Friday's Tokyo and Shenzhen chip selloff on reopening. (https://news.rthk.hk/rthk/en/component/k2/1882835-20261225.htm)
+
+EUROPE (CLOSED DEC 25; DEC 24 RECAP)
+• DAX: 26,305.62 (+1.41%) | Euro Stoxx 50: 6,257.19 (+1.36%) | CAC 40: 8,382.20 (+0.32%) | FTSE 100: 10,938.00 (+0.28%). European markets are closed today and reopen Monday, Dec 28. On Thursday, shares hit a five-week high in thin shortened trade as the six-month U.S.-China trade truce and softer oil lifted German exporters and industrials. Monday's open will test whether Europe holds its breakout after Asia's Friday tech pullback. (https://www.reuters.com/world/china/european-shares-gain-us-china-trade-truce-optimism-lower-oil-2026-12-24/)
+
+RATES & CENTRAL BANKS
+• Yields: U.S. 10Y Treasury: 5.013% (-1.5 bps) | German 10Y Bund: 3.256% (flat) | UK 10Y Gilt: 5.037% (-1 bp). Treasury yields dipped Thursday on tariff-truce relief, but the 10-year stays above 5% after Wednesday's sticky inflation and solid growth prints. (https://www.morningstar.com/news/dow-jones/20261224996/treasury-yields-fall-eurozone-yields-steady-after-us-china-trade-truce)
+• Central Banks: Policy paths are diverging into 2027. After hiking to 4.00%–4.25% on Dec 9, the Fed is ~84%–85% priced (CME FedWatch) for another 25 bps hike on Jan 27. The ECB (deposit rate 2.75% after a Dec hike) is ~79% priced to hold next. (https://www.bloomberg.com/news/articles/2026-12-19/world-economy-latest-ecb-boj-deliver-yearend-interest-rate-hikes)

@@ -1,10 +1,10 @@
 // The dashboard screen. The data comes from usePortfolio (the real one, or the dev page's in-memory one), so nothing here talks to Supabase.
 // Display currency and hidden amounts come from CurrencyProvider. The controls for them, and for adding and
 // refreshing, are in the floating toolbar (features/dock). Here: four tabs; the tab is in the address (?tab=), so it can be linked, and the last one is remembered when the visitor allows it.
-// On phones the bottom dock (components/Dock.tsx) replaces the tab bar, and a small switch leads to the watchlist.
+// The bottom row of phones (components/Dock.tsx) moves between pages; the tab bar stays.
 import { useMemo, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { LiquidTabs } from '../../components/LiquidTabs';
 import { Pill } from '../../components/Pill';
 import { summarise } from '../../lib/portfolio';
@@ -39,8 +39,6 @@ const TABS = [
   { value: 'watchlist', label: 'Watchlist' },
 ] as const satisfies readonly { value: DashTab; label: string }[];
 
-// phones: the dock's Holdings item holds both
-const LISTS = [{ value: 'holdings', label: 'Holdings' }, { value: 'watchlist', label: 'Watchlist' }] as const;
 
 export const DashboardView = () => {
   const { positions, watchlist, plan: stored, extras, quotes, quotesStatus, lastUpdated } = usePortfolio();
@@ -64,6 +62,11 @@ export const DashboardView = () => {
   // a panel mounts on its first visit and then stays, so folded lots and a running AI check survive a tab change
   const [visited, setVisited] = useState<ReadonlySet<DashTab>>(() => new Set([tab]));
   if (!visited.has(tab)) setVisited(new Set([...visited, tab]));
+  // cards rise on the first page of the visit and on a tab switch; arriving by a link, the page transition already does it
+  const direct = useLocation().key === 'default';
+  const [firstTab] = useState(tab);
+  const [rise, setRise] = useState(direct);
+  if (!rise && tab !== firstTab) setRise(true);
   const [cashOpener, setCashOpener] = useState<HTMLElement | null>(null); // the button that opened the cash dialog
   const add = (e: MouseEvent) => positionDialog.open({ opener: e.currentTarget as HTMLElement });
   const now = new Date(); // read on every render: the quotes poll renders at least once a minute
@@ -77,7 +80,7 @@ export const DashboardView = () => {
   );
 
   return (
-    <div className="dash dash-view">
+    <div className="dash dash-view" data-enter={rise || undefined}>
       <h1 className="sr">Your portfolio</h1>
       <LiquidTabs
         kind="tab"
@@ -87,7 +90,6 @@ export const DashboardView = () => {
         value={tab}
         onChange={pickTab}
       />
-      {(tab === 'holdings' || tab === 'watchlist') && <LiquidTabs kind="radio" label="Holdings or watchlist" className="dash-lists" items={LISTS} value={tab} onChange={pickTab} />}
 
       {panel('overview', (
         <>
@@ -95,7 +97,7 @@ export const DashboardView = () => {
           {!noMoney && <SummaryTiles summary={summary} lastUpdated={lastUpdated} quotesStatus={quotesStatus} positionsStatus={positions.status} trend={trend} cash={stored} onEditCash={setCashOpener} pulse={dailyPulse(summary.rows, watchlist.items, quotes, now, format)} />}
           {nothing && (
             <NoPositions onAdd={add}>
-              {noMoney && stored.status === 'ready' && <Pill variant="ghost" size="compact" onClick={(e) => setCashOpener(e.currentTarget as HTMLElement)}>+ Add cash</Pill>}
+              {noMoney && stored.status === 'ready' && <Pill variant="ghost" size="compact" onClick={(e) => setCashOpener(e.currentTarget as HTMLElement)}>Update cash</Pill>}
             </NoPositions>
           )}
           <MonthWrap now={now} model={plan} />

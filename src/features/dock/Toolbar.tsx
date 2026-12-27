@@ -78,7 +78,7 @@ export const Toolbar = ({ member }: { member: boolean }) => {
           <Icon name="search" />
           <span className="bub-tip" aria-hidden="true">Ask AI ({isMac() ? '⌘K' : 'Ctrl K'})</span>
         </button>
-        <Dock member={member} />
+        <Dock />
         <div ref={dock} className="tb-dock" data-state={open ? 'open' : shown ? 'leaving' : undefined}
           onBlur={(e) => { if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) closeOverlay(); }}
           onAnimationEnd={(e) => { if (!open && e.animationName.startsWith('dock-')) setKept(false); }}>

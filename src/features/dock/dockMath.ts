@@ -1,18 +1,27 @@
-// Where the floating toolbar shows and what it offers. A signed-out visitor gets the two pages, not the signed-in tabs. Pure.
+// Where the floating toolbar shows, and the phone's bottom bar (the same four items for everyone, signed in or out). Pure.
 import type { IconName } from '../../components/icons';
 import { pageKey } from '../../lib/pages';
+import type { DashTab } from '../../lib/prefs';
 
 const PAGES = ['/dashboard', '/brief'];
 const DEV_PAGES = ['/dev/dashboard', '/dev/newsletter'];
 
 export const toolbarOn = (pathname: string, dev: boolean): boolean => PAGES.includes(pageKey(pathname)) || (dev && DEV_PAGES.includes(pageKey(pathname)));
 
-export type DockItem = { id: 'overview' | 'holdings' | 'plan' | 'brief'; label: string; icon: IconName; to: string };
+export type DockItem = { id: 'home' | 'dashboard' | 'plan' | 'brief'; label: string; icon: IconName; to: string };
 
-// the phone pill. base: '/dev' on the dev pages, else ''
-export const dockItems = (member: boolean, base: '' | '/dev'): DockItem[] => {
-  const brief: DockItem = { id: 'brief', label: 'Brief', icon: 'brief', to: base ? '/dev/newsletter' : '/brief' };
-  if (!member) return [{ id: 'overview', label: 'Dashboard', icon: 'overview', to: `${base}/dashboard` }, brief];
-  const tab = (id: 'overview' | 'holdings' | 'plan', label: string): DockItem => ({ id, label, icon: id, to: `${base}/dashboard?tab=${id}` });
-  return [tab('overview', 'Overview'), tab('holdings', 'Holdings'), tab('plan', 'Plan'), brief];
+// base: '/dev' on the dev pages, else ''. Dashboard names its tab: a bare /dashboard reopens the remembered one, which can be Plan
+export const dockItems = (base: '' | '/dev'): DockItem[] => [
+  { id: 'home', label: 'Home', icon: 'home', to: '/' },
+  { id: 'dashboard', label: 'Dashboard', icon: 'overview', to: `${base}/dashboard?tab=overview` },
+  { id: 'plan', label: 'Plan', icon: 'plan', to: `${base}/dashboard?tab=plan` },
+  { id: 'brief', label: 'Brief', icon: 'brief', to: base ? '/dev/newsletter' : '/brief' },
+];
+
+// the current item. tab: the dashboard's open tab, read only on the dashboard
+export const dockCurrent = (pathname: string, tab: DashTab): DockItem['id'] | '' => {
+  const page = pageKey(pathname);
+  if (/^(\/dev)?\/dashboard$/.test(page)) return tab === 'plan' ? 'plan' : 'dashboard';
+  if (page === '/') return 'home';
+  return page === '/brief' || page === '/dev/newsletter' ? 'brief' : '';
 };
