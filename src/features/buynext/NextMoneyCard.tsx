@@ -1,5 +1,6 @@
 // "Next €X split", inside This Month's Plan: one amount in, a split towards the plan out, without selling anything. The rule is
 // planContribution (buyNextMath.ts): the shares shown are its real ones, a safety buffer part included, never a fixed 70/30.
+// When the whole amount goes to the buffer, one sentence says when the first Buy Next idea starts.
 import { useState } from 'react';
 import { CURRENCIES } from '../../lib/currency';
 import { parseNumber } from '../../lib/compound';
@@ -10,7 +11,7 @@ import { pricedHoldings } from '../dashboard/holdingsMath';
 import type { Kind } from '../dashboard/riskMath';
 import { planContribution } from '../plan/buyNextMath';
 import type { ContributionLine } from '../plan/buyNextMath';
-import { gapOf } from '../plan/planMath';
+import { duration, gapOf } from '../plan/planMath';
 import type { PlanModel } from '../plan/usePlanModel';
 import { usePortfolio } from '../portfolio/PortfolioContext';
 import { TickerLink } from '../stock/TickerLink';
@@ -42,6 +43,8 @@ export const NextMoneyCard = ({ model: { input, directive, loading }, rows, kind
   const left = [...plan.unpriced, ...plan.unknownKind];
   const symbol = CURRENCIES.find((c) => c.code === currency)?.symbol ?? currency;
   const next = buyNext.items[0]?.ticker; // rank 1 of the queue: tagged only where the split really names it
+  const { buffer } = directive;
+  const allToBuffer = plan.lines.length === 1 && plan.lines[0].bucket === 'buffer';
   const total = plan.lines.reduce((s, l) => s + l.amount, 0);
   // whole percents that add up to 100: each is the step between two rounded running totals
   const upTo = (n: number) => Math.round((plan.lines.slice(0, n).reduce((s, l) => s + l.amount, 0) / total) * 100);
@@ -69,6 +72,14 @@ export const NextMoneyCard = ({ model: { input, directive, loading }, rows, kind
                   </li>
                 ))}
               </ul>
+              {allToBuffer && next && (
+                <p className="nm-after">
+                  Buy Next #1, <TickerLink ticker={next} />, starts once your safety buffer is full.
+                  {/* a cash balance of 0 cannot be told from one never entered: no figure is given on it */}
+                  {!(input.cash > 0) ? ' Add your cash balance to see what is left to fill.'
+                    : <>{' '}{format(gapOf(buffer))} left to fill{buffer.state === 'building' && `, about ${duration(buffer.months)} at ${format(input.monthly)} a month`}.</>}
+                </p>
+              )}
             </>
           )}
       </div>

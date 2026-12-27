@@ -1,8 +1,8 @@
 // The ONE file to edit for the "who is behind this" block on the Discover page and the publisher line on the Legal page.
 // Customise at build time: change the values below, then run `npm run build` (nothing is fetched at runtime).
 // - Photo: replace src/assets/portrait.jpg (about 1200px wide, black and white is applied by CSS). Keep PHOTO_SIZE in step with the file.
-// - More links: add one entry to `links` (kind 'linkedin' or 'email'; a new kind also needs an icon in components/icons.tsx).
-export type ProfileLink = { kind: 'linkedin' | 'email'; label: string; href: string };
+// - More links: add one entry to `links` (kind 'linkedin', 'email' or 'hub'; a new kind also needs an icon in components/icons.tsx).
+export type ProfileLink = { kind: 'linkedin' | 'email' | 'hub'; label: string; href: string };
 
 export type Profile = {
   name: string;
@@ -22,6 +22,7 @@ export const PROFILE: Profile = {
   links: [
     { kind: 'linkedin', label: 'LinkedIn', href: 'https://www.linkedin.com/in/zadig-colin/' },
     { kind: 'email', label: 'Email', href: 'mailto:zadigcolin76@gmail.com' },
+    { kind: 'hub', label: 'Revision Hub', href: 'https://revision-hub.fr/' },
   ],
 };
 

@@ -102,6 +102,13 @@ export const LegalPage = () => {
             your risk figures (the score, the six factors, and up to eight tickers with their weight in percent, never amounts, quantities, prices, dates
             or account details) and the optional note you typed. Its answer is general information, not advice, and is stored in your account for that day.
           </p>
+          <p>
+            Add position can read a screenshot of your broker app. This is the one feature that sends your amounts to an AI, and only when you choose an
+            image and press “Send to Gemini”. Your browser makes a copy of the image, scaled down if it is large, and it goes through our server to
+            Google Gemini with everything visible on it: tickers, quantities, amounts, and any name or account number you have not cropped out. ODYXS does
+            not store or log the image or the answer. Nothing is saved until you have checked the fields and pressed the button. What Google does with the
+            image is set by its own terms, and the free tier may allow it to use submitted content: check them before you send one.
+          </p>
         </section>
 
         <section id="infrastructure" aria-labelledby="infrastructure-h">
@@ -121,7 +128,7 @@ export const LegalPage = () => {
             <li>your email address, as provided by your Google account;</li>
             <li>your display currency preference;</li>
             <li>your portfolio positions (ticker, quantity, buy price, date, and the fees, ETF or stock choice and note if you give them);</li>
-            <li>your savings plan, including the cash and savings balance, if you enter one;</li>
+            <li>your My Plan setup, if you fill it in: your cash balance, monthly amount, essential expenses, safety buffer, goal and comfort with risk;</li>
             <li>your watchlist, with a target price if you set one;</li>
             <li>the tickers you plan to buy next, with a planned amount if you give one;</li>
             <li>a monthly log: what you say you invested each month, and your risk score of that month;</li>
@@ -133,7 +140,7 @@ export const LegalPage = () => {
           <p>
             The code does not sell or share this data, and has no analytics, advertising or tracking scripts. Two things to know: the page loads the Geist
             font from Google Fonts, so Google sees a normal font request from your browser, and our servers use your IP address briefly in memory to limit
-            how often the data endpoints, Ask AI, the stress test and the daily AI check are called (for the last two, your account id too). When prices load, only ticker symbols and currency codes are passed on to the data sources above, not your name or email. When you use Ask AI, your question, ticker symbols and page name go to the AI provider. The stress test sends the ticker with percentages and scores, never amounts or quantities.
+            how often the data endpoints, Ask AI, the stress test, the daily AI check and the screenshot reader are called (for the last three, your account id too). When prices load, only ticker symbols and currency codes are passed on to the data sources above, not your name or email. When you use Ask AI, your question, ticker symbols and page name go to the AI provider. The stress test sends the ticker with percentages and scores, never amounts or quantities. A position screenshot goes to Google Gemini with everything visible on it, amounts included, only when you send one.
           </p>
           <p>
             Only you can read a stored AI check answer: row level security limits it to your own account, and nobody can edit it. Answers older than

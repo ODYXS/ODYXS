@@ -114,17 +114,17 @@ html.rh .dash-stat .dash-cash{--pill-gx:0px;min-height:var(--sp-5);padding-block
 /* what happened today, in one line */
 .dash-pulse{margin:0;padding-top:var(--sp-3);border-top:var(--bw) solid var(--hair);font-size:.95rem;overflow-wrap:anywhere}
 @media (max-width:640px){.dash-pulse-day,.dash-pulse:not(:has(>:not(.dash-pulse-day))){display:none}}   /* the hero already says the day change */
-/* loading: bones where the stats will be (the shimmer runs only here, only while loading) */
+/* loading: bones where the stats will be (the pulse runs only here, only while loading) */
 .dash-bone{display:block;height:var(--sp-3);width:40%;border-radius:var(--r-pill);background:var(--vt-skel)}
 .dash-bone-lg{height:var(--sp-5);width:75%}
 .dash-bone-sm{width:55%}
 .dash-band-skel .dash-stat{gap:var(--sp-2);min-height:80px}   /* about the height of a loaded stat, so the band does not jump when data arrives */
 .dash-band-skel .dash-stat-hero{min-height:120px}
 @media (prefers-reduced-motion:no-preference){
-  .dash-bone{background:linear-gradient(90deg,var(--vt-skel) 0%,var(--vt-sheen) 50%,var(--vt-skel) 100%) 0 0/200% 100%;animation:dash-shimmer 1.6s linear infinite}
+  .dash-bone{animation:dash-pulse 1.4s ease-in-out infinite}
   .dash-band:not(.dash-band-skel) .dash-stat{animation:dash-rise var(--dur-3) var(--ease) both;animation-delay:calc(var(--i) * 90ms)}
 }
-@keyframes dash-shimmer{to{background-position:-200% 0}}
+@keyframes dash-pulse{50%{opacity:.35}}
 @keyframes dash-rise{from{opacity:0;transform:translateY(var(--sp-2))}}
 .dash-notes{display:grid;gap:var(--sp-1)}
 .dash-note{margin:0;padding:var(--row-pad);border-radius:var(--r-lg);background:var(--card);box-shadow:var(--card-shadow);font-size:.9rem}
@@ -288,17 +288,12 @@ html.rh .dash-hint.bad{color:var(--loss);font-weight:var(--w-semibold)}
 .dash-recs{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));align-items:start;gap:var(--sp-4)}
 .dash-rec{min-width:0;padding:var(--tile-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow);display:flex;flex-direction:column;gap:var(--sp-3)}
 .dash-skel{min-height:140px}
-.dash-rec-more{display:grid;grid-template-rows:0fr;visibility:hidden;margin-top:calc(var(--sp-3) * -1)}   /* closed: no gap, out of the tab order */
-.dash-rec-more.is-open{grid-template-rows:1fr;visibility:visible;margin-top:0}
-.dash-rec-more-in{min-height:0;overflow:hidden}
-.dash-rec-body{display:grid;gap:var(--sp-3);padding:var(--sp-1) var(--sp-2)}   /* the side room keeps the marker and focus rings from being clipped */
+.dash-rec-more:not(.is-open){display:none}   /* closed: no gap, out of the tab order */
+.dash-rec-body{display:grid;gap:var(--sp-3);padding:var(--sp-1) var(--sp-2)}
 .dash-rec-body>*{margin:0;min-width:0}
 .dash-rec-facts{display:grid;gap:var(--sp-1);font-size:.9rem}
 .dash-rec-facts p{margin:0}
-@media (prefers-reduced-motion:no-preference){
-  .dash-rec-more{transition:grid-template-rows var(--dur-2) var(--ease),margin-top var(--dur-2) var(--ease),visibility 0s linear var(--dur-2)}
-  .dash-rec-more.is-open{transition:grid-template-rows var(--dur-2) var(--ease),margin-top var(--dur-2) var(--ease),visibility 0s}
-}
+@media (prefers-reduced-motion:no-preference){.dash-rec-more.is-open{animation:dash-rise var(--dur-2) var(--ease)}}   /* the room opens at once, its content fades and rises */
 .dash-range{display:grid;gap:var(--sp-2)}
 .dash-track{position:relative;height:var(--sp-2);border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 22%,transparent)}
 .dash-marker{position:absolute;top:50%;width:var(--ic-sm);height:var(--ic-sm);margin:calc(var(--ic-sm) / -2) 0 0 calc(var(--ic-sm) / -2);border-radius:50%;background:var(--accent);box-shadow:0 0 0 var(--bw-strong) var(--room)}

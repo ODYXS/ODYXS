@@ -8,7 +8,7 @@ import { amountFromShares, currencyLabel, entryInput, sharesFromAmount } from '.
 import type { EntryForm } from '../src/features/dashboard/entryMath';
 import { holdingKinds } from '../src/features/dashboard/ideas';
 import { dailyReturns } from '../src/features/dashboard/riskMath';
-import { addFormula, investedFees } from '../src/features/dashboard/traceMath';
+import { investedFees } from '../src/features/dashboard/traceMath';
 
 const rates = { EUR: 1, USD: 1.25 };
 const pos = (over: Partial<Position> = {}): Position => ({
@@ -67,9 +67,6 @@ describe('fees are part of the cost basis', () => {
     const { points } = portfolioSeries({ positions, histories, rates, displayCurrency: 'USD', range: '1y' });
     expect(points).toEqual([{ t: '2024-01-02', value: 1000, invested: 1000 }, { t: '2024-01-03', value: 2000, invested: 2050, fees: 50 }]);
     expect(dailyReturns(points)).toEqual([0]);
-  });
-  it('writes the cash sum for the net worth popover', () => {
-    expect(addFormula('Holdings', 100, 'Cash', 25, (n) => `€${n}`)).toBe('Holdings €100 + Cash €25 = €125');
   });
 });
 

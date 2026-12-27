@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { BuyNextCard } from '../src/features/buynext/BuyNextCard';
+import { BuyNextCard, QueueImpact } from '../src/features/buynext/BuyNextCard';
 import { buyingStep, changesOf, leadChange, monthProgress, plannedAmount, progressText, queueLine } from '../src/features/buynext/buyNextView';
 import { NextMoneyCard } from '../src/features/buynext/NextMoneyCard';
 import { askStressTest, headlinesFor, metricsOf, stressBody } from '../src/features/buynext/stressTest';
@@ -251,19 +251,43 @@ describe('next money helper', () => {
     expect(html).not.toContain('Next up');
     expect(render('VOO')).toContain('Next up');
   });
+  it('says when the first idea starts while all of it goes to the buffer, with figures only when they are known', () => {
+    const first = { buyNext: { items: [{ id: 'v', ticker: 'VOO', region: 'US', amount: null, currency: null, created_at: '' }], status: 'ready' } } as unknown as Partial<Portfolio>;
+    const render = (over: Partial<PlanInput>, hidden = false) => {
+      const i = { ...input, expenses: 1000, ...over };
+      return show(<NextMoneyCard model={{ ...model(), input: i, directive: directive(i) } as PlanModel} rows={rows} kinds={{ NVDA: 'Stock' }} />, { ...first, hidden });
+    };
+    const html = render({ cash: 2000 });
+    expect(html).toContain('starts once your safety buffer is full.');
+    expect(html).toContain('€1,000.00 left to fill, about 5 months at €200.00 a month.');
+    expect(render({ cash: 2000 }, true)).not.toMatch(/1,000|200\.00/);
+    expect(render({ cash: 0 })).toContain('Add your cash balance to see what is left to fill.');
+    expect(render({ cash: 0 })).not.toContain('left to fill,');
+    expect(render({ cash: 2900 })).not.toContain('starts once'); // part of this amount is already invested
+  });
 });
 
 describe('Buy Next card', () => {
   const item: BuyNextItem = { id: 'b1', ticker: 'CW8.PA', region: 'EU', amount: 150, currency: 'EUR', created_at: '' };
+  const priced = { ...quotes, 'CW8.PA': { ...quotes.NVDA, symbol: 'CW8.PA', type: 'ETF' as const } };
   const card = (over: Parameters<typeof show>[1]) => show(<BuyNextCard model={model()} rows={rows} kinds={{ NVDA: 'Stock' }} evo={evo} ready />, over);
   it('works out before and after without any AI, and hides the amount when asked', () => {
-    const queue = { buyNext: { items: [item], status: 'ready' } } as unknown as Partial<Portfolio>;
+    const queue = { buyNext: { items: [item], status: 'ready' }, quotes: priced } as unknown as Partial<Portfolio>;
     const html = card(queue);
     expect(html).toContain('€150.00');
     expect(html).toContain('Share of CW8.PA');
     expect(html).toContain('20%');
     expect(html).toContain('Check this idea');
     expect(card({ ...queue, hidden: true })).not.toContain('150');
+  });
+  it('adds up the queue into one line, and says which idea is not counted', () => {
+    const items = [item, { ...item, id: 'b2', ticker: 'NOPRICE' }];
+    const over = { buyNext: { items, status: 'ready' }, quotes: priced } as unknown as Partial<Portfolio>;
+    expect(card(over)).toContain('No live price: not counted');
+    const line = show(<QueueImpact model={model()} rows={rows} kinds={{ NVDA: 'Stock' }} evo={evo} ready />, over);
+    expect(line).toMatch(/After Buy Next queue: Risk <b>\d+<span aria-hidden="true"> \u2192 <\/span><span class="sr"> to <\/span>\d+/);
+    expect(line).toContain('1 not counted');
+    expect(show(<QueueImpact model={model()} rows={rows} kinds={{}} evo={evo} ready />, {})).toBe('');
   });
   it('numbers the queue, and moves it only once the position column is there', () => {
     const queue = (over: Partial<BuyNextItem>) => ({ buyNext: { items: [{ ...item, ...over }, { ...item, ...over, id: 'b2', ticker: 'NVDA' }], status: 'ready' } }) as unknown as Partial<Portfolio>;

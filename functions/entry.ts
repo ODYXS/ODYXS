@@ -14,6 +14,7 @@ import * as health from './api/health';
 import * as history from './api/history';
 import * as intraday from './api/intraday';
 import * as names from './api/names';
+import * as parseScreenshot from './api/positions/parse-screenshot';
 import * as profiles from './api/profiles';
 import * as quotes from './api/quotes';
 import * as recommendations from './api/recommendations';
@@ -42,6 +43,7 @@ export const ROUTES: Record<string, Route | undefined> = {
   '/api/history': read(history.onRequestGet),
   '/api/intraday': read(intraday.onRequestGet),
   '/api/names': read(names.onRequestGet),
+  '/api/positions/parse-screenshot': { allow: 'POST', handler: parseScreenshot.onRequestPost as unknown as Handler },
   '/api/profiles': read(profiles.onRequestGet),
   '/api/quotes': read(quotes.onRequestGet),
   '/api/recommendations': read(recommendations.onRequestGet),

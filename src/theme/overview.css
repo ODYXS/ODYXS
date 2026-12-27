@@ -6,12 +6,12 @@
 .wrap dd .dash-muted{font-weight:var(--w-regular)}
 .wrap-focus{margin:0;padding-top:var(--sp-3);border-top:var(--bw) solid var(--hair)}
 
-.expo{display:flex;align-items:flex-start;gap:var(--sp-1)}
-.expo p{margin:0;font-size:.95rem;line-height:1.5}
+.expo{margin:0;font-size:.95rem;line-height:1.5}
 
 /* "Your next dates": one 44px line per date; the header button folds the card down to the next one */
 .dash .dash-card.cal{gap:0;padding-block:var(--sp-3)}
 .cal-h{margin:0}
+@media (prefers-reduced-motion:no-preference){#cal-body{animation:dash-rise var(--dur-2) var(--ease)}}   /* plays again each time it unfolds */
 .cal-fold{display:flex;align-items:center;gap:var(--sp-2);width:100%;min-height:44px;padding:0;border:0;border-radius:var(--r-sm);background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .cal-fold .dash-h{flex:none}
 .cal-peek{display:flex;align-items:baseline;gap:var(--sp-2);min-width:0;color:var(--muted);font-size:.9rem;font-weight:var(--w-regular)}

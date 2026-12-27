@@ -172,6 +172,13 @@ export const withoutDetail = (symbol: string, answer: QuotesResponse | null): De
   };
 };
 
+// a small in-memory cache: the `max` entries written last stay
+export const remember = <V,>(cache: Map<string, V>, key: string, value: V, max = 20): void => {
+  cache.delete(key);
+  cache.set(key, value);
+  if (cache.size > max) cache.delete(cache.keys().next().value as string);
+};
+
 // what "Ask AI about <ticker>" asks, in the sheet and in the search bar
 export const askQuestion = (ticker: string): string => `What is moving ${ticker}, and what should I keep an eye on?`;
 

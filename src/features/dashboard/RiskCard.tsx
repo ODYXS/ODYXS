@@ -7,7 +7,7 @@
 // The type of each holding (ETF / Stock) comes from the user's choice, else the quote data, else the curated list; one click changes it.
 // At the bottom, the optional daily AI check (RiskAdvice.tsx): the only part that uses an AI, once a day per account, only when the user presses it.
 import { useEffect, useId, useMemo, useState } from 'react';
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { TickerLink } from '../stock/TickerLink';
 import { Icon } from '../../components/icons';
@@ -117,14 +117,14 @@ type MeterProps = { score: number | null; level: RiskLevel; loading: boolean };
 const Meter = ({ score, level, loading }: MeterProps) => {
   const shown = loading || score === null ? null : score;
   const step = shown === null ? 0 : Math.min(LEVELS.length - 1, Math.floor(shown / SEGMENT));
-  const left = shown === null ? '0%' : `calc((100% - 3 * var(--sp-1)) / ${LEVELS.length} * ${shown / SEGMENT} + var(--sp-1) * ${step})`;
+  const left = shown === null ? '0%' : `calc((100cqi - 3 * var(--sp-1)) / ${LEVELS.length} * ${shown / SEGMENT} + var(--sp-1) * ${step})`;
   const name = LEVELS.find((l) => l.id === level)?.label;
   const text = shown === null ? (loading ? 'Loading' : 'Not available') : `${name} risk`;
   return (
     <div className="risk-meter" data-level={shown === null ? 'none' : level}>
       <div className="risk-gauge" role="img" aria-label={shown === null ? 'Risk level not available yet' : `Risk level ${name}, score ${shown} out of 100`}>
         <span className="risk-segs" aria-hidden="true">{LEVELS.map((l) => <i key={l.id} className={l.id === level && shown !== null ? `${l.id} on` : l.id} />)}</span>
-        {shown !== null && <i className="risk-marker" style={{ left } as CSSProperties} aria-hidden="true" />}
+        {shown !== null && <i className="risk-marker" style={{ transform: `translateX(${left})` }} aria-hidden="true" />}
       </div>
       <p className="risk-read">
         <span className="risk-score">{shown === null ? <span className="dash-na">n/a<span className="sr">, not available</span></span> : shown}</span>
@@ -176,22 +176,20 @@ const Ideas = ({ ideas, screenStatus }: IdeasProps) => {
         </button>
       </h3>
       <div id={`${uid}-sec`} className="risk-ideas-sec" role="region" aria-labelledby={`${uid}-t`}>
-      <div className="risk-ideas-sec-inner">
-      <ul className="risk-idea-list" aria-labelledby={`${uid}-h`} onKeyDown={onKeyDown}>
-        {ideas.map((idea) => {
-          const on = open === idea.factorId;
-          const key = `${uid}-${idea.factorId}`;
-          return (
-            <li key={idea.factorId} className={on ? 'risk-idea is-open' : 'risk-idea'}>
-              <h4 className="risk-idea-title">
-                <button type="button" id={`${key}-b`} className="risk-idea-btn" aria-expanded={on} aria-controls={`${key}-p`} onClick={() => setOpen(on ? null : idea.factorId)}>
-                  <span className="risk-idea-name">{idea.title}</span>
-                  <StatusChip status={idea.status} label={idea.status === 'alert' ? 'Alert' : 'Watch'} />
-                  <svg className="risk-idea-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-                </button>
-              </h4>
-              <div id={`${key}-p`} className="risk-idea-panel" role="region" aria-labelledby={`${key}-b`}>
-                <div className="risk-idea-inner">
+        <ul className="risk-idea-list" aria-labelledby={`${uid}-h`} onKeyDown={onKeyDown}>
+          {ideas.map((idea) => {
+            const on = open === idea.factorId;
+            const key = `${uid}-${idea.factorId}`;
+            return (
+              <li key={idea.factorId} className={on ? 'risk-idea is-open' : 'risk-idea'}>
+                <h4 className="risk-idea-title">
+                  <button type="button" id={`${key}-b`} className="risk-idea-btn" aria-expanded={on} aria-controls={`${key}-p`} onClick={() => setOpen(on ? null : idea.factorId)}>
+                    <span className="risk-idea-name">{idea.title}</span>
+                    <StatusChip status={idea.status} label={idea.status === 'alert' ? 'Alert' : 'Watch'} />
+                    <svg className="risk-idea-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                  </button>
+                </h4>
+                <div id={`${key}-p`} className="risk-idea-panel" role="region" aria-labelledby={`${key}-b`}>
                   <div className="risk-idea-body">
                     <p className="risk-why">{idea.why}</p>
                     <p className="dash-k">Options to look into</p>
@@ -213,12 +211,10 @@ const Ideas = ({ ideas, screenStatus }: IdeasProps) => {
                     {idea.examples.length === 0 && screenStatus === 'error' && <p className="dash-note-sm">Examples from our curated screen are not available right now.</p>}
                   </div>
                 </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      </div>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </div>
   );

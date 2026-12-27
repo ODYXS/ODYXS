@@ -14,7 +14,7 @@ const NOTE = 'No analytics, advertising or tracking cookies are used.';
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// already on the Legal page the link only scrolls (no blur transition); from another page the route transition runs first
+// already on the Legal page the link only scrolls (no page transition); from another page the route transition runs first
 const DetailsLink = () => {
   const { pathname } = useLocation();
   return <Link to="/legal#cookies" viewTransition={pathname !== '/legal'}>What is stored</Link>;

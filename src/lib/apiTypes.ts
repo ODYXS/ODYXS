@@ -152,6 +152,22 @@ export type SearchResult = { symbol: string; name: string; exchange: string; typ
 
 export type SearchResponse = { results: SearchResult[]; asOf: string };
 
+// POST /api/positions/parse-screenshot: the body is the image itself. What is not readable is null, never a guess; `check` names the fields to verify.
+export type ScreenshotField = 'ticker' | 'quantity' | 'amount' | 'buyPrice' | 'currency' | 'buyDate' | 'fees';
+export type ScreenshotPosition = {
+  ticker: string | null;
+  name: string | null;
+  market: 'US' | 'EU' | null;
+  quantity: number | null;
+  amount: number | null; // total invested
+  buyPrice: number | null; // per share
+  currency: string | null; // of the amount, the price and the fees
+  buyDate: string | null; // YYYY-MM-DD
+  fees: number | null;
+  check: ScreenshotField[];
+};
+export type ScreenshotResponse = { positions: ScreenshotPosition[] };
+
 // /api/profiles: for each US symbol the headquarters country (two letters) and the currency of the company's filings (three letters, e.g. USD, CNY).
 export type ProfilesResponse = { status: 'ok' | 'unconfigured'; countries: Record<string, string>; currencies: Record<string, string>; errors: { symbol: string; reason: string }[]; asOf: string };
 

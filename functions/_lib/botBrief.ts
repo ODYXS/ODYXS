@@ -24,7 +24,7 @@ const LABEL_MAX = 30;
 export const KEPT_HOURS = 96; // holidays: the newest brief stays readable this long, shown under its own date
 const MEMORY_MS = 30_000; // how long an isolate trusts its last read
 const PUBLISHED_MS = 90_000; // longer right after a publish: KV may answer with the old value for up to 60 s
-const FORMAT_KEY = 'brief:botfmt:v1:';
+const FORMAT_KEY = 'brief:botfmt:v2:'; // bumped with the prompt: text formatted by an older one is not reused
 const FORMAT_RETRY_S = 1800; // one try per brief and half hour at most: the build lock, and the back-off after a failure
 
 type Link = { name: string; url: string };
@@ -63,9 +63,10 @@ export const EDITORIAL_SYSTEM = [
   'Never tell the reader to buy, sell or hold. Never predict prices.',
   'Answer with one JSON object and nothing else, no markdown, in exactly this shape:',
   '{"quietDay":false,"takeaways":["..."],"stories":[{"group":"macro","headline":"...","what":"...","why":"...","tickers":["..."],"links":[0]}]}',
-  `takeaways: 3 to 5 short single sentences, fewer only when the text has fewer stories. stories: at most ${MAX_STORIES}, most important first, one per event.`,
+  `takeaways: 3 to 5 single sentences of at most 15 words, fewer only when the text has fewer stories. stories: at most ${MAX_STORIES}, most important first, one per event.`,
   'group: "macro" (central banks, rates, inflation, economy), "tech" (technology and company earnings) or "markets" (everything else).',
-  `headline: at most ${HEADLINE_WORDS} words. what: what happened, 1 or 2 sentences. why: one sentence on why it can matter for savings or a portfolio, in general terms.`,
+  `headline: at most ${HEADLINE_WORDS} words, the outcome first. what: one sentence of at most 30 words on what moved or was decided, with the exact figure when the text gives one.`,
+  'why: one sentence of at most 18 words on why it can matter for savings or a portfolio, in general terms. Do not start a field with a label such as "Impact:".',
   'tickers: stock symbols of listed companies the story is about, in Yahoo style (NVDA, MC.PA), or an empty list.',
   'links: the numbers N of the [link N] marks in the text that belong to the story, or an empty list.',
   'quietDay: true only when the text itself reports no market news; stories is then empty and takeaways holds one sentence that says so.',

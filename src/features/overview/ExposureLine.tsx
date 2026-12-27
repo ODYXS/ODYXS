@@ -6,8 +6,7 @@ import type { PortfolioRow } from '../../lib/portfolio';
 import { useCompanyInfo } from '../dashboard/data/useNames';
 import { pricedHoldings } from '../dashboard/holdingsMath';
 import { holdingKinds } from '../dashboard/ideas';
-import { Trace } from '../dashboard/Trace';
-import { exposureText, INDEXES, lookThrough } from '../plan/fundLookThrough';
+import { exposureText, lookThrough } from '../plan/fundLookThrough';
 import '../../theme/overview.css';
 
 export const ExposureLine = ({ rows, quotes }: { rows: PortfolioRow[]; quotes: Record<string, Quote> }) => {
@@ -16,13 +15,5 @@ export const ExposureLine = ({ rows, quotes }: { rows: PortfolioRow[]; quotes: R
   const kinds = holdingKinds(null, quotes, rows);
   const text = exposureText(lookThrough(holdings.map((h) => ({ ticker: h.ticker, value: h.value, kind: kinds[h.ticker.toUpperCase()] ?? null, region: h.region, sector: sectors[h.ticker.toUpperCase()] }))));
   if (!text) return null;
-  return (
-    <div className="expo">
-      <p>{text}</p>
-      <Trace title="Effective exposure">
-        <p>Each known fund counts as the index it follows ({INDEXES.map((i) => i.name).join(', ')}). A direct stock counts by the market it is listed on and by its sector.</p>
-        <p className="po-note">Shares are of the covered part only. Other funds are not guessed. The Nasdaq-100 figure uses a wider definition of tech.</p>
-      </Trace>
-    </div>
-  );
+  return <p className="expo">{text} <span className="dash-muted">Shares are of the covered part only.</span></p>;
 };

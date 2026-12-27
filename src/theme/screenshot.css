@@ -1,0 +1,17 @@
+/* Add position from a screenshot (ScreenshotPanel, ScreenshotRows in features/dashboard). Tokens only. */
+.shot{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
+.shot p{margin:0}
+.shot-notice{line-height:1.5}
+.shot-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-3);min-height:160px;padding:var(--sp-4);box-sizing:border-box;border:var(--bw-strong) dashed var(--hair);border-radius:var(--r-in);text-align:center}
+.shot-drop[data-over]{border-color:var(--accent)}
+.shot-drop img{display:block;max-width:100%;max-height:min(30vh,280px);border-radius:var(--r-md);object-fit:contain}
+.shot-ways{color:var(--muted);font-size:.86rem}
+@media (hover:none){.shot-ways{display:none}}   /* no mouse and no paste shortcut */
+html.rh .shot-check{color:var(--accent);box-shadow:inset 0 0 0 var(--bw) currentColor}
+.shot-badge{margin:0;padding-left:var(--sp-3);border-left:var(--bw-strong) solid var(--accent);font-size:.9rem;overflow-wrap:anywhere}
+.shot-dates{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--sp-2)}
+.shot-dates .dash-field{flex:1 1 180px}
+.shot-rows>li{display:flex;flex-direction:column;gap:var(--sp-3);padding:var(--sp-4) 0}
+.shot-rows .io-pick{align-items:center;min-height:44px}
+.shot-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));align-items:start;gap:var(--sp-3);min-width:0;margin:0;padding:0;border:0}
+.shot-fields:disabled{opacity:.5}

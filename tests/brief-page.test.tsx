@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Brief, EarningsEvent } from '../src/lib/apiTypes';
 import { BriefMarkdown } from '../src/features/newsletter/BriefMarkdown';
 import { BriefView } from '../src/features/newsletter/BriefView';
-import { attribution, bottomLine } from '../src/features/newsletter/briefMath';
+import { attribution, bottomLine, recap } from '../src/features/newsletter/briefMath';
 import { nextReports } from '../src/features/newsletter/newsletterMath';
 import { publishBrief } from '../src/features/newsletter/publishBrief';
 import { NextEarnings } from '../src/features/newsletter/QuietDay';
@@ -117,6 +117,19 @@ describe('brief page', () => {
     expect(html).toContain('NVDA');
     expect(html).not.toMatch(/Ask AI|AI-generated/);
     expect(html).toContain('Updated <time');
+  });
+
+  it('recaps three stories under their ticker or topic, without cutting a sentence, and reads a stored story without the old labels', () => {
+    const stories = [story, { ...story, id: 'b', tickers: [], headline: 'Inflation slows\u2026', what: 'Inflation slowed. Prices rose 2.1%.' }, { ...story, id: 'c', tickers: [] }, { ...story, id: 'd' }];
+    expect(recap(stories, 'editorial').map((p) => [p.lead, p.text])).toEqual([['NVDA', 'Fed holds'], ['Macro', 'Inflation slowed. Prices rose 2.1%.'], ['Macro', 'Fed holds']]);
+    expect(recap(stories, 'rules')[1]!.text).toBe('Inflation slows\u2026'); // a publisher's own headline stays
+    const html = view(brief({ takeaways: ['Model line.'], stories: [story] }));
+    expect(html).toContain('30-second recap');
+    expect(html).toContain('<b>NVDA:</b> Fed holds');
+    expect(html).toContain('<b>Impact:</b> Rates matter.');
+    expect(html).toContain('No change.');
+    expect(html).not.toMatch(/What happened|Why it matters|Model line/);
+    expect(view(brief({ mode: 'rules', stories: [story] }))).not.toContain('Impact:');
   });
 
   it('says the date of a brief older than 24 h instead of passing it off as today\u2019s', () => {

@@ -36,14 +36,21 @@ html.rh{
 html.rh[data-mood="night"]{
   --rh-room:#0b1324;--rh-muted:#abb7ce;--solid:#141d34;
   --gain:#4ade80;--loss:#ff6b81;   /* pink-red: apart from the orange accent */
-  --frost:rgba(20,30,52,.72);--vt-skel:rgba(150,175,235,.11);--vt-sheen:rgba(255,255,255,.1);
+  --frost:rgba(20,30,52,.72);--vt-skel:rgba(150,175,235,.11);
 }
 html.rh[data-mood="day"]{
   --rh-accent:#a8441f;   /* deeper salmon: the accent is also text on the pale Day room */
   --rh-muted:#3b435c;    /* the kit's #4f5873 fell under 4.5:1 where muted text sits over the fluted room */
   --gain:#0b7040;--loss:#b91c3c;
-  --frost:rgba(255,255,255,.72);--vt-skel:rgba(255,255,255,.85);--vt-sheen:color-mix(in oklab,var(--accent) 12%,transparent);
+  --frost:rgba(255,255,255,.72);--vt-skel:rgba(255,255,255,.85);
 }
+
+/* Motion. These beat src/kit/design.css (never edited) because this file loads after it: snappier steps (--ease is already the crisp
+   ease-out), the Night / Day cross-fade on the slow step, and the glass rim fades by opacity only (the kit also transitions its filter).
+   Times stay in seconds: scripts read them as such. */
+html.rh{--dur-1:.15s;--dur-2:.24s;--dur-3:.36s;--dur-4:.8s;
+  transition:--rh-room var(--dur-3) var(--ease),--rh-ink var(--dur-3) var(--ease),--rh-muted var(--dur-3) var(--ease),--rh-glass var(--dur-3) var(--ease),--rh-glass-hi var(--dur-3) var(--ease),--rh-edge var(--dur-3) var(--ease),--rh-accent var(--dur-3) var(--ease)}
+html.rh .lg::before{transition:opacity var(--dur-2) var(--ease)}
 
 /* focus: an accent line (3:1 or more in both moods) and a soft halo. A control with its own shadow keeps it and adds the line. */
 :where(html.rh) :focus-visible{outline:2px solid var(--accent);outline-offset:2px;box-shadow:0 0 0 6px color-mix(in oklab,var(--accent) 20%,transparent)}

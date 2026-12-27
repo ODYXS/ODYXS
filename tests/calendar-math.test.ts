@@ -35,3 +35,15 @@ describe('calendar row words', () => {
     expect(earningsMeta({ ...q('TSLA', '2026-12-27', 4, 0.47), epsActual: 0.5 }, 'USD').text).toBe('TBD \u00b7 EPS $0.50 actual');
   });
 });
+
+describe('contribution day', () => {
+  const on = (now: string, payDay: number, contribution: 'due' | 'logged' = 'due') =>
+    calendarEntries({ now: new Date(now), earnings: [], tickers: [], contribution, payDay }).find((e) => e.kind === 'contribution');
+
+  it('falls on the chosen day, moves on once that day is past or logged, and takes the last day of a short month', () => {
+    expect(on('2027-01-05T12:00:00Z', 10)).toMatchObject({ date: '2027-01-10', due: true });
+    expect(on('2027-01-15T12:00:00Z', 10)).toMatchObject({ date: '2027-02-10', due: false });
+    expect(on('2027-01-05T12:00:00Z', 10, 'logged')).toMatchObject({ date: '2027-02-10', due: false });
+    expect(on('2027-02-05T12:00:00Z', 31)).toMatchObject({ date: '2027-02-28', due: true });
+  });
+});

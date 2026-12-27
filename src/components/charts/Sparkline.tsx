@@ -127,9 +127,10 @@ export const Sparkline = ({ data, label, value, change, tone = 'accent', width, 
   useLayoutEffect(() => {
     if (phase !== 'run') return;
     const opts = { duration: DRAW_MS, easing: ease() };
+    const wipe = { clipPath: ['inset(-8px 100% -8px -8px)', 'inset(-8px -8px -8px -8px)'] }; // the margin keeps the stroke of a flat line
     const runs = [
-      line.current?.animate({ strokeDasharray: ['1', '1'], strokeDashoffset: [1, 0] }, opts),
-      fillPath.current?.animate({ clipPath: ['inset(0 100% 0 0)', 'inset(0 0% 0 0)'] }, opts),
+      line.current?.animate(wipe, opts),
+      fillPath.current?.animate(wipe, opts),
     ].filter((x): x is Animation => !!x);
     let live = true;
     Promise.allSettled(runs.map((r) => r.finished)).then(() => live && setPhase('done'));

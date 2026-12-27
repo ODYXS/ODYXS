@@ -3,107 +3,89 @@
 // bought before it), so it follows the pointer and the keys. These are daily (5Y: weekly) closes, not the live price of the stats band.
 // Changing the range refetches: the chart keeps the previous lines, dimmed, and morphs to the new ones. Changing the currency morphs without a request.
 // Empty with no positions (no request is made), skeleton while the first data loads, a plain message and a retry on error.
-// "Compare" draws the same money, put into an index fund on the same days (sameMoneyValues in evolutionMath.ts), with its own dotted line.
-// With a monthly amount in My Plan, a switch carries the chart on from the last close with the planned money in and three assumed returns
-// (one "Projected plan" line while they are too close to tell apart).
-import { useMemo, useState } from 'react';
+// With a monthly amount in My Plan, the chart carries on from the last close with the planned money in as steps and, above 0%, the value it could
+// reach at one assumed rate (projectPlan in evolutionMath.ts). The plan bar under the chart picks how the money goes in and the rate.
+import { useId, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Pill } from '../../components/Pill';
+import { Select } from '../../components/Select';
 import { LineChart } from '../../components/charts/LineChart';
 import type { LineSeries } from '../../components/charts/LineChart';
 import '../../theme/evolution.css';
-import { planOverlay, RATES } from '../plan/planMath';
 import { maskMoney } from '../../lib/currency';
+import { parisDay } from '../../lib/macroDates';
+import { monthProgress } from '../buynext/buyNextView';
+import { monthOf } from '../portfolio/monthLog';
+import { usePortfolio } from '../portfolio/PortfolioContext';
 import { useCurrency } from './data/CurrencyContext';
-import { useSymbolHistory } from './data/usePortfolioHistory';
 import type { Evolution } from './data/usePortfolioHistory';
 import type { RowsStatus } from './data/useOwnedRows';
-import { BENCHMARKS, chartPoints, COMPARE_OPTIONS, fullDate, headlineAt, planLinesMerge, RANGE_NAME, RANGE_OPTIONS, sameMoneyValues, toLinePoints } from './evolutionMath';
-import type { Compare } from './evolutionMath';
+import { chartPoints, DEFAULT_GROWTH, fullDate, headlineAt, MAX_GROWTH, parseGrowth, projectPlan, RANGE_NAME, RANGE_OPTIONS, STYLE_OPTIONS, toLinePoints } from './evolutionMath';
+import type { AddStyle } from './evolutionMath';
 import { RadioGroup } from './RadioGroup';
 import { Money, SignedMoney, SignedPct } from './Signed';
-import { Trace } from './Trace';
-import { gapFormula, ratioFormula } from './traceMath';
 
-// plan: what is saved monthly and what the safety buffer still needs, in the display currency; null = nothing to draw
-type EvolutionCardProps = { evo: Evolution; positionCount: number; positionsStatus: RowsStatus; plan: { monthly: number; gap: number } | null };
+// plan: what is saved monthly and what the safety buffer still needs, in the display currency; null = no monthly amount; undefined = not known
+type EvolutionCardProps = { evo: Evolution; positionCount: number; positionsStatus: RowsStatus; plan: { monthly: number; gap: number } | null | undefined; day: number; onDay: (day: number) => void };
 
 const ROLL_MS = 400; // the headline follows the marker, so it rolls faster than a stat
 const SERIES: LineSeries[] = [
   { key: 'value', label: 'Portfolio value', area: true },
   { key: 'invested', label: 'Total invested', color: 'var(--muted)', dashed: true },
 ];
-const PLAN_SERIES: LineSeries[] = [
-  ...SERIES,
-  { key: 'planned', label: 'Plan: money in', color: 'var(--ink)', dashed: true, area: false },
-  { key: 'low', label: `Plan at ${RATES.low}% a year`, color: 'color-mix(in oklab, var(--accent) 55%, var(--muted))', dashed: 'dot', area: false },
-  { key: 'base', label: `Plan at ${RATES.base}% a year`, color: 'var(--accent)', dashed: true, area: false },
-  { key: 'high', label: `Plan at ${RATES.high}% a year`, color: 'color-mix(in oklab, var(--accent) 55%, var(--ink))', dashed: 'dot', area: false },
-];
-const MERGED_PLAN_SERIES: LineSeries[] = PLAN_SERIES.flatMap((s) => (s.key === 'low' || s.key === 'high' ? [] : [s.key === 'base' ? { ...s, label: 'Projected plan' } : s]));
+const MONEY_IN: LineSeries = { key: 'planned', label: 'Plan: money in', color: 'var(--ink)', dashed: 'dot', area: false, step: true };
+const projectedLine = (rate: number): LineSeries => ({ key: 'projected', label: `Projected value at ${rate}% a year`, color: 'var(--accent)', dashed: true, area: false, step: true });
 
-export const EvolutionCard = ({ evo, positionCount, positionsStatus, plan }: EvolutionCardProps) => {
+const DAY_OPTIONS = Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: i === 30 ? 'Last day' : `Day ${i + 1}` }));
+const BUFFER_OPTIONS = [{ value: 'monthly', label: 'Monthly' }, { value: 'now', label: 'Add now' }] as const;
+const GROWTH_OPTIONS = [{ value: '0', label: '0%, money in' }, { value: '5', label: '5%' }, { value: '7', label: '7%' }, { value: '10', label: '10%' }, { value: 'custom', label: 'Custom' }] as const;
+
+export const EvolutionCard = ({ evo, positionCount, positionsStatus, plan, day, onDay: setDay }: EvolutionCardProps) => {
   const { currency, format, hidden, convert } = useCurrency();
+  const { monthLog } = usePortfolio();
   const { range, setRange, series, shownRange, status, refresh } = evo;
+  const rateId = useId();
   const [active, setActive] = useState<number | null>(null);
   const compact = useMemo(() => new Intl.NumberFormat(undefined, { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }), [currency]);
   const points = useMemo(() => chartPoints(series?.points ?? []), [series]);
   const [showPlan, setShowPlan] = useState(true);
-  const planned = showPlan && plan !== null && points.length > 1;
+  const [style, setStyle] = useState<AddStyle>('monthly');
+  const [bufferNow, setBufferNow] = useState(false);
+  const [growth, setGrowth] = useState<(typeof GROWTH_OPTIONS)[number]['value']>(`${DEFAULT_GROWTH}`);
+  const [custom, setCustom] = useState('');
+
+
+  const rate = growth === 'custom' ? (parseGrowth(custom) ?? DEFAULT_GROWTH) : Number(growth);
+  const planned = showPlan && !!plan && points.length > 1;
   const monthly = plan?.monthly ?? 0;
   const gap = plan?.gap ?? 0;
-  const [compare, setCompare] = useState<Compare>('off');
-  const index = compare === 'off' ? null : BENCHMARKS[compare];
-  const indexHistory = useSymbolHistory(index ? [index.symbol] : [], shownRange);
-  const closesOf = index ? indexHistory.histories[index.symbol] : undefined;
-  const fx = closesOf ? convert(1, closesOf.currency) : null;
-  // on the full series, then thinned by the same rule as the portfolio, so the two share their dates
-  const bench = useMemo(() => {
-    const all = series?.points ?? [];
-    const values = closesOf && fx !== null ? sameMoneyValues(all, closesOf.points, fx, series?.fromPurchase ?? false) : null;
-    return values && chartPoints(all.map((p, i) => ({ ...p, value: values[i] })));
-  }, [series, closesOf, fx]);
-  const data = useMemo(() => {
-    const line = toLinePoints(planned ? planOverlay(points, monthly, gap) : points);
-    return bench ? line.map((d, i) => (i < bench.length ? { ...d, values: { ...d.values, bench: bench[i].value } } : d)) : line;
-  }, [points, planned, monthly, gap, bench]);
+  const now = new Date();
+  const today = parisDay(now);
+  const logged = monthProgress(monthLog.rows.find((r) => r.month === monthOf(now)), monthly, currency, convert).done;
+  const projection = useMemo(
+    () => (planned ? projectPlan(points, { monthly, gap, bufferNow, style, day, rate, today, logged }) : null),
+    [points, planned, monthly, gap, bufferNow, style, day, rate, today, logged],
+  );
+  const data = useMemo(() => toLinePoints(projection?.points ?? points), [projection, points]);
+  const lines = useMemo(() => (planned ? [...SERIES, MONEY_IN, ...(rate > 0 ? [projectedLine(rate)] : [])] : SERIES), [planned, rate]);
   const fromPurchase = series?.fromPurchase ?? false;
   const head = headlineAt(points, active, fromPurchase);
-  const benchHead = bench && headlineAt(bench, active, fromPurchase);
-  const merged = planned && planLinesMerge(data);
-  const lines = merged ? MERGED_PLAN_SERIES : planned ? PLAN_SERIES : SERIES;
-  const shownLines: LineSeries[] = bench && index ? [...lines, { key: 'bench', label: `Same money in ${index.name}`, color: 'var(--ink)', dashed: 'dot', area: false }] : lines;
   const last = points[points.length - 1];
   const closes = shownRange === '5y' ? 'Weekly' : 'Daily';
   const signed = (n: number) => `${n > 0 ? '+' : ''}${format(n)}`;
   const loading = status === 'loading' || positionsStatus === 'loading';
   const stale = series?.staleSymbols ?? [];
 
+  const fees = last?.fees ?? 0;
+  const caveats = series?.approximations.slice(1) ?? []; // the first says daily or weekly closes, which the date line does already
+  const end = projection?.points[projection.points.length - 1];
+
   if (positionsStatus === 'error') return null; // the positions card already says why
 
   return (
     <section className="glass-card lg dash-card evo" aria-labelledby="evo-title" aria-busy={loading}>
       <div className="dash-sec-head evo-top">
-        <div className="dash-title">
-          <h2 id="evo-title" className="dash-h">Portfolio evolution</h2>
-          {head && last && (
-            <Trace title="Portfolio evolution">
-              <p>{gapFormula('Value', head.value, 'Invested', head.invested, format)}</p>
-              {!fromPurchase && <p>{gapFormula('That gain', head.value - head.invested, `gain on ${fullDate(head.since)}`, head.startGain, format)}</p>}
-              {head.changePct !== null && <p>{ratioFormula(head.change, head.base, format)}</p>}
-              <p className="po-note">
-                {fromPurchase ? 'Since purchase: every buy is inside this range.' : 'Change over this range: something was bought before it. The base is the value at the start plus what was bought since.'}
-                {' '}Invested includes any fees paid. {closes} closes as of {fullDate(last.t)} at today's exchange rates. The figures at the top use the live price, so they can differ.
-              </p>
-              {series && series.approximations.length > 0 && <p className="po-note">{series.approximations.join(' ')}</p>}
-              {planned && (
-                <p className="po-note">
-                  From {fullDate(last.t)} the chart shows your plan: your planned monthly investing{gap > 0 ? ' (after the safety buffer)' : ''} at {RATES.low}%, {RATES.base}% and {RATES.high}% a year. Assumptions, not a forecast.
-                  {merged && ` Over this window the three are too close to tell apart, so one line at ${RATES.base}% stands for them.`}
-                </p>
-              )}
-            </Trace>
-          )}
-        </div>
+        <h2 id="evo-title" className="dash-h">Portfolio evolution</h2>
         {!(positionsStatus === 'ready' && positionCount === 0) && <RadioGroup label="Time range" value={range} options={RANGE_OPTIONS} onChange={setRange} />}
       </div>
       {positionsStatus === 'ready' && positionCount === 0 ? (
@@ -134,26 +116,10 @@ export const EvolutionCard = ({ evo, positionCount, positionsStatus, plan }: Evo
                     {loading && <><i className="dash-bone" aria-hidden="true" /><i className="dash-bone dash-bone-lg" aria-hidden="true" /></>}
                   </>
                 )}
-                {head && benchHead && index && (
-                  <p className="evo-change evo-bench">
-                    <span className="dash-muted">Same money in {index.name}</span>
-                    <b><Money amount={benchHead.value} duration={ROLL_MS} /></b>
-                    {benchHead.changePct !== null && <SignedPct value={benchHead.changePct} animated duration={ROLL_MS} />}
-                  </p>
-                )}
-              </div>
-              <div className="evo-compare">
-                <span className="dash-muted" aria-hidden="true">Compare</span>
-                <RadioGroup label="Compare with" value={compare} options={COMPARE_OPTIONS} onChange={setCompare} />
-                {index && (
-                  <p className="dash-note-sm" role="status">
-                    {bench ? `Your buys, same amounts and days, in ${index.symbol}. Price only.` : indexHistory.status === 'loading' ? 'Loading the comparison' : 'No comparison: the index history is not available.'}
-                  </p>
-                )}
               </div>
               <LineChart
                 data={data}
-                series={shownLines}
+                series={lines}
                 label={`Portfolio value and amount invested over ${RANGE_NAME[shownRange]}${planned ? ', then your plan from the last close' : ''}`}
                 unit={currency}
                 height={240}
@@ -164,14 +130,42 @@ export const EvolutionCard = ({ evo, positionCount, positionsStatus, plan }: Evo
                 tipExtra={(d) => (d.values.value === undefined ? { label: 'Assumed', value: 'not a forecast' } : { label: 'Net P&L', value: signed(d.values.value - d.values.invested) })}
                 onActiveChange={(i) => setActive(i !== null && i < points.length ? i : null)}
               />
-              {plan !== null && points.length > 1 && (
+              {plan !== undefined && points.length > 1 && (
                 <div className="evo-plan">
-                  <Pill variant="ghost" size="compact" className="pill-flush" aria-pressed={showPlan} onClick={() => setShowPlan(!showPlan)}>
-                    {showPlan ? 'Hide my plan' : 'Show my plan'}
-                  </Pill>
-                  {planned && <span className="dash-note-sm">Assumptions, not a forecast.</span>}
+                  {plan === null ? (
+                    <p className="dash-note-sm">Add a monthly amount in <Link to="?tab=plan">My Plan</Link> to see what you will put in from here.</p>
+                  ) : (
+                    <Pill variant="ghost" size="compact" className="pill-flush" aria-pressed={showPlan} onClick={() => setShowPlan(!showPlan)}>
+                      {showPlan ? 'Hide my plan' : 'Show my plan'}
+                    </Pill>
+                  )}
+                  {projection && end && (
+                    <>
+                      <div className="evo-opts">
+                        <Select label="Add as" value={style} options={STYLE_OPTIONS} onValueChange={setStyle} />
+                        {style === 'monthly' && <Select label="Add on" value={String(day)} options={DAY_OPTIONS} onValueChange={(v) => setDay(Number(v))} />}
+                        {gap > 0 && <Select label="Safety buffer" value={bufferNow ? 'now' : 'monthly'} options={BUFFER_OPTIONS} onValueChange={(v) => setBufferNow(v === 'now')} />}
+                        <Select label="Expected growth" value={growth} options={GROWTH_OPTIONS} onValueChange={setGrowth} />
+                        {growth === 'custom' && (
+                          <div className="dash-field">
+                            <label htmlFor={rateId}>% a year, 0 to {MAX_GROWTH}</label>
+                            <input id={rateId} type="text" inputMode="decimal" autoComplete="off" value={custom} placeholder={String(DEFAULT_GROWTH)}
+                              aria-invalid={custom !== '' && parseGrowth(custom) === null ? true : undefined} onChange={(e) => setCustom(e.target.value)} />
+                          </div>
+                        )}
+                      </div>
+                      <p className="dash-note-sm">
+                        {style === 'once' ? `${format(projection.added)} put in today, for the months up to ${fullDate(end.t)}`
+                          : style === 'weekly' ? `${format((monthly * 12) / 52)} a week, ${format(projection.added)} by ${fullDate(end.t)}`
+                          : `${format(projection.added)} added by ${fullDate(end.t)}`}
+                        {projection.toBuffer > 0 && `, ${format(projection.toBuffer)} of it to your safety buffer (cash, no growth)`}. Assumptions, not a forecast.
+                      </p>
+                    </>
+                  )}
                 </div>
               )}
+              {fees > 0 && <p className="dash-note-sm">Total invested includes {format(fees)} of fees.</p>}
+              {caveats.length > 0 && <p className="dash-note-sm">{caveats.join(' ')}</p>}
               {stale.length > 0 && <p className="dash-note-sm">No price history for {stale.join(', ')}, so {stale.length === 1 ? 'it is' : 'they are'} left out.</p>}
             </>
           )}

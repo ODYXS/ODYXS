@@ -1,7 +1,7 @@
 // Currency conversion with any-base rates, and money / percent formatting.
 import { describe, expect, it } from 'vitest';
 import { FX_CURRENCIES } from '../functions/_lib/currencies';
-import { CURRENCIES, CURRENCY_PAGE_SIZE, clampCurrencyPage, convert, currencyPageCount, currencyPageOf, formatMoney, formatPct, isCurrencyCode } from '../src/lib/currency';
+import { CURRENCIES, convert, DISPLAY_CURRENCIES, DISPLAY_OPTIONS, formatMoney, formatPct, isCurrencyCode, isDisplayCurrency } from '../src/lib/currency';
 
 const eurRates = { EUR: 1, USD: 1.1, GBP: 0.85, JPY: 160, KRW: 1500 };
 
@@ -54,7 +54,7 @@ describe('formatPct', () => {
 });
 
 describe('CURRENCIES', () => {
-  it('lists the fifteen supported codes in pages of five and guards them', () => {
+  it('lists the fifteen supported codes and guards them', () => {
     expect(CURRENCIES.map((c) => c.code)).toEqual(['EUR', 'USD', 'GBP', 'JPY', 'KRW', 'CHF', 'CAD', 'AUD', 'CNY', 'INR', 'SEK', 'NOK', 'DKK', 'SGD', 'HKD']);
     expect(isCurrencyCode('GBP')).toBe(true);
     expect(isCurrencyCode('HKD')).toBe(true);
@@ -66,17 +66,11 @@ describe('CURRENCIES', () => {
   });
 });
 
-describe('currency paging', () => {
-  it('has three pages of five', () => {
-    expect(CURRENCY_PAGE_SIZE).toBe(5);
-    expect(currencyPageCount()).toBe(3);
-  });
-  it('finds the page of a currency, page 0 for an unknown code', () => {
-    expect(['EUR', 'KRW', 'CHF', 'INR', 'SEK', 'HKD'].map(currencyPageOf)).toEqual([0, 0, 1, 1, 2, 2]);
-    expect(currencyPageOf('ZZZ')).toBe(0);
-  });
-  it('clamps a page to the ends and ignores junk', () => {
-    expect([-3, 0, 1, 2, 3, 99].map(clampCurrencyPage)).toEqual([0, 0, 1, 2, 2, 2]);
-    expect(clampCurrencyPage(Number.NaN)).toBe(0);
+describe('display currencies', () => {
+  it('offers the five classics only, while every supported currency still converts', () => {
+    expect(DISPLAY_OPTIONS.map((o) => o.label)).toEqual(['€ EUR', '$ USD', '£ GBP', 'Fr. CHF', '¥ JPY']);
+    expect(DISPLAY_CURRENCIES.every(isCurrencyCode)).toBe(true);
+    expect([isDisplayCurrency('CHF'), isDisplayCurrency('KRW'), isDisplayCurrency(null)]).toEqual([true, false, false]);
+    expect(convert(1500, 'KRW', 'EUR', eurRates)).toBeCloseTo(1);
   });
 });

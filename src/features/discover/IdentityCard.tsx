@@ -7,7 +7,7 @@ import { PHOTO_SIZE, PROFILE } from './profile';
 import type { ProfileLink } from './profile';
 
 const accessibleName = (link: ProfileLink, name: string) =>
-  link.kind === 'linkedin' ? `LinkedIn profile of ${name}, opens in a new tab` : `Email ${name}`;
+  ({ linkedin: `LinkedIn profile of ${name}, opens in a new tab`, email: `Email ${name}`, hub: `${link.label}, opens in a new tab` })[link.kind];
 
 export const IdentityCard = () => {
   const { name, role, bio, photoAlt, links } = PROFILE;

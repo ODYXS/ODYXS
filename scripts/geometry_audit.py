@@ -17,6 +17,8 @@ What is compared (tolerance 1px unless said):
     circle); the icons of the page pill; the Ask AI and Tools icons; the icon cells of the open dock (768px up).
 (e) phones: the corner bubbles of every page sit on one inset (12px) and one centre line (40px off the bottom); the page pill's items stay
     inside the capsule.
+(f) "/" on phones (390x844, 360x740): on a first visit the first card's button is clear of the cookie card; the arrows under the carousel
+    bring each card fully into view and mark it; at the end of the page no text lies under a corner bubble.
 (d) no horizontal overflow, and no two visible controls overlapping: at the top of the page, everything except page content passing
     under the floating toolbar; at the bottom, everything except page content passing under the top bar (so footer links are measured
     against the fixed toolbar, Tools closed and open). The phone's open tray is a dismissible overlay over the page: only its own
@@ -310,6 +312,55 @@ def run_page(audit, page, device, path, toolbar, headline):
     audit.ok(not errors, f'page errors: {errors[:3]}')
 
 
+# text lines of the page and the footer that lie under a corner bubble
+UNDER_BUBBLES = """() => {
+  const bubs = [...document.querySelectorAll('.bub.at-l, .bub.at-r')].map((b) => b.getBoundingClientRect());
+  const found = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (!n.textContent.trim() || !n.parentElement.closest('main, footer')) continue;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    for (const r of range.getClientRects()) {
+      if (r.width > 1 && bubs.some((b) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top)) found.push(n.textContent.trim().slice(0, 32));
+    }
+  }
+  return found;
+}"""
+
+
+def home_phone(audit, browser, width, height):
+    audit.where = f'phone {width}x{height} / (first visit)'
+    context = browser.new_context(viewport={'width': width, 'height': height}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    context.route(lambda url: urlparse(url).path.startswith('/api/'), api)
+    page = context.new_page()
+    try:
+        page.goto(BASE + '/', wait_until='networkidle')
+        page.wait_for_selector('.cc')
+        page.evaluate('() => document.fonts.ready.then(() => null)')
+        page.wait_for_timeout(600)
+        go, cc = page.locator('.dc-go').first.bounding_box(), page.locator('.cc').bounding_box()
+        audit.ok(go['y'] + go['height'] <= cc['y'], f'the first button ends at {go["y"] + go["height"]:.0f}px, under the cookie card from {cc["y"]:.0f}px')
+
+        page.get_by_role('button', name='Reject all').click()
+        for control, card in (('.dc-next', 2), ('.dc-next', 3), ('.dc-prev', 2), ('.dc-dot >> nth=0', 1)):
+            page.focus(control)
+            page.keyboard.press('Enter')
+            page.wait_for_timeout(300)
+            box = page.locator('.dc-card').nth(card - 1).bounding_box()
+            audit.ok(box['x'] >= 0 and box['x'] + box['width'] <= width, f'card {card} is not fully in view after {control}')
+            current = page.evaluate("() => [...document.querySelectorAll('.dc-dot')].findIndex((d) => d.getAttribute('aria-current')) + 1")
+            audit.ok(current == card, f'dot {current} is marked after {control}, expected {card}')
+            audit.ok(page.evaluate('() => document.documentElement.scrollWidth <= document.documentElement.clientWidth'), f'the page scrolls sideways after {control}')
+        scroll(page, True)
+        under = page.evaluate(UNDER_BUBBLES)
+        audit.ok(not under, f'text under a corner bubble at the end of the page: {under[:4]}')
+    except Exception as e:
+        audit.ok(False, f'could not be audited: {str(e).splitlines()[0]}')
+    context.close()
+    print(f'phone    / {width}x{height} first visit', flush=True)
+
+
 def main():
     audit = Audit()
     with sync_playwright() as pw:
@@ -329,6 +380,8 @@ def main():
                 page.close()
                 print(f'{device:8} {path}', flush=True)
             context.close()
+        for width, height in ((390, 844), (360, 740)):
+            home_phone(audit, browser, width, height)
         browser.close()
     print()
     for line in audit.fails:

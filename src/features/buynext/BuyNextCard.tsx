@@ -1,6 +1,7 @@
 // My Plan: the Buy Next queue, in the order the user plans to buy. One calm row per idea (rank, ticker, planned amount, the change that matters most);
 // opening it shows what the purchase would change, worked out here at once, then the optional AI check and the two ways out: bought, or dropped.
 // Once migration 0009 has run, a row moves by its drag handle (only the handle drags, so the page still scrolls by touch) or by its two arrows.
+// The changes add up in queue order: each row starts from what the rows above it leave. QueueImpact is the whole queue's risk score in one line.
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent, PointerEvent } from 'react';
 import { Icon } from '../../components/icons';
@@ -11,7 +12,7 @@ import { useCurrency } from '../dashboard/data/CurrencyContext';
 import { useNames } from '../dashboard/data/useNames';
 import type { Evolution } from '../dashboard/data/usePortfolioHistory';
 import type { Kind } from '../dashboard/riskMath';
-import { simulateBuy } from '../plan/buyNextMath';
+import { simulateQueue } from '../plan/buyNextMath';
 import type { SimPortfolio } from '../plan/buyNextMath';
 import { NOT_AVAILABLE } from '../plan/planData';
 import { CORE_PCT } from '../plan/planMath';
@@ -32,9 +33,54 @@ const FromTo = ({ change: { before, after } }: { change: Change }) => (
 
 type BuyNextCardProps = { model: PlanModel; rows: PortfolioRow[]; kinds: Record<string, Kind>; evo: Evolution; ready: boolean }; // ready: the prices and the history behind the risk score are in
 
-export const BuyNextCard = ({ model, rows, kinds, evo, ready }: BuyNextCardProps) => {
-  const { buyNext, quotes } = usePortfolio();
-  const { currency, convert, format } = useCurrency();
+// every queued idea with what it would change, after the ones above it. An idea without an amount or a live price is left out of the chain.
+const useQueue = ({ model: { input }, rows, kinds, evo, ready }: BuyNextCardProps) => {
+  const { buyNext, quotes, quotesStatus } = usePortfolio();
+  const { currency, convert } = useCurrency();
+  const portfolio = useMemo<SimPortfolio>(
+    () => ({
+      holdings: rows.map(({ position: p, valuation: v }) => ({ ticker: p.ticker, value: v.stale ? null : v.marketValue, region: p.region, currency: p.currency, kind: kinds[p.ticker.toUpperCase()] ?? null })),
+      displayCurrency: currency,
+      cash: input.cash,
+      bufferTarget: input.expenses * input.bufferMonths,
+      history: evo.series ? { points: evo.series.points, status: 'ready' } : evo.status === 'error' ? { points: [], status: 'error' } : undefined,
+    }),
+    [rows, kinds, currency, input.cash, input.expenses, input.bufferMonths, evo.series, evo.status],
+  );
+  const waiting = !ready || quotesStatus === 'idle' || quotesStatus === 'loading';
+  const queue = buyNext.items.map((item) => {
+    const { ticker, region } = item;
+    const amount = plannedAmount(item, input.monthly, currency, convert);
+    const kind = quotes[ticker]?.type ?? kinds[ticker] ?? null;
+    const traded = quotes[ticker]?.currency ?? (region === 'US' ? 'USD' : 'EUR');
+    const skipped = amount === null ? (item.amount === null ? 'No amount planned' : 'No exchange rate for its amount') : !waiting && !quotes[ticker] ? 'No live price' : null;
+    const buy = !waiting && skipped === null && amount !== null ? { ticker, region, kind, amount, currency: traded } : null;
+    return { item, amount, kind, traded, skipped, buy };
+  });
+  const sims = simulateQueue(portfolio, queue.map((q) => q.buy));
+  return queue.map((q, i) => ({ ...q, sim: sims[i] }));
+};
+
+export const QueueImpact = (props: BuyNextCardProps) => {
+  const queue = useQueue(props);
+  const sims = queue.flatMap((q) => (q.sim ? [q.sim] : []));
+  const from = sims[0]?.before.score;
+  const to = sims[sims.length - 1]?.after.score;
+  if (from == null || to == null) return null;
+  const left = queue.length - sims.length;
+  return (
+    <p className="pl-line">
+      After Buy Next queue: Risk <b>{from}<span aria-hidden="true"> &rarr; </span><span className="sr"> to </span>{to}</b>
+      {left > 0 && <span className="dash-muted"> ({left} not counted: no amount or price)</span>}
+    </p>
+  );
+};
+
+export const BuyNextCard = (props: BuyNextCardProps) => {
+  const { model } = props;
+  const { buyNext } = usePortfolio();
+  const { format } = useCurrency();
+  const queue = useQueue(props);
   const { items, status } = buyNext;
   const { input } = model;
   const names = useNames(items.map((i) => i.ticker));
@@ -93,29 +139,15 @@ export const BuyNextCard = ({ model, rows, kinds, evo, ready }: BuyNextCardProps
     onPointerCancel: () => setDrag(null),
   });
 
-  const portfolio = useMemo<SimPortfolio>(
-    () => ({
-      holdings: rows.map(({ position: p, valuation: v }) => ({ ticker: p.ticker, value: v.stale ? null : v.marketValue, region: p.region, currency: p.currency, kind: kinds[p.ticker.toUpperCase()] ?? null })),
-      displayCurrency: currency,
-      cash: input.cash,
-      bufferTarget: input.expenses * input.bufferMonths,
-      history: evo.series ? { points: evo.series.points, status: 'ready' } : evo.status === 'error' ? { points: [], status: 'error' } : undefined,
-    }),
-    [rows, kinds, currency, input.cash, input.expenses, input.bufferMonths, evo.series, evo.status],
-  );
-
   const drop = async (item: BuyNextItem) => {
     moving.current = null;
     const result = await buyNext.remove(item.id);
     say(result.ok ? `${item.ticker} dropped from your queue.` : result.message, !result.ok);
   };
 
-  const row = (item: BuyNextItem, index: number) => {
+  const row = ({ item, amount, kind, traded, skipped, sim }: (typeof queue)[number], index: number) => {
     const { ticker, region } = item;
-    const amount = plannedAmount(item, input.monthly, currency, convert);
-    const kind = quotes[ticker]?.type ?? kinds[ticker] ?? null;
-    const traded = quotes[ticker]?.currency ?? (region === 'US' ? 'USD' : 'EUR');
-    const sim = ready && amount !== null ? simulateBuy(portfolio, { ticker, region, kind, amount, currency: traded }) : null;
+    const above = queue.slice(0, index).filter((q) => q.sim);
     const changes = sim && changesOf(sim, ticker, region, traded);
     const lead = changes && leadChange(changes);
     const on = open === ticker;
@@ -139,23 +171,24 @@ export const BuyNextCard = ({ model, rows, kinds, evo, ready }: BuyNextCardProps
           <span className="bn-rank" aria-hidden="true">{index + 1}</span>
           <div className="bn-who">
             <p className="bn-id"><TickerLink ticker={ticker} />{index === 0 && <span className="dash-badge bn-next">Next up</span>}<span className="wl-name">{names[ticker]}</span></p>
-            <p className="bn-lead">{lead ? <>{lead.label} <FromTo change={lead} /></> : amount === null ? 'No amount planned' : <i className="dash-bone" role="status" aria-label="Working out the change" />}</p>
+            <p className="bn-lead">{lead ? <>{lead.label} <FromTo change={lead} /></> : skipped ? `${skipped}: not counted` : <i className="dash-bone" role="status" aria-label="Working out the change" />}</p>
           </div>
           <b className="bn-amount">{amount === null ? NA : format(amount)}</b>
           {sortable && <div className="bn-move">{arrow(-1, 'up', index === 0)}{arrow(1, 'down', index === items.length - 1)}</div>}
           <button type="button" className={`hold-more${on ? ' open' : ''}`} aria-expanded={on} aria-controls={id} aria-label={`Details of ${ticker}`} onClick={() => setOpen(on ? null : ticker)}><Icon name="chevronRight" /></button>
         </div>
         <div id={id} className="bn-more" hidden={!on}>
-          {amount === null && <p className="dash-muted">Enter a monthly amount in your plan to see what this would change.</p>}
+          {skipped && <p className="dash-muted">{amount === null && item.amount === null ? 'Enter a monthly amount in your plan to see what this would change.' : `${skipped}.`} It is not counted in the running total.</p>}
           {changes && sim && (
             <>
               <dl className="bn-changes">
                 {Object.values(changes).map((c) => <div key={c.label}><dt>{c.label}</dt><dd><FromTo change={c} /></dd></div>)}
               </dl>
               <p className="dash-note-sm">
-                At today's prices, paid from your recorded cash.{!sim.buffer && ' Add your cash and essentials for the safety buffer.'}{sim.unpriced.length > 0 && ` Left out for lack of a price: ${sim.unpriced.join(', ')}.`}
+                At today's prices, paid from your recorded cash{above.length > 0 && ', after the ideas counted above'}.{!sim.buffer && ' Add your cash and essentials for the safety buffer.'}{sim.unpriced.length > 0 && ` Left out for lack of a price: ${sim.unpriced.join(', ')}.`}
               </p>
-              <StressCheck key={`${amount}`} idea={{ ticker, kind, sim, corePct: CORE_PCT[input.risk], comfort: input.risk }} />
+              {/* an answer is about one chain of buys: reorder, drop or change one and it starts over */}
+              <StressCheck key={[...above, { item, amount }].map((q) => `${q.item.ticker}:${q.amount}`).join()} idea={{ ticker, kind, sim, corePct: CORE_PCT[model.input.risk], comfort: model.input.risk }} />
             </>
           )}
           <div className="bn-acts">
@@ -183,7 +216,7 @@ export const BuyNextCard = ({ model, rows, kinds, evo, ready }: BuyNextCardProps
       {status === 'unavailable' && <p className="dash-empty-line">{NOT_AVAILABLE}</p>}
       {status === 'error' && <p className="dash-err" role="alert">Could not load your queue. Reload the page to try again.</p>}
       {status === 'ready' && items.length === 0 && !adding && <p className="dash-empty-line">See what a purchase would change before you make it.</p>}
-      {status === 'ready' && items.length > 0 && <ol className="bn-list" ref={list}>{items.map(row)}</ol>}
+      {status === 'ready' && items.length > 0 && <ol className="bn-list" ref={list}>{queue.map(row)}</ol>}
       <p className={`bn-said ${said?.bad ? 'dash-err' : 'dash-muted'}`} role="status">{said?.text}</p>
     </section>
   );

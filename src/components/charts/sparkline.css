@@ -15,7 +15,7 @@
 .sk-ghost{fill:none;stroke:var(--c);stroke-width:var(--bw-strong);stroke-linejoin:round;stroke-linecap:round;opacity:0;transition:opacity var(--dur-1) var(--ease)}
 .sk-plot[data-scrub] .sk-ghost{opacity:.3}   /* the points after the cursor dim */
 .sk-area{stroke:none}
-.sk-dot{fill:var(--c);stroke:var(--room);stroke-width:var(--bw-strong);r:0;transition:r var(--dur-2) var(--spring)}
-.sk-plot[data-phase="done"] .sk-dot{r:4px;transition-delay:var(--dur-1)}
-.sk-plot[data-phase="done"][data-scrub] .sk-dot{r:5px;transition-delay:0s}
+.sk-dot{fill:var(--c);stroke:var(--room);stroke-width:var(--bw-strong);r:4px;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center;transform:scale(0);transition:transform var(--dur-2) var(--spring)}
+.sk-plot[data-phase="done"] .sk-dot{transform:none;transition-delay:var(--dur-1)}
+.sk-plot[data-phase="done"][data-scrub] .sk-dot{transform:scale(1.25);transition-delay:0s}
 @media (prefers-reduced-motion:reduce){.sk *{animation:none!important;transition:none!important}}

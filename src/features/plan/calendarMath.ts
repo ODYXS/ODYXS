@@ -1,32 +1,35 @@
 // "The next dates that matter to you": next earnings of the user's tickers (same-day quarters merged), the monthly contribution and the macro dates, merged. Pure.
-// The plan stores no contribution day: what is not logged yet is due by the last day of this month, once logged it is next month's turn.
+// The contribution falls on the day chosen in the chart (31 = the last day). Not logged and the day still ahead: this month, else next month.
 // Every day is a Europe/Paris calendar day.
 import type { EarningsEvent } from '../../lib/apiTypes';
 import { nextMacroDates, parisDay } from '../../lib/macroDates';
+import { contributionDate } from '../dashboard/evolutionMath';
 import { mergeSameDay, timePill } from '../newsletter/earningsRows';
 import type { EarningsRow } from '../newsletter/earningsRows';
 import { formatDay, formatEps } from '../newsletter/newsletterMath';
 
 export type CalendarKind = 'earnings' | 'contribution' | 'macro';
-export type CalendarEntry = { date: string; days: number; kind: CalendarKind; label: string; ticker?: string; report?: EarningsRow }; // days: 0 = today; report: the figures of an earnings entry
+export type CalendarEntry = { date: string; days: number; kind: CalendarKind; label: string; ticker?: string; report?: EarningsRow; due?: boolean }; // due: this month's contribution is still to be logged; days: 0 = today; report: the figures of an earnings entry
 
 export type CalendarInput = {
   now: Date;
   earnings: EarningsEvent[];
   tickers: string[]; // holdings and Buy Next: earnings of anything else are left out
   contribution: 'due' | 'logged' | null; // this month's amount; null = no monthly amount in the plan
+  payDay?: number; // day of month money goes in
   count?: number; // at most this many entries
 };
 
 const DAY = 86_400_000;
-const iso = (y: number, month0: number, d: number) => new Date(Date.UTC(y, month0, d)).toISOString().slice(0, 10);
-
-const lastDay = (today: string, monthsAhead: number): string => {
+// the next date money goes in: this month's while it is still to be logged and not past, else next month's
+const contributionEntry = (today: string, logged: boolean, payDay: number): { date: string; due: boolean } => {
   const [y, m] = today.split('-').map(Number);
-  return iso(y, m + monthsAhead, 0); // day 0 = the day before the first of the month after
+  const on = (month0: number) => new Date(contributionDate(y, month0, payDay)).toISOString().slice(0, 10);
+  const due = !logged && on(m - 1) >= today;
+  return { date: on(due ? m - 1 : m), due };
 };
 
-export const calendarEntries = ({ now, earnings, tickers, contribution, count = 5 }: CalendarInput): CalendarEntry[] => {
+export const calendarEntries = ({ now, earnings, tickers, contribution, payDay = 31, count = 5 }: CalendarInput): CalendarEntry[] => {
   const today = parisDay(now);
   const entry = (date: string, kind: CalendarKind, label: string, ticker?: string): CalendarEntry =>
     ({ date, days: Math.round((Date.parse(date) - Date.parse(today)) / DAY), kind, label, ...(ticker !== undefined && { ticker }) });
@@ -41,7 +44,10 @@ export const calendarEntries = ({ now, earnings, tickers, contribution, count = 
   }
 
   const entries: CalendarEntry[] = [...next].map(([ticker, report]) => ({ ...entry(report.date, 'earnings', `${ticker} earnings`, ticker), report }));
-  if (contribution) entries.push(entry(lastDay(today, contribution === 'logged' ? 1 : 0), 'contribution', 'Monthly contribution'));
+  if (contribution) {
+    const { date, due } = contributionEntry(today, contribution === 'logged', payDay);
+    entries.push({ ...entry(date, 'contribution', 'Monthly contribution'), due });
+  }
   entries.push(...nextMacroDates(now, count).map((m) => entry(m.date, 'macro', m.label)));
   // stable sort: on one day earnings come first, then the contribution, then macro
   return entries.sort((a, b) => a.date.localeCompare(b.date)).slice(0, Math.max(0, count));

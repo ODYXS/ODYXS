@@ -68,7 +68,7 @@ html.rh:not(.ready) .seg.mode :is(.thumb,button){transition:none}
 html.rh .bub{position:relative;isolation:isolate;display:grid;place-items:center;box-sizing:border-box;width:var(--bub);height:var(--bub);margin:0;padding:0;border:0;border-radius:var(--r-pill);cursor:pointer;color:var(--ink);font:inherit;
   background:var(--bub-bg,var(--glass));-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);
   box-shadow:inset 0 1px 0 var(--edge),0 10px 30px -12px rgba(0,0,0,.5),0 8px 24px -12px color-mix(in oklab,var(--accent) 60%,transparent);
-  transition:transform var(--dur-3) var(--soft-spring),background-color var(--dur-3) var(--ease)}
+  transition:transform var(--dur-2) var(--soft-spring),background-color var(--dur-2) var(--ease)}
 .bub::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:var(--bw-rim);pointer-events:none;background:conic-gradient(from var(--hue),var(--iris));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 html.rh .bub .ic{width:var(--ic-lg);height:var(--ic-lg);stroke-width:2}
@@ -88,12 +88,14 @@ html.rh[data-pointer] .bub:focus-visible{outline:none}
 html.rh[data-pointer] .bub:focus-visible .bub-tip{opacity:0}
 @media (hover:hover){
   html.rh .bub:hover{transform:translateY(-2px) scale(1.03);background-color:var(--bub-bg,var(--glass-hi))}
-  .bub:hover::before{animation:rh-spin 9s linear infinite}
+  .bub:hover::before{animation:bub-spin 9s linear infinite}   /* a round rim: turning the layer looks like turning the gradient, without repainting */
   html.rh .bub:hover:not([aria-expanded="true"]) .bub-tip{opacity:1}
   /* a finger leaves the hover behind on what it tapped (hybrid screens): no lift and no name after a touch */
   html.rh[data-touch] .bub:hover{transform:none;background-color:var(--bub-bg,var(--glass))}
   html.rh[data-touch] .bub:hover .bub-tip{opacity:0}
 }
+
+@keyframes bub-spin{to{transform:rotate(1turn)}}
 
 /* ---- under 900px: plain room with a soft accent glow instead of the fluted glass; touch gets no tap flash ---- */
 @media (max-width:899px){
@@ -110,7 +112,7 @@ html.rh[data-pointer] .bub:focus-visible .bub-tip{opacity:0}
 .err-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--sp-3)}   /* 404 and error cards */
 
 /* Night / Day: surfaces with unregistered colours ease between rooms */
-.topbar{transition:background-color var(--dur-3) var(--ease),box-shadow var(--dur-3) var(--ease)}
+.topbar{transition:background-color var(--dur-3) var(--ease)}
 
 /* Night / Day switch feel (ODYXS patterns/site.css): a press squeezes the thumb toward the other side, it settles with a small overshoot, and
    useSwitchFeel drags it with resistance. Only where motion is allowed; the transform-origin keeps the squeeze anchored on the thumb's own side */

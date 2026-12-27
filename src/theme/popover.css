@@ -20,19 +20,21 @@
 .po-help{position:relative;z-index:var(--z-low);flex:none;display:inline-grid;place-items:center;width:32px;height:32px;margin-block:-8px;padding:0;border:0;border-radius:var(--r-pill);
   color:var(--muted);cursor:pointer;background-color:transparent;
   box-shadow:inset 0 0 0 var(--bw) color-mix(in oklab,var(--muted) 45%,transparent);
-  transition:transform var(--dur-2) var(--spring),background-color var(--dur-1) var(--ease),box-shadow var(--dur-1) var(--ease)}
+  transition:transform var(--dur-2) var(--spring),background-color var(--dur-1) var(--ease)}
+.po-help::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:0;box-shadow:0 8px 20px -10px color-mix(in oklab,var(--accent) 60%,transparent);transition:opacity var(--dur-1) var(--ease)}
 .po-help::after{content:"";position:absolute;inset:-6px}
 .dash-lab-row .po-help::after{inset:-10px -6px -2px}   /* after a field label the 44px reach upward: the input starts 8px under the row */
 html.rh .po-help svg[viewBox="0 0 24 24"]{width:var(--ic-md);height:var(--ic-md);fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .po-help[aria-expanded="true"]{box-shadow:inset 0 0 0 var(--bw-strong) color-mix(in oklab,var(--accent) 70%,transparent)}
 @media (hover:hover){
   .po-help:hover{transform:translateY(-1px) scale(1.08);color:var(--ink);background-color:var(--glass-hi);
-    box-shadow:inset 0 0 0 var(--bw) var(--hair),0 8px 20px -10px color-mix(in oklab,var(--accent) 60%,transparent)}
+    box-shadow:inset 0 0 0 var(--bw) var(--hair)}
+  .po-help:hover::before{opacity:1}
 }
 
 @media (prefers-reduced-motion:reduce){
   .po,.po[data-open]{transform:none;transition:opacity var(--dur-1) linear!important}   /* !important: shell.css switches every transition off under reduced motion; this opacity fade is kept on purpose */
-  .po-help,.po-help:hover{transform:none;transition:none}
+  .po-help,.po-help:hover,.po-help::before{transform:none;transition:none}
 }
 
 /* the Updates dialog (features/updates): dated entries, newest first, parted by hairlines */

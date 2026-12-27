@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Quote } from '../src/lib/apiTypes';
 import { convert as fx, formatMoney } from '../src/lib/currency';
 import { STOCK_RANGES } from '../src/lib/prefs';
-import { askQuestion, axisLabels, chartSpan, parsePrice, pointLabel, rangePct, scrubAt, shownPrice, targetPill, targetState, tickText, volumeMultiple, withLatest, withoutDetail, zoneLabel } from '../src/features/stock/stockMath';
+import { askQuestion, axisLabels, chartSpan, parsePrice, pointLabel, rangePct, remember, scrubAt, shownPrice, targetPill, targetState, tickText, volumeMultiple, withLatest, withoutDetail, zoneLabel } from '../src/features/stock/stockMath';
 import type { ChartPoint } from '../src/features/stock/stockMath';
 
 const convert = (amount: number, from: string, to = 'EUR') => fx(amount, from, to, { EUR: 1, USD: 1.25, JPY: 160 });
@@ -151,4 +151,15 @@ describe('withoutDetail', () => {
 it('askQuestion names the ticker and fits the server limit', () => {
   expect(askQuestion('MC.PA')).toMatch(/MC\.PA.*\?$/);
   expect(askQuestion('MC.PA').length).toBeLessThanOrEqual(500);
+});
+
+describe('remember', () => {
+  it('keeps the entries written last, up to the cap', () => {
+    const cache = new Map<string, number>();
+    remember(cache, 'a', 1, 2);
+    remember(cache, 'b', 2, 2);
+    remember(cache, 'a', 3, 2); // written again: now the newest
+    remember(cache, 'c', 4, 2);
+    expect([...cache]).toEqual([['a', 3], ['c', 4]]);
+  });
 });

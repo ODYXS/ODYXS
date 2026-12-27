@@ -2,10 +2,9 @@
 // (other currency, bad input).
 import { describe, expect, it } from 'vitest';
 import { lerpValues } from '../src/components/charts/chartMath';
-import { toLinePoints } from '../src/features/dashboard/evolutionMath';
 import { DEFAULT_PLAN, validPlan } from '../src/features/plan/planData';
 import { editsInCurrency, formFrom, parseForm, planInCurrency } from '../src/features/plan/planForm';
-import { bufferOf, directive, directiveText, planOverlay, riskWarning, trajectory } from '../src/features/plan/planMath';
+import { bufferOf, directive, directiveText, riskWarning, trajectory } from '../src/features/plan/planMath';
 import type { PlanInput } from '../src/features/plan/planMath';
 
 const money = (n: number) => `€${Math.round(n)}`;
@@ -93,30 +92,7 @@ describe('risk comfort against the Risk check', () => {
   });
 });
 
-describe('planned lines on the history', () => {
-  const history = [
-    { t: '2026-10-01', value: 1000, invested: 900 },
-    { t: '2026-11-01', value: 1100, invested: 900 },
-    { t: '2026-12-01', value: 1200, invested: 900 },
-  ];
-  it('starts at the last close and never invents history', () => {
-    const out = planOverlay(history, 100, 0);
-    expect(out[0]).toEqual(history[0]);
-    expect(out[2]).toEqual({ ...history[2], planned: 900, low: 1200, base: 1200, high: 1200 });
-    const end = out[out.length - 1];
-    expect(end.value).toBeUndefined();
-    expect(end.t > history[2].t).toBe(true);
-    expect(end.planned).toBeCloseTo(900 + 100 * (91 / (365.25 / 12)), 0); // 3 months ahead at least
-    expect(end.low!).toBeLessThan(end.base!);
-    expect(end.base!).toBeLessThan(end.high!);
-    const chart = toLinePoints(out);
-    expect(chart[0].values).toEqual({ value: 1000, invested: 900 });
-    expect(chart[chart.length - 1].values.value).toBeUndefined();
-  });
-  it('draws nothing extra without a monthly amount or with one point', () => {
-    expect(planOverlay(history, 0, 0)).toBe(history);
-    expect(planOverlay(history.slice(0, 1), 100, 0)).toHaveLength(1);
-  });
+describe('chart morph', () => {
   it('morphs a gap without turning numbers into NaN', () => {
     expect(lerpValues([NaN, 2], [4, 4], 0.5)).toEqual([4, 3]);
   });

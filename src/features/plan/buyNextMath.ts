@@ -57,27 +57,51 @@ const sideOf = (holdings: Priced[], ticker: string, { displayCurrency, history }
   return { side, currencies };
 };
 
+const paid = (buy: SimBuy) => (Number.isFinite(buy.amount) && buy.amount > 0 ? buy.amount : 0);
+
+// the portfolio once the buy is made, paid from the recorded cash. An amount of 0 or less changes nothing.
+const applyBuy = (portfolio: SimPortfolio, buy: SimBuy): SimPortfolio => {
+  const amount = paid(buy);
+  if (amount === 0) return portfolio;
+  const ticker = buy.ticker.trim().toUpperCase();
+  const held = portfolio.holdings.find((h) => h.ticker.toUpperCase() === ticker && h.value !== null && h.value > 0);
+  const currency = buy.currency ?? held?.currency ?? (buy.region === 'US' ? 'USD' : 'EUR');
+  return {
+    ...portfolio,
+    holdings: [...portfolio.holdings, { ticker, region: buy.region, currency, kind: buy.kind ?? held?.kind, value: amount }],
+    cash: portfolio.cash === null ? null : portfolio.cash - amount,
+  };
+};
+
 // The buy is assumed to be paid from the recorded cash, so it lowers the safety buffer. An amount of 0 or less changes nothing.
 export const simulateBuy = (portfolio: SimPortfolio, buy: SimBuy): Simulation => {
   const ticker = buy.ticker.trim().toUpperCase();
-  const amount = Number.isFinite(buy.amount) && buy.amount > 0 ? buy.amount : 0;
-  const all = portfolio.holdings.map((h) => ({ ...h, ticker: h.ticker.toUpperCase() }));
-  const held = all.filter((h): h is Priced => h.value !== null && Number.isFinite(h.value) && h.value > 0);
-  const unpriced = [...new Set(all.filter((h) => h.value === null).map((h) => h.ticker))];
-  const currency = buy.currency ?? held.find((h) => h.ticker === ticker)?.currency ?? (buy.region === 'US' ? 'USD' : 'EUR');
-  const kind = buy.kind ?? held.find((h) => h.ticker === ticker)?.kind;
-  const next = amount > 0 ? [...held, { ticker, region: buy.region, currency, kind, value: amount }] : held;
-  const before = sideOf(held, ticker, portfolio);
-  const after = sideOf(next, ticker, portfolio);
+  const bought = applyBuy(portfolio, buy);
+  const priced = ({ holdings }: SimPortfolio) =>
+    holdings.map((h) => ({ ...h, ticker: h.ticker.toUpperCase() })).filter((h): h is Priced => h.value !== null && Number.isFinite(h.value) && h.value > 0);
+  const unpriced = [...new Set(portfolio.holdings.filter((h) => h.value === null).map((h) => h.ticker.toUpperCase()))];
+  const before = sideOf(priced(portfolio), ticker, portfolio);
+  const after = sideOf(priced(bought), ticker, portfolio);
   const { cash, bufferTarget } = portfolio;
   const full = (c: number) => round1(Math.min(100, (Math.max(0, c) / (bufferTarget as number)) * 100));
   return {
     before: before.side,
     after: after.side,
     currencies: { before: before.currencies, after: after.currencies },
-    buffer: cash !== null && bufferTarget != null && bufferTarget > 0 ? { before: full(cash), after: full(cash - amount) } : null,
+    buffer: cash !== null && bufferTarget != null && bufferTarget > 0 ? { before: full(cash), after: full(bought.cash as number) } : null,
     unpriced,
   };
+};
+
+// The Buy Next queue in order: each buy starts from the portfolio the ones above it leave. null (no amount or no price) is left out of the chain.
+export const simulateQueue = (portfolio: SimPortfolio, buys: (SimBuy | null)[]): (Simulation | null)[] => {
+  let from = portfolio;
+  return buys.map((buy) => {
+    if (!buy) return null;
+    const sim = simulateBuy(from, buy);
+    from = applyBuy(from, buy);
+    return sim;
+  });
 };
 
 // ---- where the next contribution goes ----

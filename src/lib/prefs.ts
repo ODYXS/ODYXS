@@ -1,4 +1,4 @@
-// Optional display choices kept in this browser as one item (localStorage 'fh-prefs'): last dashboard tab, chart ranges, hidden amounts (now, and at every start), closed recap, folded dates.
+// Optional display choices kept in this browser as one item (localStorage 'fh-prefs'): last dashboard tab, chart ranges, hidden amounts (now, and at every start), closed recap, folded dates, contribution day.
 // Read and written only while the visitor allows preference storage; declining removes the item (consentStore). The display currency has its
 // own item (useSettings). Whatever is read back is checked field by field.
 import { useEffect } from 'react';
@@ -12,7 +12,7 @@ const RANGES: readonly HistoryRange[] = ['1m', '3m', '6m', '1y', '5y'];
 export const STOCK_RANGES = ['1d', '1w', '1m', '3m', '1y', '5y'] as const;
 export type StockRange = (typeof STOCK_RANGES)[number];
 
-export type Prefs = { tab: DashTab; range: HistoryRange; stockRange: StockRange; hidden: boolean; startHidden: boolean; wrapSeen: string; calFolded: boolean }; // wrapSeen: the month (YYYY-MM-01) whose recap was closed
+export type Prefs = { tab: DashTab; range: HistoryRange; stockRange: StockRange; hidden: boolean; startHidden: boolean; wrapSeen: string; calFolded: boolean; payDay: number }; // wrapSeen: the month (YYYY-MM-01) whose recap was closed; payDay: day of month money goes in (31 = the last)
 
 const CHECK: { [K in keyof Prefs]: (v: unknown) => boolean } = {
   tab: (v) => DASH_TABS.includes(v as DashTab),
@@ -22,6 +22,7 @@ const CHECK: { [K in keyof Prefs]: (v: unknown) => boolean } = {
   startHidden: (v) => typeof v === 'boolean',
   wrapSeen: (v) => typeof v === 'string' && /^\d{4}-\d{2}-01$/.test(v),
   calFolded: (v) => typeof v === 'boolean',
+  payDay: (v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 31,
 };
 
 // known fields with a usable value; everything else is dropped

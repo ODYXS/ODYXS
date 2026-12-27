@@ -1,7 +1,7 @@
 // Macro dates, the personal calendar, the fund look-through, the buy simulation and the contribution split.
 import { describe, expect, it } from 'vitest';
 import { MACRO_DATES, nextMacroDates, parisDay } from '../src/lib/macroDates';
-import { planContribution, simulateBuy } from '../src/features/plan/buyNextMath';
+import { planContribution, simulateBuy, simulateQueue } from '../src/features/plan/buyNextMath';
 import type { SimPortfolio } from '../src/features/plan/buyNextMath';
 import { calendarEntries } from '../src/features/plan/calendarMath';
 import { INDEXES, lookThrough } from '../src/features/plan/fundLookThrough';
@@ -82,6 +82,17 @@ describe('simulate a buy', () => {
     expect(s.buffer).toEqual({ before: 50, after: 15 });
     expect(s.unpriced).toEqual(['OLD']);
     expect(Object.keys(s.after).sort()).toEqual(['eu', 'score', 'topTicker', 'topWeight', 'us', 'weight']);
+  });
+  it('adds up in queue order, and leaves out a buy it knows nothing about', () => {
+    const second = { ticker: 'AIR.PA', region: 'EU', kind: 'Stock', amount: 100 } as const;
+    const [a, none, b] = simulateQueue(portfolio, [buy, null, second]);
+    expect(none).toBeNull();
+    expect(a).toEqual(simulateBuy(portfolio, buy));
+    expect(b?.before).toMatchObject({ score: a?.after.score, topTicker: 'CW8.PA', topWeight: 70, us: 30 });
+    expect(b?.buffer).toEqual({ before: 15, after: 10 }); // cash 1000 - 700 - 100, of 2000
+    const [first, then] = simulateQueue(portfolio, [second, buy]); // the order changes what each row says
+    expect(then?.after).toMatchObject({ score: b?.after.score, us: b?.after.us });
+    expect(first?.after.score).not.toBe(a?.after.score);
   });
   it('handles an empty portfolio, a zero amount and unknown cash', () => {
     const empty = simulateBuy({ holdings: [], displayCurrency: 'EUR', cash: null }, buy);

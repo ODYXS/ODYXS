@@ -16,8 +16,6 @@ import { useCurrency } from './data/CurrencyContext';
 import type { QuotesStatus } from './data/useLiveQuotes';
 import type { RowsStatus } from './data/useOwnedRows';
 import { donutData, holdingsTree, pricedHoldings, REGION_LABEL } from './holdingsMath';
-import { Trace } from './Trace';
-import { ratioFormula, sumFormula } from './traceMath';
 
 type HoldingsCompositionProps = { rows: PortfolioRow[]; quotes: Record<string, Quote>; positionsStatus: RowsStatus; quotesStatus: QuotesStatus };
 
@@ -38,23 +36,14 @@ export const HoldingsComposition = ({ rows, quotes, positionsStatus, quotesStatu
   const left = new Set(rows.map((r) => r.position.ticker)).size - holdings.length; // tickers that could not be valued
   const emptyLabel = rows.length === 0 ? 'Add a position to see your holdings' : 'No live prices yet';
   const oneRegion = !loading && nodes.length === 1 ? REGION_LABEL[holdings[0].region] : null;
-  const total = holdings.reduce((s, h) => s + h.value, 0);
+  const foreign = rows.some((r) => !r.valuation.stale && r.position.currency !== currency);
   const phone = usePhone();
   const [map, setMap] = useState(false); // phones: the region map is open
 
   return (
     <div className="glass-card lg dash-card dash-pair">
       <section className="dash-viz" aria-labelledby="comp-title" aria-busy={loading}>
-        <div className="dash-title">
-          <h2 id="comp-title" className="dash-h">Composition</h2>
-          {!loading && holdings.length > 0 && (
-            <Trace title="Composition">
-              <p>Total {sumFormula(holdings.map((h) => ({ name: h.ticker, amount: h.value })), format)}</p>
-              <p>Share of {holdings[0].ticker}: {ratioFormula(holdings[0].value, total, format)?.replace('+', '')}. Every slice is holding value ÷ total.</p>
-              <p className="po-note">Value is quantity × live price at today's exchange rate.</p>
-            </Trace>
-          )}
-        </div>
+        <h2 id="comp-title" className="dash-h">Composition</h2>
         <div className="dash-viz-body">
           {loading ? (
             <Bones what="composition"><i className="dash-bone dash-bone-ring" /><i className="dash-bone" /><i className="dash-bone dash-bone-sm" /></Bones>
@@ -63,6 +52,7 @@ export const HoldingsComposition = ({ rows, quotes, positionsStatus, quotesStatu
           )}
         </div>
         {!loading && left > 0 && <p className="dash-note-sm">{left} {left === 1 ? 'position is' : 'positions are'} left out until a live price is available.</p>}
+        {!loading && foreign && <p className="dash-note-sm">Other currencies are converted at today's exchange rates.</p>}
         {oneRegion && <p className="dash-note-sm">All your priced holdings are in one region ({oneRegion}), so there is no region map to show.</p>}
         {!loading && <ExposureLine rows={rows} quotes={quotes} />}
       </section>
@@ -74,16 +64,7 @@ export const HoldingsComposition = ({ rows, quotes, positionsStatus, quotesStatu
         </button>
       )}
       {!oneRegion && (!phone || map) && <section id="map-panel" className="dash-viz" aria-labelledby="map-title" aria-busy={loading}>
-        <div className="dash-title">
-          <h2 id="map-title" className="dash-h">Where your holdings sit</h2>
-          {!loading && holdings.length > 0 && (
-            <Trace title="Holdings map">
-              <p>Box size = quantity × live price. Colour = (value − cost) ÷ cost.</p>
-              <p>{holdings[0].ticker}: {format(holdings[0].gain)} ÷ {format(holdings[0].cost)}{holdings[0].cost > 0 && ` = ${formatPct((holdings[0].gain / holdings[0].cost) * 100)}`}</p>
-              <p className="po-note">A region's colour is its own total gain ÷ its total cost.</p>
-            </Trace>
-          )}
-        </div>
+        <h2 id="map-title" className="dash-h">Where your holdings sit</h2>
         <div className="dash-viz-body">
           {loading ? (
             <Bones what="holdings map"><i className="dash-bone dash-bone-block" /></Bones>

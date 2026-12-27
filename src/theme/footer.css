@@ -19,12 +19,12 @@ html.rh footer.foot .foot-links .pill>.foot-hit{position:absolute;inset:-5px 0}
 html.rh footer.foot .foot-links .pill:active{transform:scale(.97)}
 @media (hover:hover){
   html.rh footer.foot .foot-links .pill::after{display:block}   /* the iridescent rim on hover (buttons.css hides it elsewhere); never on touch, where a tap leaves it on */
-  html.rh footer.foot .foot-links .pill:hover{transform:translateY(-2px) scale(1.03);background-color:var(--glass-hi);background-position:-15% 0;
+  html.rh footer.foot .foot-links .pill:hover{transform:translateY(-2px) scale(1.03);background-color:var(--glass-hi);
     box-shadow:inset 0 1px 0 var(--edge),0 14px 34px -16px rgba(0,0,0,.5),0 8px 26px -10px color-mix(in oklab,var(--accent) 60%,transparent)}
-  html.rh footer.foot .foot-links .pill:hover::after{opacity:1;animation:rh-spin 6s linear infinite}
+  html.rh footer.foot .foot-links .pill:hover::after{opacity:1;animation:none}
   /* a tapped pill keeps the hover on a hybrid screen: after a touch it rests */
-  html.rh[data-touch] footer.foot .foot-links .pill:hover{transform:none;background-color:var(--pill-bg);background-position:115% 0;box-shadow:var(--pill-sh)}
-  html.rh[data-touch] footer.foot .foot-links .pill:hover::after{opacity:0;animation:none}
+  html.rh[data-touch] footer.foot .foot-links .pill:hover{transform:none;background-color:var(--pill-bg);box-shadow:var(--pill-sh)}
+  html.rh[data-touch] footer.foot .foot-links .pill:hover::after{opacity:0}
 }
 html.rh[data-pointer] footer.foot .foot-links .pill:focus-visible{outline:none;box-shadow:var(--pill-sh)}
 

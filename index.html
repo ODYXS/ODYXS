@@ -2,7 +2,7 @@
 <html lang="en" class="rh">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>ODYXS: portfolio tracking, planning and market news</title>
     <meta name="description" content="Track your portfolio, plan your monthly investing and follow market news in one plain place. Free to use. Not financial advice." />
     <meta property="og:type" content="website" />
@@ -16,6 +16,15 @@
     <meta name="twitter:description" content="Track your portfolio, plan your monthly investing and follow market news in one plain place. Free to use. Not financial advice." />
     <meta name="twitter:image" content="https://financial-hub.zadigcolin76.workers.dev/og-image.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Installable app. theme-color is the Night room; app/pwa.ts keeps it on the room of the mood. The status bar stays "default": iOS draws
+         "black-translucent" text in white, which cannot be read over the Day room. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0b1324" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="ODYXS" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&display=swap" />
     <!-- Kit script runs here, before paint, so data-mood (Night/Day) is set early. -->
     <script src="/kit/design.js"></script>

@@ -1,12 +1,11 @@
 // Pure helpers for the portfolio evolution card, the stats band sparkline and the watchlist sparklines: range options and the /api/history request,
-// the points handed to the line chart, the headline at the active point, and the last-month trend. No DOM, no React.
-import { niceTicks } from '../../components/charts/chartMath';
+// the points handed to the line chart, the headline at the active point, the planned steps after the history and the last-month trend. No DOM, no React.
 import type { LinePoint } from '../../components/charts/LineChart';
 import type { SparklineTone } from '../../components/charts/Sparkline';
 import type { HistoryRange } from '../../lib/apiTypes';
 import { downsample, rangeStart } from '../../lib/portfolioSeries';
 import type { PortfolioPoint } from '../../lib/portfolioSeries';
-import type { OverlayPoint } from '../plan/planMath';
+import { monthlyGrowthFactor, parseNumber } from '../../lib/compound';
 
 export const RANGE_OPTIONS: { value: HistoryRange; label: string }[] = [
   { value: '1m', label: '1M' },
@@ -29,10 +28,10 @@ const day = (t: string, opts: Intl.DateTimeFormatOptions, locale?: string) => ne
 export const fullDate = (t: string, locale?: string) => day(t, { day: 'numeric', month: 'short', year: 'numeric' }, locale);
 // axis ticks are day + month (distinct for distinct dates); the year is added only when the points span more than one
 // every figure of a point becomes a series value; a figure it does not have (history vs. plan) stays a gap
-export const toLinePoints = (points: (PortfolioPoint | OverlayPoint)[], locale?: string): LinePoint[] => {
+export const toLinePoints = (points: readonly { t: string }[], locale?: string): LinePoint[] => {
   const oneYear = points.length === 0 || points[0].t.slice(0, 4) === points[points.length - 1].t.slice(0, 4);
   return points.map((p) => {
-    const { t, fees: _fees, ...values } = p as OverlayPoint & { fees?: number };
+    const { t, fees: _fees, ...values } = p as { t: string; fees?: number };
     return {
       key: t,
       label: fullDate(t, locale),
@@ -40,17 +39,6 @@ export const toLinePoints = (points: (PortfolioPoint | OverlayPoint)[], locale?:
       values: values as Record<string, number>,
     };
   });
-};
-
-// On a short projection the three assumed returns draw as one line: true when low and high are never further apart than this share of the
-// value axis (about 12px of the chart), so a single line can stand for them.
-const ONE_LINE = 0.06;
-export const planLinesMerge = (data: readonly LinePoint[]): boolean => {
-  const all = data.flatMap((d) => Object.values(d.values));
-  if (all.length === 0) return false;
-  const ticks = niceTicks(Math.min(...all), Math.max(...all));
-  const axis = ticks[ticks.length - 1] - ticks[0];
-  return data.every((d) => d.values.high === undefined || d.values.high - d.values.low <= axis * ONE_LINE);
 };
 
 // base: what the percent is measured against; startGain: the value - invested already there at the first point, left out of the change
@@ -79,34 +67,6 @@ export const lastMonthValues = (points: PortfolioPoint[]): number[] | null => {
   return values.length >= 2 ? values : null;
 };
 
-// the index funds a portfolio can be compared with
-export type Compare = 'off' | 'sp500' | 'world';
-export const COMPARE_OPTIONS: { value: Compare; label: string }[] = [{ value: 'off', label: 'Off' }, { value: 'sp500', label: 'S&P 500' }, { value: 'world', label: 'MSCI World' }];
-export const BENCHMARKS = { sp500: { symbol: 'VOO', name: 'S&P 500' }, world: { symbol: 'CW8.PA', name: 'MSCI World' } } as const;
-
-const WEEK = 7 * 86_400_000;
-
-// The portfolio line includes deposits, so a rebased index would not be a fair line. Instead the same money goes into the index on the same days:
-// it starts from the portfolio's value at the first point (from the money invested when every buy is inside the range), and each later step up of
-// `invested` buys the index at that day's close. closes are ascending, fx turns them into the display currency. null = a day has no index price.
-export const sameMoneyValues = (points: PortfolioPoint[], closes: { t: string; c: number }[], fx: number, fromPurchase: boolean): number[] | null => {
-  if (points.length === 0 || closes.length === 0) return null;
-  let at = -1;
-  let units = 0;
-  const out: number[] = [];
-  for (let i = 0; i < points.length; i += 1) {
-    const p = points[i];
-    while (at + 1 < closes.length && closes[at + 1].t <= p.t) at += 1;
-    // the index may start a few days after the portfolio (a holiday): its first close then stands in
-    if (at < 0 && Date.parse(closes[0].t) - Date.parse(p.t) > WEEK) return null;
-    const price = closes[Math.max(at, 0)].c * fx;
-    if (!(price > 0)) return null;
-    units += (i === 0 ? (fromPurchase ? p.invested : p.value) : p.invested - points[i - 1].invested) / price;
-    out.push(units * price);
-  }
-  return out;
-};
-
 // the colour of a line that sits next to a signed percent: the same sign as that percent, so the two never disagree (green up, red down, accent level)
 export const changeTone = (changePct: number): SparklineTone => (changePct > 0 ? 'success' : changePct < 0 ? 'danger' : 'accent');
 
@@ -114,4 +74,89 @@ export const changeTone = (changePct: number): SparklineTone => (changePct > 0 ?
 export const trendTone = (values: number[]): SparklineTone => {
   const delta = values[values.length - 1] - values[0];
   return delta > 0 ? 'success' : delta < 0 ? 'danger' : 'accent';
+};
+
+// ---- the plan after the last close: money going in as steps, and what it could be worth ----
+
+export type AddStyle = 'monthly' | 'once' | 'weekly';
+export const STYLE_OPTIONS: { value: AddStyle; label: string }[] = [{ value: 'monthly', label: 'Monthly step' }, { value: 'once', label: 'One-time' }, { value: 'weekly', label: 'Weekly' }];
+export const DEFAULT_GROWTH = 7; // assumed % a year
+export const MAX_GROWTH = 30;
+
+// a typed yearly rate, comma or dot, kept between 0 and MAX_GROWTH; null = not a number
+export const parseGrowth = (raw: string): number | null => {
+  const n = parseNumber(raw.replace('%', ''));
+  return Number.isNaN(n) ? null : Math.min(MAX_GROWTH, Math.max(0, n));
+};
+
+const DAY = 86_400_000;
+const MONTH = (365.25 / 12) * DAY;
+
+// the contribution day of a month (month0 may run past 11); a day the month does not have becomes its last one
+export const contributionDate = (year: number, month0: number, day: number): number => Date.UTC(year, month0, Math.min(day, new Date(Date.UTC(year, month0 + 1, 0)).getUTCDate()));
+
+export type ProjectionInput = {
+  monthly: number;
+  gap: number; // what the safety buffer still misses
+  bufferNow: boolean; // the gap goes in at once, instead of taking the first contributions
+  style: AddStyle;
+  day: number; // of the month, 1 to 31
+  rate: number; // % a year on invested money; cash counts at 0%
+  today: string; // YYYY-MM-DD
+  logged: boolean; // this month's amount is already in: the next one is next month's
+};
+export type ProjectedPoint = { t: string; value?: number; invested?: number; planned?: number; projected?: number };
+// added: all the money the plan puts in over the window; toBuffer: the part of it that stays cash
+export type Projection = { points: ProjectedPoint[]; added: number; toBuffer: number };
+
+// The history, then 3 to 12 months of the plan from its last close. planned = money in (invested so far plus what is added), stepping on each date
+// something is added; projected (rate above 0) = the holdings at the rate, compounded monthly, plus what is added, plus the buffer cash.
+export const projectPlan = (history: PortfolioPoint[], o: ProjectionInput): Projection => {
+  if (history.length < 2 || !(o.monthly > 0)) return { points: history, added: 0, toBuffer: 0 };
+  const last = history[history.length - 1];
+  const from = Date.parse(last.t);
+  const span = (from - Date.parse(history[0].t)) / DAY;
+  const ahead = Math.round(Math.min(365, Math.max(91, span)));
+  const end = from + ahead * DAY;
+  const now = Math.max(Date.parse(o.today), from + DAY); // the first day something can still be added
+
+  const start = new Date(now);
+  const thisMonth = start.getUTCMonth();
+  const skipped = (t: number) => o.logged && new Date(t).getUTCMonth() === thisMonth && t - now < 32 * DAY;
+  const monthlyDates = Array.from({ length: 14 }, (_, k) => contributionDate(start.getUTCFullYear(), thisMonth + k, o.day)).filter((t) => t >= now && t <= end && !skipped(t));
+  const adds = new Map<number, number>();
+  const add = (t: number, amount: number) => adds.set(t, (adds.get(t) ?? 0) + amount);
+  if (o.style === 'monthly') monthlyDates.forEach((t) => add(t, o.monthly));
+  else if (o.style === 'once') add(now, o.monthly * monthlyDates.length);
+  else for (let t = now + 7 * DAY; t <= end; t += 7 * DAY) if (!skipped(t)) add(t, (o.monthly * 12) / 52);
+  const lump = o.bufferNow && o.gap > 0 ? o.gap : 0;
+  if (lump) add(now, 0); // the day must be on the chart
+
+  // about as many days per point as the history; a point next to a contribution date gives way to it, so each step is on its own day
+  const step = Math.max(1, span / (history.length - 1));
+  const count = Math.max(1, Math.round(ahead / step));
+  const grid = Array.from({ length: count }, (_, k) => from + Math.round((ahead * (k + 1)) / count) * DAY);
+  const dates = [...new Set([...adds.keys(), ...grid.filter((g) => g === end || ![...adds.keys()].some((t) => Math.abs(t - g) < (step / 2) * DAY))])].sort((a, b) => a - b);
+
+  const factor = monthlyGrowthFactor(o.rate, 'annually');
+  const line = (planned: number, projected: number) => (o.rate > 0 ? { planned, projected } : { planned });
+  let invested = last.value;
+  let cash = 0;
+  let added = 0;
+  let gap = lump ? 0 : o.gap;
+  let before = from;
+  const future = dates.map((t): ProjectedPoint => {
+    invested *= factor ** ((t - before) / MONTH);
+    before = t;
+    const amount = adds.get(t) ?? 0;
+    const toBuffer = Math.min(amount, gap);
+    gap -= toBuffer;
+    invested += amount - toBuffer;
+    const atOnce = t === now ? lump : 0;
+    cash += toBuffer + atOnce;
+    added += amount + atOnce;
+    return { t: new Date(t).toISOString().slice(0, 10), ...line(last.invested + added, invested + cash) };
+  });
+  const junction: ProjectedPoint = { ...last, ...line(last.invested, last.value) };
+  return { points: [...history.slice(0, -1), junction, ...future], added, toBuffer: cash };
 };

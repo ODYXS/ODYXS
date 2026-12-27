@@ -3,11 +3,11 @@
 // Currency is left: the others need a portfolio.
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
-import { CurrencyPager } from '../../components/CurrencyPager';
 import { Icon } from '../../components/icons';
-import { CURRENCIES } from '../../lib/currency';
+import { CURRENCIES, DISPLAY_OPTIONS } from '../../lib/currency';
 import { priceStatus } from '../dashboard/cockpitMath';
 import { useCurrency } from '../dashboard/data/CurrencyContext';
+import { RadioGroup } from '../dashboard/RadioGroup';
 import { NOT_AVAILABLE } from '../plan/planData';
 import { useLivePrices, usePortfolio } from '../portfolio/PortfolioContext';
 
@@ -26,7 +26,7 @@ const LiveQuotes = () => {
   const price = priceStatus(quotes, quotesStatus, new Date());
   const turn = () => {
     refresh();
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) icon.current?.animate([{ transform: 'none' }, { transform: 'rotate(1turn)' }], { duration: 700, easing: 'ease-in-out' }); // --dur-3
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) icon.current?.animate([{ transform: 'none' }, { transform: 'rotate(1turn)' }], { duration: 360, easing: 'ease-in-out' }); // --dur-3
   };
   const failed = price?.state === 'error' || positions.status === 'error';
   return (
@@ -38,7 +38,7 @@ const LiveQuotes = () => {
 };
 
 export const Tools = ({ member, pop, onPop, onQuick }: { member: boolean; pop: Pop; onPop: (next: Pop) => void; onQuick: (what: Quick) => void }) => {
-  const { currency, hidden, setHidden } = useCurrency();
+  const { currency, setCurrency, hidden, setHidden } = useCurrency();
   const { plan, buyNext } = usePortfolio();
   // a list that has not loaded, or could not, must not be written over
   const state = { position: 'ready', cash: plan.status, queue: buyNext.status };
@@ -59,7 +59,7 @@ export const Tools = ({ member, pop, onPop, onQuick }: { member: boolean; pop: P
           <Name value={<span aria-hidden="true">{hidden ? 'On' : 'Off'}</span>}>Hide amounts</Name>
         </button>
       )}
-      {panel('currency', 'Display currency', <><span className="tb-ic tb-ccy" aria-hidden="true">{CURRENCIES.find((c) => c.code === currency)?.symbol}</span><Name value={currency}>Currency</Name></>, <CurrencyPager />)}
+      {panel('currency', 'Display currency', <><span className="tb-ic tb-ccy" aria-hidden="true">{CURRENCIES.find((c) => c.code === currency)?.symbol}</span><Name value={currency}>Currency</Name></>, <RadioGroup label="Currency" value={currency} options={DISPLAY_OPTIONS} onChange={setCurrency} />)}
       {member && <LiveQuotes />}
       <i className="tb-sep" aria-hidden="true" />
     </>

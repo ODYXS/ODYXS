@@ -20,8 +20,8 @@ type SelectProps<T extends string> = {
 
 const OPT_H = 40; // keep in step with .sel-opt min-height; only used to guess whether the list fits below
 const ROOM = 32; // spare pixels the list wants below the button (gap, padding, a margin to the screen edge)
-const STAGGER = 35; // ms between two options
-const STAGGER_FROM = 140; // ms before the first option arrives
+const STAGGER = 25; // ms between two options
+const STAGGER_FROM = 40; // ms before the first option arrives
 const STAGGER_CAP = 8; // a long list stops adding delay after this many options
 const CLOSE_SPEED = 1.6; // closing plays faster than opening
 const TYPE_RESET = 700; // ms of typing pause that starts a new typeahead word
@@ -37,7 +37,6 @@ export const Select = <T extends string>({ label, options, value, onValueChange,
   const root = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
-  const body = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const anims = useRef<Animation[]>([]);
   const opening = useRef(false); // direction of the running animations
@@ -85,23 +84,14 @@ export const Select = <T extends string>({ label, options, value, onValueChange,
 
   // build the animations once per opening; a later open or close only changes their direction and keeps their current time
   useLayoutEffect(() => {
-    const [b, l, p, o] = [btn.current, list.current, body.current, pop.current];
-    if (!shown || !b || !l || !p || !o) return;
+    const [l, o] = [list.current, pop.current];
+    if (!shown || !l || !o) return;
     if (!anims.current.length) {
       if (!open || reduced()) return;
-      const [h, total, listH, gap, r] = [b.offsetHeight, o.offsetHeight, l.offsetHeight, parseFloat(token('--sp-2')), parseFloat(token('--r-lg'))];
       const easing = token('--ease');
-      const px = (n: number) => `${n}px`;
-      const rest = up ? 0 : h + gap; // where the list body ends up
       anims.current = [
-        p.animate(
-          [
-            { top: px(up ? total - h : 0), height: px(h), borderRadius: px(h / 2), opacity: 0 },
-            { top: px(0), height: px(total), borderRadius: px(r), opacity: 1, offset: 0.45 },
-            { top: px(rest), height: px(listH), borderRadius: px(r), opacity: 1 },
-          ],
-          { duration: ms('--dur-3'), easing, fill: 'both' },
-        ),
+        // the whole popup, so a close takes the glass and its options together
+        o.animate([{ opacity: 0, transform: `translateY(${up ? 8 : -8}px)` }, { opacity: 1, transform: 'none' }], { duration: ms('--dur-2'), easing, fill: 'both' }),
         ...[...l.querySelectorAll('.sel-opt')].map((li, i) =>
           li.animate([{ opacity: 0, transform: `translateY(${up ? 8 : -8}px)` }, { opacity: 1, transform: 'none' }], {
             duration: ms('--dur-2'),
@@ -197,7 +187,7 @@ export const Select = <T extends string>({ label, options, value, onValueChange,
         </button>
         {shown && (
           <div ref={pop} className={up ? 'sel-pop up' : 'sel-pop'} data-open={open} aria-hidden={!open || undefined}>
-            <div ref={body} className="sel-body lg" aria-hidden="true" />
+            <div className="sel-body lg" aria-hidden="true" />
             <ul ref={list} id={listId} className="sel-list" role="listbox" aria-labelledby={labelId} onMouseDown={(e) => e.preventDefault()}>
               {runs.map((run) => {
                 const items = run.map((i) => (

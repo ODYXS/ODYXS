@@ -22,9 +22,9 @@
 /* the crosshair shows only while a point is active; the dots: the end dot at rest, one per series on the active point */
 .lc-cursor{stroke:color-mix(in oklab,var(--ink) 55%,transparent);stroke-width:var(--bw);opacity:0;transition:opacity var(--dur-1) var(--ease)}
 .lc-plot[data-active] .lc-cursor{opacity:1}
-.lc-dot{fill:var(--c);stroke:var(--room);stroke-width:var(--bw-strong);r:0;transition:r var(--dur-2) var(--spring)}
-.lc-plot[data-phase="done"] .lc-dot{r:4px;transition-delay:var(--dur-1)}
-.lc-plot[data-phase="done"][data-active] .lc-dot{r:5px;transition-delay:0s}
+.lc-dot{fill:var(--c);stroke:var(--room);stroke-width:var(--bw-strong);r:4px;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center;transform:scale(0);transition:transform var(--dur-2) var(--spring)}
+.lc-plot[data-phase="done"] .lc-dot{transform:none;transition-delay:var(--dur-1)}
+.lc-plot[data-phase="done"][data-active] .lc-dot{transform:scale(1.25);transition-delay:0s}
 
 .lc-tip{position:absolute;left:0;top:0;z-index:var(--z-low,1);width:max-content;max-width:calc(100% - var(--sp-2));padding:var(--sp-2) var(--sp-3);border-radius:var(--r-in);pointer-events:none;
   display:grid;gap:var(--sp-1);font-size:.82rem;line-height:1.35;color:var(--ink);background:color-mix(in oklab,var(--solid) 86%,transparent);

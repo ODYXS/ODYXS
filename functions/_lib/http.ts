@@ -14,11 +14,11 @@ export const errorJson = (status: number, message: string, headers: Record<strin
   new Response(JSON.stringify({ error: message }), { status, headers: { ...base, 'Cache-Control': 'no-store', ...headers } });
 
 // Reads at most max bytes and gives up (null) beyond, so an oversized body is never buffered or parsed.
-export const readCapped = async (request: Request, max: number): Promise<string | null> => {
+export const readCappedBytes = async (request: Request, max: number): Promise<Uint8Array | null> => {
   const declared = Number(request.headers.get('Content-Length'));
   if (declared > max) return null;
   const reader = request.body?.getReader();
-  if (!reader) return '';
+  if (!reader) return new Uint8Array();
   const chunks: Uint8Array[] = [];
   let bytes = 0;
   for (;;) {
@@ -37,5 +37,10 @@ export const readCapped = async (request: Request, max: number): Promise<string 
     all.set(c, at);
     at += c.byteLength;
   }
-  return new TextDecoder().decode(all);
+  return all;
+};
+
+export const readCapped = async (request: Request, max: number): Promise<string | null> => {
+  const bytes = await readCappedBytes(request, max);
+  return bytes && new TextDecoder().decode(bytes);
 };

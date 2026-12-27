@@ -7,11 +7,11 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, FocusEvent, KeyboardEvent, PointerEvent } from 'react';
 import './lineChart.css';
-import { curvePath, easeOutCubic, flattenValues, lerp, lerpValues, nearestIndex, niceTicks, stepIndex, thinLabels, valueAt } from './chartMath';
+import { curvePath, easeOutCubic, flattenValues, lerp, lerpValues, nearestIndex, niceTicks, stepIndex, stepPath, thinLabels, valueAt } from './chartMath';
 import type { Curve, Pt } from './chartMath';
 
 export type LinePoint = { key: string | number; label: string; axisLabel?: string; values: Record<string, number> };
-export type LineSeries = { key: string; label: string; color?: string; dashed?: boolean | 'dot'; area?: boolean };
+export type LineSeries = { key: string; label: string; color?: string; dashed?: boolean | 'dot'; area?: boolean; step?: boolean }; // step: jumps straight at a point where it changes
 
 export type LineChartProps = {
   data: readonly LinePoint[];
@@ -120,8 +120,9 @@ export const LineChart = ({
   const cur = useRef({ x: 0, to: 0, flip: 0, flipTo: 0, t: 0 }); // the cursor in fractional point index; flip: tooltip on the left of the cursor (0..1)
   const tipW = useRef(0);
   const raf = useRef(0);
-  const model = useRef({ w, plotW, plotH, curve, n });
-  model.current = { w, plotW, plotH, curve, n }; // the loop reads this, not its own stale closure
+  const steps = series.map((s) => s.step);
+  const model = useRef({ w, plotW, plotH, curve, n, steps });
+  model.current = { w, plotW, plotH, curve, n, steps }; // the loop reads this, not its own stale closure
   const lastActive = useRef(0);
   if (activeIdx !== null) lastActive.current = activeIdx;
   const shown = Math.min(activeIdx ?? lastActive.current, last);
@@ -141,7 +142,7 @@ export const LineChart = ({
     d.values.forEach((vals, s) => {
       const flat = flattenValues(vals, d.lo, d.vis[s]);
       const pts = flat.map((v, i): Pt => [X(i, flat.length), Y(v)]).filter((pt) => Number.isFinite(pt[1]));
-      const line = curvePath(pts, m.curve);
+      const line = m.steps[s] ? stepPath(pts) : curvePath(pts, m.curve);
       e.lines[s]?.setAttribute('d', line);
       e.areas[s]?.setAttribute('d', pts.length > 1 ? `${line}L${pts[pts.length - 1][0]},${base}L${pts[0][0]},${base}Z` : '');
       const g = e.groups[s];
@@ -274,9 +275,9 @@ export const LineChart = ({
     if (phase !== 'run') return;
     const e = els.current;
     const opts = { duration: DRAW_MS, easing: ease() };
-    const wipe = { clipPath: ['inset(0 100% 0 0)', 'inset(0 0% 0 0)'] };
+    const wipe = { clipPath: ['inset(-8px 100% -8px -8px)', 'inset(-8px -8px -8px -8px)'] }; // the margin keeps the stroke of a flat line
     const runs = [
-      ...e.lines.map((l, i) => l?.animate(series[i]?.dashed ? wipe : { strokeDasharray: ['1', '1'], strokeDashoffset: [1, 0] }, opts)),
+      ...e.lines.map((l) => l?.animate(wipe, opts)),
       ...e.areas.map((a) => a?.animate(wipe, opts)),
     ].filter((x): x is Animation => !!x);
     let live = true;

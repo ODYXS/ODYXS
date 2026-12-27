@@ -60,40 +60,38 @@ const RecRow = ({ rec, open, onToggle }: { rec: Recommendation; open: boolean; o
       </div>
 
       <div id={panel} className={open ? 'dash-rec-more is-open' : 'dash-rec-more'}>
-        <div className="dash-rec-more-in">
-          <div className="dash-rec-body">
-            <p>{summaryLine(rec)}</p>
-            <div className="dash-range">
-              <span className="dash-k">Yearly price range</span>
-              {range ? (
-                <>
-                  <div className="dash-track" role="img" aria-label={`Yearly price range from ${range[0]} to ${range[1]}${marker === null ? '' : `, price at ${Math.round(marker)}% of the range`}`}>
-                    {marker !== null && <i className="dash-marker" style={{ left: `${marker}%` }} />}
-                  </div>
-                  <div className="dash-range-ends" aria-hidden="true"><span>{range[0]}</span><span>{range[1]}</span></div>
-                </>
-              ) : (
-                <span className="dash-muted">Not available</span>
-              )}
-            </div>
-            {(swings || beta) && (
-              <div className="dash-rec-facts">
-                {swings && <p>{swings}</p>}
-                {beta && <p>{beta.text} <span className="dash-muted">({beta.value})</span></p>}
-              </div>
-            )}
-            {chips.length > 0 && <ul className="dash-chips" aria-label="Rules matched">{chips.map((r) => <li key={r} className="dash-chip" title={r}>{ruleLabel(r)}</li>)}</ul>}
-            {news.length > 0 && (
-              <ul className="dash-news" aria-label={`News about ${rec.symbol}`}>
-                {news.map((n) => (
-                  <li key={n.href}>
-                    <a href={n.href} target="_blank" rel="noopener noreferrer">{n.headline}<span className="sr"> (opens in a new tab)</span></a>
-                    <span className="dash-muted">{n.source}</span>
-                  </li>
-                ))}
-              </ul>
+        <div className="dash-rec-body">
+          <p>{summaryLine(rec)}</p>
+          <div className="dash-range">
+            <span className="dash-k">Yearly price range</span>
+            {range ? (
+              <>
+                <div className="dash-track" role="img" aria-label={`Yearly price range from ${range[0]} to ${range[1]}${marker === null ? '' : `, price at ${Math.round(marker)}% of the range`}`}>
+                  {marker !== null && <i className="dash-marker" style={{ left: `${marker}%` }} />}
+                </div>
+                <div className="dash-range-ends" aria-hidden="true"><span>{range[0]}</span><span>{range[1]}</span></div>
+              </>
+            ) : (
+              <span className="dash-muted">Not available</span>
             )}
           </div>
+          {(swings || beta) && (
+            <div className="dash-rec-facts">
+              {swings && <p>{swings}</p>}
+              {beta && <p>{beta.text} <span className="dash-muted">({beta.value})</span></p>}
+            </div>
+          )}
+          {chips.length > 0 && <ul className="dash-chips" aria-label="Rules matched">{chips.map((r) => <li key={r} className="dash-chip" title={r}>{ruleLabel(r)}</li>)}</ul>}
+          {news.length > 0 && (
+            <ul className="dash-news" aria-label={`News about ${rec.symbol}`}>
+              {news.map((n) => (
+                <li key={n.href}>
+                  <a href={n.href} target="_blank" rel="noopener noreferrer">{n.headline}<span className="sr"> (opens in a new tab)</span></a>
+                  <span className="dash-muted">{n.source}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </li>

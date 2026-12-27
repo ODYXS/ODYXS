@@ -20,15 +20,11 @@
 html.rh .lc-chip{padding-inline:0;box-shadow:none}
 @media (max-width:640px){.evo .lc-legend{font-size:.82rem}}
 
-/* the plan switch and what the planned lines mean, under the legend */
-.evo-plan{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3)}
-.evo-plan p{margin:0;flex:1 1 16rem;min-width:0}
+/* the plan bar under the legend: the switch, how the money goes in and the assumed rate, then what that adds up to */
+.evo-plan{display:grid;justify-items:start;gap:var(--sp-2)}
+.evo-plan p{margin:0}
+.evo-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2);width:100%}
+.evo-opts .sel-btn{padding-inline:var(--sp-3);font-size:.9rem}
+@media (min-width:641px){.evo-opts{grid-template-columns:repeat(auto-fit,minmax(150px,200px))}}
 
 /* watchlist row: a small decoration after the day change (the change itself is text) */
-
-/* the index comparison: its figures under the headline, its control above the plot */
-.evo-bench{flex-basis:100%;font-size:.86rem}
-.evo-compare{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3);font-size:.86rem}
-.evo-compare p{margin:0;flex:1 1 14rem;min-width:0}
-/* sized to its words on wide screens: a full-width bar would outweigh the chart */
-@media (min-width:641px){.evo-compare [role=radiogroup]{width:auto;flex:0 1 24rem}}

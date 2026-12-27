@@ -1,6 +1,6 @@
 // Liquid selection pill. useLiquidIndicator moves ONE compact highlight between the items of a host (theme/liquid.css draws it as the host's ::after):
-// it measures the target item and writes its box as CSS variables; the CSS glides position and size together with one duration and curve, so the
-// pill never stretches past the items it travels between. LiquidTabs is the radiogroup / tablist dock built on it.
+// it measures the target item and writes its box as CSS variables; the CSS takes the size at once and glides the
+// position (a transform only). LiquidTabs is the radiogroup / tablist dock built on it.
 import { useLayoutEffect, useRef } from 'react';
 import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 import { stepIndex } from '../lib/liquid';

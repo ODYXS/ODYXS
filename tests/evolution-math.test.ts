@@ -5,7 +5,9 @@ import { portfolioSeries } from '../src/lib/portfolioSeries';
 import type { PortfolioPoint } from '../src/lib/portfolioSeries';
 import { summarise } from '../src/lib/portfolio';
 import type { Position } from '../src/lib/portfolio';
-import { changeTone, chartPoints, DEFAULT_RANGE, headlineAt, historyPath, lastMonthValues, MAX_POINTS, planLinesMerge, RANGE_OPTIONS, toLinePoints, trendTone } from '../src/features/dashboard/evolutionMath';
+import { stepPath } from '../src/components/charts/chartMath';
+import type { ProjectionInput } from '../src/features/dashboard/evolutionMath';
+import { changeTone, chartPoints, DEFAULT_RANGE, headlineAt, historyPath, lastMonthValues, MAX_POINTS, parseGrowth, projectPlan, contributionDate, RANGE_OPTIONS, toLinePoints, trendTone } from '../src/features/dashboard/evolutionMath';
 
 const pt = (t: string, value: number, invested = 100): PortfolioPoint => ({ t, value, invested });
 const days = (from: string, n: number, step = 1): PortfolioPoint[] =>
@@ -154,12 +156,78 @@ describe('changeTone', () => {
   });
 });
 
-describe('projected plan lines', () => {
-  const at = (values: Record<string, number>) => ({ key: JSON.stringify(values), label: '', values });
-  const history = [at({ value: 1000, invested: 900 }), at({ value: 1100, invested: 900 })];
-  it('merge only while low and high stay too close to tell apart', () => {
-    expect(planLinesMerge([...history, at({ planned: 1500, low: 1700, base: 1710, high: 1720 })])).toBe(true);
-    expect(planLinesMerge([...history, at({ planned: 1500, low: 1700, base: 1850, high: 1950 })])).toBe(false);
-    expect(planLinesMerge([])).toBe(false);
+describe('the plan after the last close', () => {
+  const history = days('2025-12-25', 366); // daily, one year, to 2026-12-25
+  const last = history[history.length - 1];
+  const input: ProjectionInput = { monthly: 120, gap: 0, bufferNow: false, style: 'monthly', day: 5, rate: 0, today: '2026-12-27', logged: false };
+  const run = (over: Partial<ProjectionInput> = {}) => {
+    const out = projectPlan(history, { ...input, ...over });
+    const future = out.points.slice(history.length);
+    // the dates money in steps up, and by how much
+    let before = last.invested;
+    const steps = future.flatMap((p) => {
+      const up = p.planned! - before;
+      before = p.planned!;
+      return up > 0.001 ? [[p.t, Math.round(up * 100) / 100] as const] : [];
+    });
+    return { ...out, future, steps, end: future[future.length - 1] };
+  };
+
+  it('steps up once a month on the chosen day, flat in between', () => {
+    const { steps, end, added, points } = run();
+    expect(steps).toHaveLength(12);
+    expect(steps.slice(0, 3)).toEqual([['2027-01-05', 120], ['2027-02-05', 120], ['2027-03-05', 120]]);
+    expect([end.t, end.planned, added]).toEqual(['2027-12-25', last.invested + 1440, 1440]);
+    expect(end.projected).toBeUndefined(); // 0%: money in only
+    expect(points[history.length - 1]).toEqual({ ...last, planned: last.invested }); // the junction
+  });
+  it('clamps the day to a short month, and leaves a logged month out', () => {
+    expect(new Date(contributionDate(2027, 1, 31)).toISOString().slice(0, 10)).toBe('2027-02-28');
+    expect(new Date(contributionDate(2028, 1, 30)).toISOString().slice(0, 10)).toBe('2028-02-29');
+    expect(run({ day: 31 }).steps.slice(0, 3).map((x) => x[0])).toEqual(['2026-12-31', '2027-01-31', '2027-02-28']);
+    expect(run({ day: 31, logged: true }).steps[0][0]).toBe('2027-01-31');
+  });
+  it('can add the same money at once, or weekly', () => {
+    expect(run({ style: 'once' }).steps).toEqual([['2026-12-27', 1440]]);
+    const weekly = run({ style: 'weekly' });
+    expect(weekly.steps[0]).toEqual(['2027-01-03', 27.69]);
+    expect(weekly.steps).toHaveLength(51);
+  });
+  it('fills the safety buffer from the instalments, or in one add now', () => {
+    const slow = run({ gap: 300, rate: 10 });
+    expect([slow.toBuffer, slow.added]).toEqual([300, 1440]);
+    const now = run({ gap: 300, bufferNow: true, rate: 10 });
+    expect(now.steps[0]).toEqual(['2026-12-27', 300]);
+    expect([now.toBuffer, now.added]).toEqual([300, 1740]);
+  });
+  it('compounds monthly, (1 + r)^(1/12), on top of the steps; cash earns nothing', () => {
+    const flat = projectPlan(history, { ...input, rate: 10 }).points.at(-1)!;
+    const yearly = last.value * 1.1 ** (365 / 365.25);
+    expect(flat.projected!).toBeGreaterThan(yearly + 1440);
+    expect(flat.projected!).toBeLessThan(yearly + 1440 * 1.1);
+    const buffered = run({ gap: 10_000, rate: 10 });
+    expect(buffered.end.projected!).toBeCloseTo(yearly + 1440, 6);
+  });
+  it('draws nothing extra without a monthly amount or with one point', () => {
+    expect(projectPlan(history, { ...input, monthly: 0 }).points).toBe(history);
+    expect(projectPlan(history.slice(0, 1), input).points).toHaveLength(1);
+  });
+  it('keeps each step on its own day when the history is weekly', () => {
+    const weekly = days('2021-12-27', 261, 7);
+    const out = projectPlan(weekly, { ...input, today: weekly[260].t });
+    expect(out.points.filter((p) => p.t.endsWith('-05') && p.value === undefined)).toHaveLength(12);
+  });
+});
+
+describe('typed growth rate', () => {
+  it('reads a comma or a dot and stays between 0 and 30', () => {
+    expect([parseGrowth('6,5'), parseGrowth('6.5'), parseGrowth('8 %'), parseGrowth('-3'), parseGrowth('90'), parseGrowth('abc'), parseGrowth('')]).toEqual([6.5, 6.5, 8, 0, 30, null, null]);
+  });
+});
+
+describe('step line', () => {
+  it('runs flat to the next point, then straight up', () => {
+    expect(stepPath([[0, 10], [5, 10], [10, 4]])).toBe('M0,10H5V10H10V4');
+    expect(stepPath([])).toBe('');
   });
 });

@@ -1,5 +1,5 @@
 // An odometer: every digit is its own column that rolls (up when the number grew, down when it shrank, a small stagger from the right);
-// symbols and separators stay still, and columns slide in or out when the digit count changes. animateOnView counts up from zero once
+// symbols and separators stay still, and columns fade in or out when the digit count changes. animateOnView counts up from zero once
 // the number is 60% visible. The full text sits in a visually hidden element and the rolling part is aria-hidden, so nothing is announced.
 // Changes that follow the last one within QUICK_MS (a scrubber being dragged) jump with no roll; only a settled change rolls.
 // Reduced motion: the final value shows at once. Pure helpers live in animatedNumberLogic.ts.
@@ -60,23 +60,20 @@ const SlotView = ({ slot, dir, duration, order, jump, onGone }: SlotViewProps) =
   const digit = slot.kind === 'digit' ? slot.digit : -1;
   const last = useRef(digit);
 
-  // a new column or separator grows in from zero width
+  // a new column or separator fades in (its width is there at once)
   useLayoutEffect(() => {
     const node = box.current;
     if (!node || !slot.fresh || jump || reduced()) return;
-    node.style.overflow = 'hidden';
-    const a = node.animate({ width: ['0px', `${node.offsetWidth}px`], opacity: [0, 1] }, { duration: duration * 0.7, easing: ease() });
-    a.onfinish = a.oncancel = () => (node.style.overflow = '');
+    const a = node.animate({ opacity: [0, 1] }, { duration: duration * 0.7, easing: ease() });
     return () => a.cancel();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the slot mounts
   }, []);
 
-  // a gone column or separator shrinks away, then leaves the list
+  // a gone column or separator fades away, then leaves the list
   useLayoutEffect(() => {
     const node = box.current;
     if (!slot.exiting || !node) return;
-    node.style.overflow = 'hidden';
-    const a = node.animate({ width: [`${node.offsetWidth}px`, '0px'], opacity: [1, 0] }, { duration: duration * 0.7, easing: ease(), fill: 'forwards' });
+    const a = node.animate({ opacity: [1, 0] }, { duration: duration * 0.7, easing: ease(), fill: 'forwards' });
     a.onfinish = () => onGone(slot.key);
     return () => a.cancel();
   }, [slot.exiting, slot.key, duration, onGone]);

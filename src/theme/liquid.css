@@ -1,6 +1,6 @@
 /* Liquid selection pill (components/LiquidTabs.tsx). A host with class .lq draws ONE compact pill as its ::after, placed by the box the hook writes
-   (--lq-x / -y / -w / -h). Position and size share one duration and one curve, so every edge moves in step: the pill glides as a single body and never
-   reaches past the two items it travels between (--ease does not overshoot). The state lives on [data-lq]: absent = hidden (fades), snap = placed
+   (--lq-x / -y / -w / -h). Only the position glides (a transform; --ease does not overshoot), the size is set at
+   once: the cells of a row are equal, so it is one gliding body, and where they differ, scaling the pill instead would bend its round ends. The state lives on [data-lq]: absent = hidden (fades), snap = placed
    without any transition, on = glides. Reduced motion: it jumps.
    --lq-radius is the concentric radius: the host's radius minus the padding between host and pill (set where the host is styled). */
 
@@ -11,7 +11,7 @@
   box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--accent) 75%,transparent);transition:opacity var(--dur-1) var(--ease)}
 .lq[data-lq]::after{opacity:1}
 .lq[data-lq="snap"]::after{transition:none}
-.lq[data-lq="on"]::after{transition:transform var(--lq-move),width var(--lq-move),height var(--lq-move),opacity var(--dur-1) var(--ease)}
+.lq[data-lq="on"]::after{transition:transform var(--lq-move),opacity var(--dur-1) var(--ease)}
 @media (prefers-reduced-motion:reduce){.lq::after{transition:none!important}}
 
 /* top nav item: five equal cells (the grid is in shell.css), no lift or scale, the liquid pill is the only highlight.

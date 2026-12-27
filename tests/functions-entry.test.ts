@@ -10,7 +10,7 @@ const get = (path: string, init?: RequestInit) => new Request(`https://example.t
 
 describe('worker entry', () => {
   it('lists every API endpoint under /api/', () => {
-    expect(Object.keys(ROUTES).sort()).toEqual(['/api/ask', '/api/brief', '/api/digest', '/api/earnings', '/api/fx', '/api/health', '/api/history', '/api/intraday', '/api/names', '/api/profiles', '/api/quotes', '/api/recommendations', '/api/risk-advice', '/api/search', '/api/stock', '/api/stress-test']);
+    expect(Object.keys(ROUTES).sort()).toEqual(['/api/ask', '/api/brief', '/api/digest', '/api/earnings', '/api/fx', '/api/health', '/api/history', '/api/intraday', '/api/names', '/api/positions/parse-screenshot', '/api/profiles', '/api/quotes', '/api/recommendations', '/api/risk-advice', '/api/search', '/api/stock', '/api/stress-test']);
   });
 
   it('answers /api/health and tolerates a trailing slash', async () => {
@@ -34,7 +34,7 @@ describe('worker entry', () => {
   it('lets read routes answer HEAD and keeps the AI endpoints POST only, /api/brief answering both', async () => {
     const env = { ASSETS: assets() };
     expect((await route(get('/api/health', { method: 'HEAD' }), env)).status).toBe(200);
-    const posts = ['/api/ask', '/api/risk-advice', '/api/stress-test'];
+    const posts = ['/api/ask', '/api/risk-advice', '/api/stress-test', '/api/positions/parse-screenshot'];
     for (const path of posts) {
       for (const method of ['GET', 'HEAD', 'PUT', 'DELETE']) {
         const res = await route(get(path, { method }), env);

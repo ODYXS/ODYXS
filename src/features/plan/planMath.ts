@@ -2,7 +2,6 @@
 // risk comfort against the Risk check, and the planned lines drawn after the portfolio history. No DOM, no React, no network.
 // All amounts are in one currency. The return rates are stated assumptions, never a forecast.
 import { monthlyGrowthFactor } from '../../lib/compound';
-import type { PortfolioPoint } from '../../lib/portfolioSeries';
 import { RISK_RULES } from '../dashboard/riskMath';
 import type { Kind, RiskLevel } from '../dashboard/riskMath';
 import type { Plan } from './planData';
@@ -177,38 +176,4 @@ export const riskWarning = (comfort: Plan['risk'], level: RiskLevel, score: numb
   return comfort === 'growth'
     ? `You chose ${name}, but your Risk check reads ${level} (${score} out of 100): your portfolio is calmer than the swings you said you accept.`
     : `You chose ${name}, but your Risk check reads ${level} (${score} out of 100): your portfolio carries more risk than you said you are comfortable with.`;
-};
-
-// ---- the planned lines after the portfolio history ----
-
-export type OverlayPoint = { t: string; value?: number; invested?: number; planned?: number; low?: number; base?: number; high?: number };
-
-const DAY = 86_400_000;
-const at = (list: number[], x: number) => {
-  const k = Math.min(Math.floor(x), list.length - 2);
-  return list[k] + (list[k + 1] - list[k]) * (x - k);
-};
-
-// The history followed by the plan from its last close: money in (today's invested amount plus planned investments) and the portfolio value at
-// the three assumed rates. The chart places points evenly, so the future uses about the same days per point as the history. 3 to 12 months ahead.
-export const planOverlay = (history: PortfolioPoint[], monthly: number, gap: number): OverlayPoint[] => {
-  if (history.length < 2 || !(monthly > 0)) return history;
-  const first = history[0];
-  const last = history[history.length - 1];
-  const span = (Date.parse(last.t) - Date.parse(first.t)) / DAY;
-  const ahead = Math.min(365, Math.max(91, span));
-  const steps = Math.max(1, Math.round(ahead / Math.max(1, span / (history.length - 1))));
-  const runs = [RATES.low, RATES.base, RATES.high].map((rate) => trajectory({ start: last.value, cash: 0, monthly, gap, months: 13, rate }));
-  const added = runs[0].map((s) => s.added);
-  const [low, base, high] = runs.map((r) => r.map((s) => s.value));
-  const junction: OverlayPoint = { ...last, planned: last.invested, low: last.value, base: last.value, high: last.value };
-  const future = Array.from({ length: steps }, (_, k): OverlayPoint => {
-    const days = (ahead * (k + 1)) / steps;
-    const m = days / (365.25 / 12);
-    return {
-      t: new Date(Date.parse(last.t) + Math.round(days) * DAY).toISOString().slice(0, 10),
-      planned: last.invested + at(added, m), low: at(low, m), base: at(base, m), high: at(high, m),
-    };
-  });
-  return [...history.slice(0, -1), junction, ...future];
 };

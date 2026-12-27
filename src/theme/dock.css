@@ -101,6 +101,7 @@ html.rh .tb .tb-dock>.lg{background-color:var(--frost);-webkit-backdrop-filter:b
   .tb-tip{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3)}
   .tb-val{font-size:.86rem}
   .tb-pop{padding:0 0 var(--sp-2);background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  html.rh #tb-currency .dash-radio button.pill{min-height:44px}   /* the five currencies, one row */
   #tb-add{padding-left:calc(36px + var(--sp-1))}
 }
 

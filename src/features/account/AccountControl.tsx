@@ -6,7 +6,7 @@ import { Icon } from '../../components/icons';
 import { Pill } from '../../components/Pill';
 import { Select } from '../../components/Select';
 import { NAV } from '../../components/TopBar';
-import { CURRENCIES } from '../../lib/currency';
+import { DISPLAY_OPTIONS } from '../../lib/currency';
 import { pageKey } from '../../lib/pages';
 import { readPrefs, savePref } from '../../lib/prefs';
 import '../../theme/account.css';
@@ -24,8 +24,6 @@ import { ImportDialog } from '../portfolio-io/ImportDialog';
 import { requestExport } from '../portfolio-io/ioMath';
 import { usePortfolio } from '../portfolio/PortfolioContext';
 import { openQuickJump } from '../search/quickJumpStore';
-
-const CURRENCY_OPTIONS = CURRENCIES.map((c) => ({ value: c.code, label: `${c.symbol} ${c.code}` }));
 
 const Profile = () => {
   const { status, user, signOut } = useAuth();
@@ -52,7 +50,7 @@ const Preferences = () => {
   return (
     <section className="acct-sec" aria-labelledby="acct-prefs">
       <h3 id="acct-prefs" className="dash-k">Preferences</h3>
-      <Select label="Default currency" value={currency} options={CURRENCY_OPTIONS} onValueChange={setCurrency} />
+      <Select label="Default currency" value={currency} options={DISPLAY_OPTIONS} onValueChange={setCurrency} />
       <div className="acct-row">
         <span id="acct-hide">Start with my amounts hidden</span>
         <button type="button" role="switch" className="cc-sw" aria-checked={kept && startHidden} aria-labelledby="acct-hide" disabled={!kept} onClick={flip}><i aria-hidden="true" /></button>

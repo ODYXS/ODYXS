@@ -1,8 +1,9 @@
-// Pure helpers for the Daily Brief: the tolerant read of /api/brief and the match of stories to the user's tickers and company names.
+// Pure helpers for the Daily Brief: the tolerant read of /api/brief, the 30-second recap and the match of stories to the user's tickers and company names.
 // Nothing here touches the DOM or the network.
 import type { Brief, BriefGroup, BriefStory } from '../../lib/apiTypes';
 
-export const GROUPS: readonly (readonly [BriefGroup, string])[] = [['macro', 'Macro & Rates'], ['tech', 'Tech & Earnings'], ['markets', 'Markets']];
+export const GROUPS: readonly (readonly [BriefGroup, string])[] = [['macro', 'Macro'], ['tech', 'Tech'], ['markets', 'Markets']]; // a story's topic pill
+export const topic = (group: BriefGroup): string => GROUPS.find(([g]) => g === group)![1];
 
 const MODES: readonly Brief['mode'][] = ['editorial', 'direct', 'ai', 'rules'];
 
@@ -10,6 +11,11 @@ type Obj = Record<string, unknown>;
 const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter((x): x is Obj => typeof x === 'object' && x !== null) : []);
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
+
+// The 30-second recap: the first three stories, each under its ticker or topic. The line is a whole headline, or the whole summary when the
+// bot's headline was cut to length ("…"): nothing is shortened or rewritten here.
+export const recap = (stories: readonly BriefStory[], mode: Brief['mode']) =>
+  stories.slice(0, 3).map((s) => ({ id: s.id, lead: s.tickers[0] ?? topic(s.group), text: mode === 'editorial' && s.headline.endsWith('\u2026') && s.what ? s.what : s.headline }));
 
 // The one attribution pill over the brief: who wrote it and who formatted it, said honestly for each of the four modes.
 export const attribution = ({ mode, formatter }: Pick<Brief, 'mode' | 'formatter'>): string => {

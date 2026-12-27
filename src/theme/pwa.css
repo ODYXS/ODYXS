@@ -1,0 +1,22 @@
+/* Installed app (app/pwa.ts, viewport-fit=cover): what has to stay clear of a notch, rounded corners and the home bar, standalone behaviour and the
+   offline line. The bottom row, docks, bubbles and footer already keep the bottom inset in their own files. Loaded after site.css and shell.css;
+   every env() is 0 on a screen without insets, so nothing changes there. */
+html.rh{--bar-top:calc(12px + env(safe-area-inset-top,0px));
+  --page-w:min(1120px,100% - 2 * max(16px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)))}   /* landscape: the column clears the notch */
+@media (max-width:767.98px){
+  html.rh{--bar-top:calc(8px + env(safe-area-inset-top,0px))}
+  html.rh .dash-ov{top:env(safe-area-inset-top,0px);padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+  html.rh .st-ov{padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+}
+@media (min-width:768px){
+  html.rh .share-ov{padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+  html.rh .st-ov{padding:max(var(--sp-3),env(safe-area-inset-top,0px)) max(var(--sp-3),env(safe-area-inset-right,0px)) max(var(--sp-3),env(safe-area-inset-bottom,0px)) max(var(--sp-3),env(safe-area-inset-left,0px))}
+}
+
+/* no pull-to-refresh or rubber band in the installed app */
+@media (display-mode:standalone){html.rh,html.rh body{overscroll-behavior-y:none}}
+
+/* offline: a small line under the top bar, empty (and invisible) while online */
+.offline{position:fixed;top:calc(var(--bar-top) + var(--bar-h) + var(--sp-1));left:50%;z-index:var(--z-bar);box-sizing:border-box;width:max-content;max-width:var(--page-w);margin:0;transform:translateX(-50%);
+  padding:var(--sp-2) var(--sp-4);border-radius:var(--r-pill);background:var(--solid);color:var(--ink);box-shadow:0 0 0 var(--bw) var(--hair),var(--shadow-2);font-size:.82rem;font-weight:var(--w-medium);text-align:center;pointer-events:none}
+.offline:empty{padding:0;box-shadow:none;background:none}

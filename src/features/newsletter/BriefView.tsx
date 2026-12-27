@@ -1,5 +1,6 @@
-// Brief tab view, made to be read in two minutes: the takeaways under one attribution pill, the stories that touch the user's tickers
-// (signed in), the stories by theme with their sources, the raw list folded under them and one short line. A quiet day is one calm card.
+// Brief tab view, made to be scanned: a 30-second recap under one attribution pill, the stories that touch the user's tickers (signed in),
+// one card per story (topic and tickers, headline, summary, why it can matter, sources), the raw list folded under them and one short line.
+// A quiet day is one calm card.
 // A 'direct' brief is the bot's Markdown. A brief older than 24 h says its date. Refresh goes up into the page header (NewsletterView).
 // Feed, bot and AI text is rendered as text nodes only. The loading skeletons have fixed heights so nothing jumps.
 import { useContext, useMemo } from 'react';
@@ -11,7 +12,7 @@ import type { Brief, BriefStory } from '../../lib/apiTypes';
 import { safeHttpUrl } from '../dashboard/dashboardMath';
 import { TickerLink } from '../stock/TickerLink';
 import { BriefMarkdown } from './BriefMarkdown';
-import { attribution, bottomLine, clockTime, GROUPS, matchStories } from './briefMath';
+import { attribution, bottomLine, clockTime, matchStories, recap, topic } from './briefMath';
 import type { Holding, Match } from './briefMath';
 import { absoluteTime, relativeTime } from './newsletterMath';
 import { HeaderSlot } from './NewsletterView';
@@ -44,15 +45,14 @@ const Source = ({ name, url }: { name: string; url: string }) => {
 
 const Story = ({ story, id, rules }: { story: BriefStory; id: string; rules: boolean }) => (
   <li id={id} className="bf-story">
+    <ul className="bf-chips bf-meta" aria-label="Topic and tickers">
+      <li><span className="bf-tag">{topic(story.group)}</span></li>
+      {story.tickers.map((t) => <li key={t}><TickerLink ticker={t} /></li>)}
+    </ul>
     <h3 className="bf-title">{story.headline}</h3>
-    {story.what && <p>{!rules && <b>What happened. </b>}{story.what}</p>}
+    {story.what && <p>{story.what}</p>}
     {/* in rules mode the text says itself that it is general context, not an analysis of this story */}
-    {story.why && <p className={rules ? 'dash-muted' : undefined}>{!rules && <b>Why it matters. </b>}{story.why}</p>}
-    {story.tickers.length > 0 && (
-      <ul className="bf-chips" aria-label="Tickers">
-        {story.tickers.map((t) => <li key={t}><TickerLink ticker={t} /></li>)}
-      </ul>
-    )}
+    {story.why && (rules ? <p className="dash-muted">{story.why}</p> : <p className="bf-why"><b>Impact:</b> {story.why}</p>)}
     {story.sources.length > 0 && (
       <ul className="bf-chips bf-src" aria-label="Sources">
         {story.sources.map((s, n) => <Source key={n} {...s} />)}
@@ -101,7 +101,7 @@ const RawSources = ({ raw, now }: { raw: Brief['raw']; now: number }) => (
 const Skeleton = () => (
   <section className="glass-card lg dash-card" aria-hidden="true">
     <ul className="bf-stories">
-      {[0, 1, 2, 3].map((n) => <li key={n} className="bf-story bf-skel bf-skel-story"><i /><i /><i /></li>)}
+      {[0, 1, 2, 3].map((n) => <li key={n} className="bf-story bf-skel bf-skel-story"><i /><i /><i /><i /></li>)}
     </ul>
     <div className="bf-skel bf-skel-src"><i /></div>
   </section>
@@ -113,6 +113,8 @@ export const BriefView = ({ status, data, onRefresh, mine, owner, earnings, last
   const direct = ready && data.mode === 'direct';
   const quiet = ready && !direct && stories.length === 0;
   const old = ready && now - Date.parse(data.generatedAt) > 24 * 3_600_000; // the server's holiday fallback: never passed off as today's
+  const points = ready && !direct ? recap(data.stories, data.mode) : [];
+  const day = old ? 'Latest brief' : 'Today\u2019s brief';
   const matches = useMemo(() => matchStories(data?.stories ?? [], mine?.holdings ?? []), [data, mine]);
   const slot = useContext(HeaderSlot);
   const updated = data ? clockTime(data.generatedAt) : '';
@@ -129,7 +131,7 @@ export const BriefView = ({ status, data, onRefresh, mine, owner, earnings, last
     <div className="bf">
       {slot === undefined ? <div className="nl-actions">{actions}</div> : slot && createPortal(actions, slot)}
       <section className="glass-card lg dash-card" aria-labelledby="bf-sum-title">
-        <h2 id="bf-sum-title" className={quiet ? 'dash-h' : 'sr'}>{quiet ? 'A quiet day' : old ? 'Latest brief' : 'Today\u2019s brief'}</h2>
+        <h2 id="bf-sum-title" className={quiet ? 'dash-h' : points.length ? 'bf-h' : 'sr'}>{quiet ? 'A quiet day' : !points.length ? day : old ? `${day}: 30-second recap` : '30-second recap'}</h2>
         {(ready || owner) && (
           <div className="bf-top">
             {ready && (
@@ -149,11 +151,12 @@ export const BriefView = ({ status, data, onRefresh, mine, owner, earnings, last
             <Pill variant="ghost" size="compact" onClick={onRefresh}>Try again</Pill>
           </div>
         )}
-        {ready && data.takeaways.length > 0 && <ul className="bf-take">{data.takeaways.map((t, n) => <li key={n}>{t}</li>)}</ul>}
+        {points.length > 0 && <ul className="bf-take">{points.map((p) => <li key={p.id}><b>{p.lead}:</b> {p.text}</li>)}</ul>}
         {direct && <BriefMarkdown source={data.direct ?? ''} />}
         {quiet && (
           <>
-            {data.takeaways.length === 0 && <p>Nothing from the last 24 hours needs your attention.</p>}
+            {data.takeaways.length === 0 ? <p>Nothing from the last 24 hours needs your attention.</p>
+              : <ul className="bf-take">{data.takeaways.map((t, n) => <li key={n}>{t}</li>)}</ul>}
             {earnings}
             {last && (
               <p className="dash-muted nl-notes">
@@ -169,18 +172,9 @@ export const BriefView = ({ status, data, onRefresh, mine, owner, earnings, last
       {ready && mine && stories.length > 0 && <MineStrip mine={mine} matches={matches} />}
       {ready && stories.length > 0 && (
         <section className="glass-card lg dash-card" aria-label="Stories">
-          {GROUPS.map(([group, label]) => {
-            const found = stories.map((story, index) => ({ story, index })).filter((s) => s.story.group === group);
-            if (found.length === 0) return null;
-            return (
-              <div key={group} className="bf-group">
-                <h2 className="bf-h">{label}</h2>
-                <ul className="bf-stories">
-                  {found.map(({ story, index }) => <Story key={story.id} story={story} id={`bf-s-${index}`} rules={data.mode === 'rules'} />)}
-                </ul>
-              </div>
-            );
-          })}
+          <ul className="bf-stories">
+            {stories.map((story, index) => <Story key={story.id} story={story} id={`bf-s-${index}`} rules={data.mode === 'rules'} />)}
+          </ul>
           {data.raw.length > 0 && <RawSources raw={data.raw} now={now} />}
         </section>
       )}

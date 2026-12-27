@@ -8,13 +8,13 @@ import { CONSENT_KEY, CURRENCY_KEY } from '../src/features/cookies/consentStore'
 import { AI_NOTICE, formatDate, LAST_UPDATED, SOURCES, STORAGE_ITEMS } from '../src/features/legal/legalContent';
 
 describe('profile links', () => {
-  it('uses https for LinkedIn and mailto for email', () => {
+  it('uses https for web links and mailto for email', () => {
     for (const link of PROFILE.links) {
-      if (link.kind === 'linkedin') expect(new URL(link.href).protocol).toBe('https:');
-      else expect(link.href).toMatch(/^mailto:[^@\s]+@[^@\s]+\.[^@\s]+$/);
+      if (link.kind === 'email') expect(link.href).toMatch(/^mailto:[^@\s]+@[^@\s]+\.[^@\s]+$/);
+      else expect(new URL(link.href).protocol).toBe('https:');
       expect(link.label).not.toBe('');
     }
-    expect(PROFILE.links.map((l) => l.kind)).toEqual(['linkedin', 'email']);
+    expect(PROFILE.links.map((l) => l.kind)).toEqual(['linkedin', 'email', 'hub']);
     expect(contactEmail()).toBe('zadigcolin76@gmail.com');
   });
 });

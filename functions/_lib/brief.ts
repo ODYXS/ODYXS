@@ -30,7 +30,7 @@ const BRIEF_TTL = 3.25 * 3600; // a little over the 3 h schedule, so the old bri
 const RULES_MAX_AGE_MS = 1_800_000; // a rules brief is rebuilt sooner: an AI outage should not pin the fallback for hours
 const BUILD_LOCK_MS = 60_000;
 export const BUFFER_KEY = 'brief:buffer:v1';
-export const BRIEF_KEY = 'brief:v1';
+export const BRIEF_KEY = 'brief:v2'; // bump with BRIEF_SYSTEM, so a brief written by an older prompt is not served
 
 // THE KNOBS of the decision filter (same matching rules as relevance.ts). A story needs one of these words in its title, or two in all.
 export const DECISION_TERMS: string[] = [
@@ -152,10 +152,11 @@ export const BRIEF_SYSTEM = [
   'Use only facts stated in the items. Never add a figure, name, date or cause that is not in the items you cite. Never tell the reader to buy, sell or hold. Never predict prices.',
   'Answer with one JSON object and nothing else, no markdown, in exactly this shape:',
   '{"takeaways":["..."],"stories":[{"refs":[0],"group":"macro","headline":"...","what":"...","why":"...","tickers":["..."]}]}',
-  `takeaways: 3 to 5 single sentences. stories: 5 to ${MAX_STORIES}, most important first, fewer only when there are not enough items.`,
+  `takeaways: 3 to 5 single sentences of at most 15 words. stories: 5 to ${MAX_STORIES}, most important first, fewer only when there are not enough items.`,
   `refs: the "i" numbers of the items the story is based on (1 to ${MAX_REFS}); items about the same event go into one story and no item is used twice.`,
   'group: "macro" (central banks, rates, inflation, economy), "tech" (technology and company earnings) or "markets" (everything else).',
-  'headline: at most 12 words. what: what happened, 1 or 2 sentences. why: one sentence on why it can matter for savings or a portfolio, in general terms.',
+  'headline: at most 10 words, the outcome first. what: one sentence of at most 30 words on what moved or was decided, with the exact figure when the items give one.',
+  'why: one sentence of at most 18 words on why it can matter for savings or a portfolio, in general terms. Do not start a field with a label such as "Impact:".',
   'tickers: stock symbols of listed companies the story is about, in Yahoo style (NVDA, MC.PA), or an empty list.',
   'Never write web addresses, HTML or source names in any field, and add no other field.',
 ].join(' ');

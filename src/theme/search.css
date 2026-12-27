@@ -44,7 +44,7 @@ html.rh .qj-in:focus-visible{outline:none;box-shadow:none}   /* the ring is on t
 .qj-skel i:nth-child(2){width:95%}
 .qj-skel i:nth-child(3){width:50%}
 @media (prefers-reduced-motion:no-preference){
-  .qj-skel i{background:linear-gradient(90deg,var(--vt-skel) 0%,var(--vt-sheen) 50%,var(--vt-skel) 100%) 0 0/200% 100%;animation:dash-shimmer 1.6s linear infinite}
+  .qj-skel i{animation:dash-pulse 1.4s ease-in-out infinite}
 }
 
 /* phones: above the bottom row. The row's variables are missing where the toolbar is hidden. */

@@ -1,6 +1,6 @@
 // Supported display currencies, conversion with any-base rates, and money / percent formatting. Pure.
 // To add a currency: add one entry here and allow it in the user_settings check constraint and the /api/fx server.
-// Order matters: the pager shows them five at a time (CURRENCY_PAGE_SIZE), so each row of five below is one page.
+// Every code here converts and displays (saved amounts may be in any of them); only DISPLAY_CURRENCIES can be picked as the display currency.
 export const CURRENCIES = [
   { code: 'EUR', symbol: '€', fractionDigits: 2 },
   { code: 'USD', symbol: '$', fractionDigits: 2 },
@@ -26,17 +26,13 @@ export type Rates = Partial<Record<string, number>>;
 
 export const DEFAULT_CURRENCY: CurrencyCode = 'EUR';
 
-export const CURRENCY_PAGE_SIZE = 5;
-
-export const currencyPageCount = (): number => Math.ceil(CURRENCIES.length / CURRENCY_PAGE_SIZE);
-
-// the page (0-based) that holds a currency; an unknown code lands on page 0
-export const currencyPageOf = (code: string): number => Math.floor(Math.max(0, CURRENCIES.findIndex((c) => c.code === code)) / CURRENCY_PAGE_SIZE);
-
-// pages move by whole pages and stop at both ends (no wrap), so the arrows can disable there
-export const clampCurrencyPage = (page: number): number => Math.min(Math.max(0, Math.trunc(page) || 0), currencyPageCount() - 1);
-
 export const isCurrencyCode = (value: unknown): value is CurrencyCode => CURRENCIES.some((c) => c.code === value);
+
+// the choices of the two display-currency pickers (the tools dock and the account preferences), in this order
+export const DISPLAY_CURRENCIES: readonly CurrencyCode[] = ['EUR', 'USD', 'GBP', 'CHF', 'JPY'];
+export const DISPLAY_OPTIONS = DISPLAY_CURRENCIES.map((code) => ({ value: code, label: `${CURRENCIES.find((c) => c.code === code)!.symbol} ${code}` }));
+
+export const isDisplayCurrency = (value: unknown): value is CurrencyCode => DISPLAY_CURRENCIES.some((c) => c === value);
 
 // amount * rates[to] / rates[from]; null when a needed rate is missing or unusable (never guesses)
 export const convert = (amount: number, from: string, to: string, rates: Rates): number | null => {

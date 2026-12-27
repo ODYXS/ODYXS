@@ -71,10 +71,9 @@ html.rh[data-mood="day"] .tm-stage{--tm-max:52%}
 .tm-empty{margin:0;position:absolute;inset:0;display:grid;place-content:center;color:var(--muted);text-align:center}
 .tm-tile{position:absolute;left:0;top:0;margin:0;padding:var(--sp-2) var(--sp-3);display:flex;flex-direction:column;align-items:flex-start;gap:2px;overflow:hidden;border:0;
   border-radius:max(var(--r-sm),calc(var(--r-in) - var(--tm-gap)));color:var(--ink);font:inherit;text-align:left;cursor:pointer;
-  transition:transform var(--dur-3) var(--ease),width var(--dur-3) var(--ease),height var(--dur-3) var(--ease),background-color var(--dur-3) var(--ease),box-shadow var(--dur-1) var(--ease)}
+  transition:background-color var(--dur-3) var(--ease)}   /* place and size snap: scaling a tile would bend its corners and its text */
 div.tm-tile{cursor:default}
 .tm-tile.group{cursor:zoom-in}
-.tm-stage[data-resizing] .tm-tile{transition:none}
 .tm-tile.series{background:color-mix(in oklab,var(--tm-c) 36%,var(--tm-base))}
 .tm-tile:is(.none,.flat){background:var(--tm-base)}
 .tm-tile.gain{background:color-mix(in oklab,var(--gain) calc(var(--t) * var(--tm-max)),var(--tm-base))}

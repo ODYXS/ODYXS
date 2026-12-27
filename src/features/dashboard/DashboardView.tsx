@@ -58,6 +58,8 @@ export const DashboardView = () => {
   const asked = params.get('tab');
   const tab = useMemo(() => dashTab(asked, readPrefs().tab), [asked]);
   useRemember('tab', tab);
+  const [payDay, setPayDay] = useState(() => readPrefs().payDay ?? 31); // chosen in the chart, read by the calendar too
+  useRemember('payDay', payDay);
   const pickTab = (next: DashTab) => setParams((cur) => { cur.set('tab', next); cur.delete('focus'); return cur; }, { replace: true });
   // a panel mounts on its first visit and then stays, so folded lots and a running AI check survive a tab change
   const [visited, setVisited] = useState<ReadonlySet<DashTab>>(() => new Set([tab]));
@@ -100,11 +102,11 @@ export const DashboardView = () => {
           <NextMoveCard model={plan} />
           {!nothing && (
             <>
-              <EvolutionCard evo={evo} positionCount={positions.items.length} positionsStatus={positions.status} plan={plan.overlay} />
+              <EvolutionCard evo={evo} positionCount={positions.items.length} positionsStatus={positions.status} plan={plan.loading || plan.status === 'error' ? undefined : plan.overlay} day={payDay} onDay={setPayDay} />
               <RiskCard rows={summary.rows} quotes={quotes} evo={evo} positionsStatus={positions.status} quotesStatus={quotesStatus} extras={extras} onSetType={positions.setAssetType} />
             </>
           )}
-          <MoneyCalendar now={now} monthly={plan.input.monthly} />
+          <MoneyCalendar now={now} monthly={plan.input.monthly} payDay={payDay} />
         </>
       ))}
       {panel('holdings', nothing ? <NoPositions onAdd={add} /> : (

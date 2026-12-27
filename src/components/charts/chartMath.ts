@@ -65,6 +65,10 @@ export const monotonePath = (pts: readonly Pt[]): string => {
   return `M${num(pts[0][0])},${num(pts[0][1])}${seg.join('')}`;
 };
 
+// step after: flat to the next x, then straight up or down there
+export const stepPath = (pts: readonly Pt[]): string =>
+  pts.length === 0 ? '' : `M${num(pts[0][0])},${num(pts[0][1])}${pts.slice(1).map(([x, y]) => `H${num(x)}V${num(y)}`).join('')}`;
+
 export type Curve = 'smooth' | 'linear';
 export const curvePath = (pts: readonly Pt[], curve: Curve): string => (pts.length === 0 ? '' : curve === 'linear' ? linear(pts) : monotonePath(pts));
 

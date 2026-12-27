@@ -1,6 +1,6 @@
 // A treemap: squarified tiles sized by value, shaded by an optional second measure (gain tints, loss tints, arrows and signs as well).
 // Clicking a group zooms into it as one affine transform: the group grows to fill the view, its siblings fly outward, its children open
-// inside; zooming out reverses it. A changed measure re-lays out the same ids and the tiles resize and recolour in place (CSS transitions).
+// inside; zooming out reverses it. A changed measure re-lays out the same ids: the tiles take their new place at once and recolour in place (CSS transition).
 // Keyboard: arrows move to the nearest tile, Home / End first / last, Enter or Space zoom in, Escape or Backspace zoom out.
 // A11y: tiles are a roving group with a keyboard description, the breadcrumb is a nav with aria-current, a polite live region announces the
 // focused tile (path, value, share of its parent, the measure) and a hidden table lists every node. Reduced motion: no zoom, placed at once.
@@ -45,7 +45,6 @@ export const Treemap = ({
   const enterEl = useRef<HTMLDivElement>(null);
   const leaveEl = useRef<HTMLDivElement>(null);
   const pending = useRef<string | null>(null); // the tile to focus once the next level is on screen
-  const tidy = useRef(0);
   const [requested, setFocus] = useControllable<string | null>(focus, defaultFocus, onFocusChange);
   const [width, setWidth] = useState(0);
   const [cursor, setCursor] = useState<string | null>(null); // the tile in the tab order
@@ -79,20 +78,11 @@ export const Treemap = ({
   useLayoutEffect(() => {
     const node = stage.current;
     if (!node) return;
-    const measure = () => {
-      setWidth(Math.round(node.clientWidth));
-      node.dataset.resizing = ''; // no tile transitions while the window is being resized
-      window.clearTimeout(tidy.current);
-      tidy.current = window.setTimeout(() => delete node.dataset.resizing, 160);
-    };
+    const measure = () => setWidth(Math.round(node.clientWidth));
     measure();
-    delete node.dataset.resizing;
     const ro = new ResizeObserver(measure);
     ro.observe(node);
-    return () => {
-      ro.disconnect();
-      window.clearTimeout(tidy.current);
-    };
+    return () => ro.disconnect();
   }, []);
 
   // the zoom: both layers move through the same transform pair, the old one fades out as the new one fades in

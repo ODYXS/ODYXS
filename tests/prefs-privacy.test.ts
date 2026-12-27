@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PREFS_KEY, saveConsent } from '../src/features/cookies/consentStore';
 import { publicPrice } from '../src/features/dashboard/dashboardMath';
 import { priceWarning } from '../src/features/dashboard/marketCheck';
-import { gapFormula, ratioFormula, sumFormula } from '../src/features/dashboard/traceMath';
 import { STORAGE_ITEMS } from '../src/features/legal/legalContent';
 import { maskMoney } from '../src/lib/currency';
 import { NOTE_MAX, targetPriceError, validateBuyNext, validatePosition } from '../src/lib/portfolio';
@@ -16,12 +15,6 @@ describe('masked amounts', () => {
     expect(maskMoney(-0.5, 'USD')).toBe('-$•••.••');
     expect(maskMoney(5, 'EUR', true)).toBe('€•••');
     expect(maskMoney(5, 'not a code')).toBe('not a code•••.••'); // never throws: safeMoney would fall back to the digits
-  });
-  it('leaves only the percentage readable in the formulas', () => {
-    const money = (n: number) => maskMoney(n, 'EUR');
-    expect(sumFormula([{ name: 'AAPL', amount: 1200 }, { name: 'MSFT', amount: 34 }], money)).toBe('AAPL €•••.•• + MSFT €•••.•• = €•••.••');
-    expect(gapFormula('Value', 10, 'Cost', 25, money)).toBe('Value €•••.•• − Cost €•••.•• = -€•••.••');
-    expect(ratioFormula(5, 20, money, 'en-US')).toBe('€•••.•• ÷ €•••.•• = +25.00%');
   });
   it('hides the typed price in the price warning, not the public close', () => {
     const input = { symbol: 'AAPL', currency: 'USD', points: [{ t: '2024-03-12', c: 171.48 }], range: '5y' as const, buyDate: '2024-03-12', price: 50 };
@@ -54,6 +47,8 @@ describe('remembered choices', () => {
     expect(parsePrefs(JSON.stringify({ tab: 'plan', range: '3m', stockRange: '1d', hidden: true }))).toEqual({ tab: 'plan', range: '3m', stockRange: '1d', hidden: true });
     expect(parsePrefs(JSON.stringify({ tab: 'admin', range: '9y', stockRange: 1, hidden: 'yes', toString: 1, extra: 1 }))).toEqual({});
     for (const raw of [null, '', 'nope', 'null', '[]', '"x"']) expect(parsePrefs(raw)).toEqual({});
+    expect(parsePrefs('{"payDay":5}')).toEqual({ payDay: 5 });
+    for (const day of [0, 32, 1.5, '5']) expect(parsePrefs(JSON.stringify({ payDay: day }))).toEqual({});
   });
   it('is neither read nor written without consent, and is removed when consent is declined', () => {
     saveConsent(false);

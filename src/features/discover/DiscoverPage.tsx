@@ -1,6 +1,7 @@
 // "/" (public): the whole of ODYXS at a glance. One headline, the three-step loop (track, plan, understand), each card with a static
-// sample preview of the tool it opens, a few honest facts, and who is behind it. The previews are made-up figures: no API call.
-// Text of the identity block lives in profile.ts. Styles: theme/discover.css.
+// sample preview of the tool it opens, and who is behind it. The previews are made-up figures: no API call. Below 768px the three cards
+// are a swipeable carousel with arrows and dots. Text of the identity block lives in profile.ts. Styles: theme/discover.css.
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { GlassCard } from '../../components/GlassCard';
@@ -83,7 +84,56 @@ const STEPS: Step[] = [
   },
 ];
 
-const FACTS = ['Free to use', 'Public tools need no account', 'Informational only. Not financial advice.'];
+// the three cards: a grid from 768px, below it a scroll-snap row (theme/discover.css) that the buttons under it also drive
+const Steps = () => {
+  const list = useRef<HTMLOListElement>(null);
+  const [at, setAt] = useState(0);
+  // from one card to the next: the snap positions are 0, one step and two
+  const step = () => {
+    const [first, second] = list.current!.children as HTMLCollectionOf<HTMLElement>;
+    return second.offsetLeft - first.offsetLeft;
+  };
+  const show = (i: number) =>
+    list.current!.scrollTo({ left: i * step(), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  const last = STEPS.length - 1;
+
+  return (
+    <div className="dc-car">
+      <ol ref={list} className="dc-grid" aria-label="How ODYXS works, in three steps" onScroll={() => setAt(Math.round(list.current!.scrollLeft / step()))}>
+        {STEPS.map(({ title, copy, to, cta, preview }, i) => (
+          // a card that takes the focus comes fully into view
+          <li key={to} className="glass-card lg dc-card" onFocus={() => show(i)}>
+            <div className="dc-head">
+              <span className="dc-num" aria-hidden="true">{i + 1}</span>
+              <h2>{title}</h2>
+              <p>{copy}</p>
+            </div>
+            {preview}
+            <div className="dc-act">
+              <Link to={to} viewTransition className="dc-go">
+                {cta}
+                <Icon name="arrowRight" />
+              </Link>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {/* aria-disabled, not disabled: an arrow that reaches the end keeps the focus */}
+      <div className="dc-nav">
+        <button type="button" className="dc-prev" aria-label="Previous card" aria-disabled={at === 0} onClick={() => show(Math.max(at - 1, 0))}>
+          <Icon name="chevronRight" />
+        </button>
+        {STEPS.map(({ title, to }, i) => (
+          <button key={to} type="button" className="dc-dot" aria-label={`Card ${i + 1}: ${title}`} aria-current={at === i || undefined} onClick={() => show(i)} />
+        ))}
+        <button type="button" className="dc-next" aria-label="Next card" aria-disabled={at === last} onClick={() => show(Math.min(at + 1, last))}>
+          <Icon name="chevronRight" />
+        </button>
+        <p className="sr" aria-live="polite">{`Card ${at + 1} of ${STEPS.length}: ${STEPS[at].title}`}</p>
+      </div>
+    </div>
+  );
+};
 
 export const DiscoverPage = () => (
   <div className="dc">
@@ -94,28 +144,7 @@ export const DiscoverPage = () => (
       lede="Your portfolio, your monthly plan and the market news that matters, in one place."
     />
 
-    <ol className="dc-grid" aria-label="How ODYXS works, in three steps">
-      {STEPS.map(({ title, copy, to, cta, preview }, i) => (
-        <li key={to} className="glass-card lg dc-card">
-          <div className="dc-head">
-            <span className="dc-num" aria-hidden="true">{i + 1}</span>
-            <h2>{title}</h2>
-            <p>{copy}</p>
-          </div>
-          {preview}
-          <div className="dc-act">
-            <Link to={to} viewTransition className="dc-go">
-              {cta}
-              <Icon name="arrowRight" />
-            </Link>
-          </div>
-        </li>
-      ))}
-    </ol>
-
-    <ul className="dc-facts" aria-label="Good to know">
-      {FACTS.map((fact) => <li key={fact}>{fact}</li>)}
-    </ul>
+    <Steps />
 
     <IdentityCard />
   </div>

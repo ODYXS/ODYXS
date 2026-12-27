@@ -8,19 +8,24 @@
 .ic-sm{width:var(--ic-sm);height:var(--ic-sm)}
 html.rh svg[viewBox="0 0 24 24"]{stroke-width:1.75}
 
-/* rest look, and the values the hover reset returns to (--pill-bg, --pill-sh) */
-html.rh :is(a,button).pill{--pill-sh:0 0 0 0 transparent;--pill-bg:var(--glass);background-color:var(--pill-bg);box-shadow:var(--pill-sh)}
+/* rest look, and the values the hover reset returns to (--pill-bg, --pill-sh). The kit (never edited) also transitions box-shadow and a sheen
+   (background-position): neither is transform or opacity, so the sheen is off and the hover glow is its own layer, below. */
+html.rh :is(a,button).pill{--pill-sh:0 0 0 0 transparent;--pill-bg:var(--glass);background-color:var(--pill-bg);background-image:none;box-shadow:var(--pill-sh);
+  transition:transform var(--dur-2) var(--soft-spring),background-color var(--dur-2) var(--ease)}
 html.rh :is(a,button).pill.lg{--pill-sh:inset 0 var(--bw) 0 var(--edge),inset 0 -1px 1px color-mix(in oklab,var(--edge) 35%,transparent),
   inset 0 0 14px -5px color-mix(in oklab,var(--edge) 50%,transparent),var(--shadow-2)}
 html.rh :is(a,button).pill:not(.irid)::after{display:none}   /* no turning rim on hover: only .irid has a rainbow rim */
-/* the rainbow rim shows still and turns only under a hover or focus (nothing runs at rest) */
+/* the glow under a hovered pill: a still shadow on ::after whose opacity fades (footer pills keep their rim there, dock items have no glow) */
+html.rh :is(a,button).pill:not(.irid,.foot-links *,.dash-radio *)::after{display:block;z-index:-1;padding:0;background:none;-webkit-mask:none;mask:none;opacity:0;animation:none;
+  box-shadow:0 14px 34px -16px rgba(0,0,0,.5),0 8px 26px -10px color-mix(in oklab,var(--accent) 60%,transparent);transition:opacity var(--dur-2) var(--ease)}
+/* the rainbow rim is still: turning it repaints the gradient every frame */
 html.rh .irid::before,html.rh .irid::after{animation:none}
-html.rh :is(a,button).pill:hover{transform:none;background-position:115% 0;background-color:var(--pill-bg);box-shadow:var(--pill-sh)}
+html.rh :is(a,button).pill:hover{transform:none;background-color:var(--pill-bg);box-shadow:var(--pill-sh)}
 html.rh :is(a,button).pill:hover::before{opacity:.75;filter:none}
 html.rh .irid:hover::before{opacity:.95}
 html.rh .irid:hover::after{opacity:.3}
 
-/* a dock pads --dock-pad round its items (the kit's 5px, as a token the pager and the radio docks share) */
+/* a dock pads --dock-pad round its items (the kit's 5px, as a token the radio docks share) */
 html.rh .dock{padding:var(--dock-pad)}
 
 /* secondary: the kit plain .pill.lg (46px, padding 10px 22px, weight 600, .96rem) needs no extra rule */
@@ -46,14 +51,11 @@ html.rh :is(a,button).pill:focus-visible{box-shadow:var(--pill-sh),0 0 0 6px col
 html.rh :is(a,button).pill[aria-current="page"]{--pill-sh:inset 0 0 0 1.5px color-mix(in oklab,var(--accent) 75%,transparent)}
 
 @media (hover:hover){
-  html.rh :is(a,button).pill:hover:not(:is(:disabled,[aria-disabled="true"])){transform:translateY(-2px) scale(1.03);background-position:-15% 0;
-    background-color:var(--glass-hi);
-    box-shadow:var(--pill-sh),0 14px 34px -16px rgba(0,0,0,.5),0 8px 26px -10px color-mix(in oklab,var(--accent) 60%,transparent)}
+  html.rh :is(a,button).pill:hover:not(:is(:disabled,[aria-disabled="true"])){transform:translateY(-2px) scale(1.03);background-color:var(--glass-hi)}
+  html.rh :is(a,button).pill:not(.irid,.foot-links *,.dash-radio *):hover:not(:is(:disabled,[aria-disabled="true"]))::after{opacity:1}
   html.rh :is(a,button).pill:hover:not(:is(:disabled,[aria-disabled="true"]))::before{opacity:1;filter:saturate(1.7) brightness(1.15)}
   html.rh :is(a,button).pill-primary:hover:not(:is(:disabled,[aria-disabled="true"])){background-color:color-mix(in oklab,var(--accent) 32%,var(--glass))}
   html.rh :is(a,button).pill-ghost:hover:not(:is(:disabled,[aria-disabled="true"])){background-color:color-mix(in oklab,var(--accent) 22%,transparent)}
-  html.rh .irid:hover:not(:is(:disabled,[aria-disabled="true"]))::before,html.rh .irid:hover:not(:is(:disabled,[aria-disabled="true"]))::after{animation:rh-spin 9s linear infinite}
-  html.rh .irid:hover:not(:is(:disabled,[aria-disabled="true"]))::after{animation-direction:reverse}
 }
 
 /* press: .97, and .98 on touch where the hover never sticks */

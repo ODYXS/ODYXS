@@ -1,4 +1,5 @@
-// Google Gemini (Ask AI, tried first). UNTESTED against the live API: request and response shapes follow the generateContent docs.
+// Google Gemini (Ask AI, tried first, and the only one that reads a position screenshot). UNTESTED against the live API: request and response
+// shapes follow the generateContent docs, the inlineData image and responseSchema included.
 // Only answers that finished with STOP or MAX_TOKENS and carry text count; anything else throws so the chain moves to Groq.
 import { postJson, ProviderError } from '../backoff';
 import type { AiProvider, Env } from '../types';
@@ -18,6 +19,7 @@ export const geminiModel = (raw: string | undefined): string => (raw && MODEL_RE
 export const geminiAuth = (key: string): { query: string; headers: Record<string, string> } => ({ query: '', headers: { 'x-goog-api-key': key } });
 
 type Part = { text?: unknown };
+type InputPart = { text: string } | { inlineData: { mimeType: string; data: string } }; // data: base64
 type GeminiBody = { promptFeedback?: { blockReason?: unknown }; candidates?: { finishReason?: unknown; content?: { parts?: Part[] } }[] };
 
 export const parseGemini = (body: unknown): string => {
@@ -31,26 +33,24 @@ export const parseGemini = (body: unknown): string => {
   return text;
 };
 
+export const askGemini = async (env: Env, system: string, parts: InputPart[], signal: AbortSignal, generationConfig: Record<string, unknown>): Promise<string> => {
+  const auth = geminiAuth(env.GEMINI_API_KEY ?? '');
+  const url = `${BASE}/${encodeURIComponent(geminiModel(env.GEMINI_MODEL))}:generateContent${auth.query}`;
+  const body = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts }], generationConfig };
+  const send = async () => parseGemini(await postJson(url, auth.headers, body, signal));
+  try {
+    return await send();
+  } catch (err) {
+    // 500 and 503 are usually a passing overload: one more try of the same request, inside the same time budget. Never on 429, timeouts or bad answers.
+    if (!(err instanceof ProviderError) || (err.message !== 'HTTP 503' && err.message !== 'HTTP 500')) throw err;
+    await new Promise((resolve) => setTimeout(resolve, GEMINI_RETRY_DELAY_MS));
+    if (signal.aborted) throw err;
+    return send();
+  }
+};
+
 export const geminiProvider = (env: Env): AiProvider => ({
   id: 'gemini',
   configured: !!env.GEMINI_API_KEY,
-  answer: async (system, user, signal, maxTokens = MAX_OUTPUT_TOKENS) => {
-    const auth = geminiAuth(env.GEMINI_API_KEY ?? '');
-    const url = `${BASE}/${encodeURIComponent(geminiModel(env.GEMINI_MODEL))}:generateContent${auth.query}`;
-    const body = {
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: 'user', parts: [{ text: user }] }],
-      generationConfig: { maxOutputTokens: maxTokens, temperature: 0.2 },
-    };
-    const send = async () => parseGemini(await postJson(url, auth.headers, body, signal));
-    try {
-      return await send();
-    } catch (err) {
-      // 500 and 503 are usually a passing overload: one more try of the same request, inside the same time budget. Never on 429, timeouts or bad answers.
-      if (!(err instanceof ProviderError) || (err.message !== 'HTTP 503' && err.message !== 'HTTP 500')) throw err;
-      await new Promise((resolve) => setTimeout(resolve, GEMINI_RETRY_DELAY_MS));
-      if (signal.aborted) throw err;
-      return send();
-    }
-  },
+  answer: (system, user, signal, maxTokens = MAX_OUTPUT_TOKENS) => askGemini(env, system, [{ text: user }], signal, { maxOutputTokens: maxTokens, temperature: 0.2 }),
 });

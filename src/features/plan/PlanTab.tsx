@@ -12,7 +12,7 @@ import type { Quote } from '../../lib/apiTypes';
 import { CURRENCIES, MASKED } from '../../lib/currency';
 import type { PortfolioRow } from '../../lib/portfolio';
 import '../../theme/plan.css';
-import { BuyNextCard } from '../buynext/BuyNextCard';
+import { BuyNextCard, QueueImpact } from '../buynext/BuyNextCard';
 import { MonthActions } from '../buynext/MonthActions';
 import { NextMoneyCard } from '../buynext/NextMoneyCard';
 import type { PlanStep } from '../dashboard/cockpitMath';
@@ -186,6 +186,7 @@ export const PlanTab = ({ model, rows, quotes, evo, focus }: PlanTabProps) => {
             )}
           </MonthActions>
           {!loading && buffer.state !== 'complete' && <p className="pl-line">{text.priority}</p>}
+          <QueueImpact model={model} rows={rows} kinds={kinds} evo={evo} ready={scored} />
         </div>
         {status === 'unavailable' && <p className="dash-note" role="status">Saving is {NOT_AVAILABLE.toLowerCase().replace('.', '')}. Your plan works until you leave this page.</p>}
         {status === 'error' && <p className="dash-err" role="alert">Your saved plan could not be loaded, so saving is off to keep it safe. Reload the page to try again.</p>}

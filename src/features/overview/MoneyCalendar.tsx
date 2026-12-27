@@ -44,14 +44,14 @@ const Row = ({ e, name, currency }: { e: CalendarEntry; name?: string; currency?
           ) : <span className="cal-name" title={e.label}>{e.label}</span>}
         </span>
         {meta && <span className="cal-meta"><span aria-hidden="true">{meta.text}</span><span className="sr">{meta.label}</span></span>}
-        {e.kind === 'contribution' && <span className="cal-meta">due</span>}
+        {e.due && <span className="cal-meta">due</span>}
       </span>
       <Countdown days={e.days} />
     </li>
   );
 };
 
-export const MoneyCalendar = ({ now, monthly }: { now: Date; monthly: number }) => { // monthly: the plan's amount, in the display currency
+export const MoneyCalendar = ({ now, monthly, payDay }: { now: Date; monthly: number; payDay: number }) => { // monthly: the plan's amount, in the display currency
   const { positions, buyNext, monthLog } = usePortfolio();
   const { currency, convert } = useCurrency();
   const tickers = useMemo(() => [...positions.items, ...buyNext.items].map((i) => i.ticker), [positions.items, buyNext.items]);
@@ -62,7 +62,7 @@ export const MoneyCalendar = ({ now, monthly }: { now: Date; monthly: number }) 
 
   const { done } = monthProgress(monthLog.rows.find((r) => r.month === monthOf(now)), monthly, currency, convert);
   const contribution = !(monthly > 0) || monthLog.status === 'loading' ? null : done ? 'logged' : 'due';
-  const entries = calendarEntries({ now, earnings: data?.events ?? [], tickers, contribution });
+  const entries = calendarEntries({ now, earnings: data?.events ?? [], tickers, contribution, payDay });
   const { names, currencies } = useCompanyInfo(entries.flatMap((e) => (e.ticker ? [e.ticker] : [])));
   const [folded, setFolded] = useState(() => readPrefs().calFolded === true);
   const [all, setAll] = useState(false);

@@ -1,7 +1,7 @@
-// Sign-in block: choose Google or an email, enter the 6 digit code, done. A glass card whose height morphs between steps while the new step slides in
-// from the direction of travel (reduced motion: the height snaps and the step fades). The block only talks to `actions`, so /dev/login can fake them.
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { FormEvent, ReactNode, RefObject } from 'react';
+// Sign-in block: choose Google or an email, enter the 6 digit code, done. A glass card; on a step change the new step slides in
+// from the direction of travel (the card takes its new height at once; reduced motion: the step only fades). The block only talks to `actions`, so /dev/login can fake them.
+import { useEffect, useId, useRef, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { Pill } from '../../components/Pill';
 import { CODE_INCOMPLETE, EMAIL_LOGIN, EMAIL_MAX, MESSAGES, isCode, normalizeEmail } from './authErrors';
 import type { AuthResult } from './authErrors';
@@ -24,42 +24,6 @@ const RESEND_SECONDS = 30;
 const DONE_MS = 1400; // how long "Signed in" shows before onDone
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-// Animates the host's height between the old and new content height whenever the inner content resizes.
-const useMorph = (host: RefObject<HTMLDivElement | null>, inner: RefObject<HTMLDivElement | null>) => {
-  useLayoutEffect(() => {
-    const [h, i] = [host.current, inner.current];
-    if (!h || !i) return;
-    let last = i.offsetHeight;
-    let anim: Animation | null = null;
-    const ro = new ResizeObserver(() => {
-      const to = i.offsetHeight;
-      if (to === last) return;
-      const from = anim ? parseFloat(getComputedStyle(h).height) : last; // an interrupted morph continues from where it is
-      last = to;
-      if (reduced()) return;
-      anim?.cancel();
-      const cs = getComputedStyle(h);
-      h.style.overflow = 'hidden'; // clip only while the height is moving
-      const a = h.animate([{ height: `${from}px` }, { height: `${to}px` }], {
-        duration: parseFloat(cs.getPropertyValue('--dur-2')) * 1000 || 400,
-        easing: cs.getPropertyValue('--ease') || 'ease-out',
-      });
-      anim = a;
-      a.onfinish = () => {
-        if (anim !== a) return;
-        h.style.overflow = '';
-        anim = null;
-      };
-    });
-    ro.observe(i);
-    return () => {
-      ro.disconnect();
-      anim?.cancel();
-      h.style.overflow = '';
-    };
-  }, [host, inner]);
-};
 
 const GoogleMark = () => (
   <svg className="auth-g" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -95,14 +59,11 @@ export const LoginBlock = ({ actions, configured = true, autoFocus = false, bare
   const [say, setSay] = useState(''); // text for the hidden status region
   const [focusKey, setFocusKey] = useState(0);
   const [titleId, emailId, errId] = [useId(), useId(), useId()];
-  const host = useRef<HTMLDivElement>(null);
-  const inner = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLElement>(null);
   const stepEl = useRef<HTMLDivElement>(null);
   const request = useRef(0); // a result that arrives after the user moved on is dropped
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
-  useMorph(host, inner);
 
   const left = Math.max(0, Math.ceil((until - now) / 1000));
   useEffect(() => {
@@ -120,7 +81,7 @@ export const LoginBlock = ({ actions, configured = true, autoFocus = false, bare
     return () => clearTimeout(id);
   }, [step]);
 
-  // reduced motion: the new step fades in (no slide, no blur). Played here because theme/shell.css switches CSS animations off for that setting
+  // reduced motion: the new step fades in (no slide). Played here because theme/shell.css switches CSS animations off for that setting
   useEffect(() => {
     if (dir && reduced()) stepEl.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: parseFloat(getComputedStyle(stepEl.current).getPropertyValue('--dur-2')) * 1000 || 400 });
   }, [step, dir]);
@@ -316,11 +277,7 @@ export const LoginBlock = ({ actions, configured = true, autoFocus = false, bare
   return (
     <section ref={card} className={bare ? 'auth-card bare' : 'glass-card lg auth-card'} aria-labelledby={bare && step === 'choose' ? undefined : titleId} aria-busy={busy !== null || undefined}>
       <p className="sr" role="status" aria-live="polite">{say}</p>
-      <div ref={host} className="auth-morph">
-        <div ref={inner}>
-          <div key={step} ref={stepEl} className="auth-step" data-dir={dir ?? undefined}>{body}</div>
-        </div>
-      </div>
+      <div key={step} ref={stepEl} className="auth-step" data-dir={dir ?? undefined}>{body}</div>
     </section>
   );
 };

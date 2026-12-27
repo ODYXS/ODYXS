@@ -69,7 +69,6 @@ html.rh .rec-intro{margin:0}
 .rec-btn[aria-expanded="true"] svg{transform:translateY(-.5px) rotate(180deg)}
 .rec-btn:focus-visible{outline:var(--bw-strong) solid color-mix(in oklab,var(--ink) 75%,transparent)}
 @media (hover:hover){.rec-btn:hover{color:var(--ink);background:color-mix(in oklab,var(--accent) 10%,transparent)}}
-.rec-row .dash-rec-more{margin-top:0}
 .rec-row .dash-rec-body{padding-top:var(--sp-3)}
 .rec-skel i{height:2.6rem}
 @media (prefers-reduced-motion:no-preference){.rec-btn svg{transition:transform var(--dur-1) var(--ease)}}
