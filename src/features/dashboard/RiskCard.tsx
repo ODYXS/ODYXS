@@ -9,7 +9,6 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { TickerLink } from '../stock/TickerLink';
 import { Icon } from '../../components/icons';
 import '../../theme/risk.css';
@@ -85,7 +84,6 @@ const LEVELS: { id: Exclude<RiskLevel, 'unknown'>; label: string }[] = [
   { id: 'high', label: 'High' },
 ];
 const SEGMENT = 100 / LEVELS.length;
-const ROLL_MS = 900;
 
 // stroked icons, like the gain / loss arrows: the status is always an icon and a word, never colour alone
 const ICON: Record<RiskStatus, string> = {
@@ -114,7 +112,8 @@ const Shell = ({ busy, trace, children }: { busy?: boolean; trace?: ReactNode; c
 
 type MeterProps = { score: number | null; level: RiskLevel; loading: boolean };
 
-// the marker sits at the score along four equal steps (the gaps between them are taken out of the width)
+// the marker sits at the score along four equal steps (the gaps between them are taken out of the width).
+// The score is plain text, never counted up: a figure caught mid-count reads as another risk level.
 const Meter = ({ score, level, loading }: MeterProps) => {
   const shown = loading || score === null ? null : score;
   const step = shown === null ? 0 : Math.min(LEVELS.length - 1, Math.floor(shown / SEGMENT));
@@ -128,7 +127,7 @@ const Meter = ({ score, level, loading }: MeterProps) => {
         {shown !== null && <i className="risk-marker" style={{ left } as CSSProperties} aria-hidden="true" />}
       </div>
       <p className="risk-read">
-        <span className="risk-score">{shown === null ? <span className="dash-na">n/a<span className="sr">, not available</span></span> : <AnimatedNumber value={shown} decimals={0} animateOnView duration={ROLL_MS} />}</span>
+        <span className="risk-score">{shown === null ? <span className="dash-na">n/a<span className="sr">, not available</span></span> : shown}</span>
         <span className="risk-of" aria-hidden="true">/ 100</span>
         <span className="risk-level">{text}</span>
       </p>

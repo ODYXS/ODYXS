@@ -14,6 +14,5 @@ html.rh .io-text:focus-visible{outline:var(--bw-strong) solid var(--accent);outl
 .io-why{display:block;color:var(--muted);font-size:.82rem}
 .io-why.bad{color:var(--loss)}
 .io-bar{width:100%;accent-color:var(--accent)}
-.io-export{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--sp-1);color:var(--muted);font-size:.86rem}
 .io-link{align-self:flex-start;min-height:32px;padding:0 var(--sp-3);border:0;background:none;color:var(--muted);font:inherit;font-size:.86rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 @media (hover:hover){.io-link:hover{color:var(--ink)}}

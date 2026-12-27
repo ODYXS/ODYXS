@@ -80,11 +80,20 @@ describe('worker entry', () => {
 
   it('answers 200 with the app shell for every page, on a direct visit or refresh', async () => {
     const env = { ASSETS: files() };
-    for (const path of ['/', '/dashboard', '/dashboard/', '/savings', '/newsletter', '/brief', '/legal', '/legal?x=1']) {
+    for (const path of ['/', '/dashboard', '/dashboard/', '/newsletter', '/brief', '/legal', '/legal?x=1']) {
       const res = await route(get(path), env);
       expect([path, res.status]).toEqual([path, 200]);
       expect(await res.text()).toBe('<html>app</html>');
     }
+  });
+
+  it('sends the removed /savings address to the dashboard with a 301', async () => {
+    const env = { ASSETS: files() };
+    for (const path of ['/savings', '/savings/', '/Savings?x=1']) {
+      const res = await route(get(path), env);
+      expect([path, res.status, res.headers.get('Location')]).toEqual([path, 301, 'https://example.test/dashboard']);
+    }
+    expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   });
 
   it('answers 404 with the app shell for an unknown path', async () => {
@@ -114,7 +123,7 @@ describe('worker entry', () => {
   });
   const text = (title: string, description: string) => ({ description, 'og:title': title, 'og:description': description, 'twitter:title': title, 'twitter:description': description });
 
-  it.each([['/', '/'], ['/dashboard', '/dashboard'], ['/Dashboard/', '/dashboard'], ['/savings', '/savings'], ['/brief', '/brief'], ['/newsletter', '/brief'], ['/legal?x=1', '/legal']])(
+  it.each([['/', '/'], ['/dashboard', '/dashboard'], ['/Dashboard/', '/dashboard'], ['/brief', '/brief'], ['/newsletter', '/brief'], ['/legal?x=1', '/legal']])(
     'writes the head of %s into the raw HTML',
     async (path, key) => {
       const res = await route(get(path), { ASSETS: site() });
@@ -141,7 +150,7 @@ describe('worker entry', () => {
   });
 
   it('drops the file validators, keeps the other headers, and answers HEAD with no body', async () => {
-    for (const [path, status] of [['/', 200], ['/savings', 200], ['/nope', 404]] as const) {
+    for (const [path, status] of [['/', 200], ['/dashboard', 200], ['/nope', 404]] as const) {
       for (const method of ['GET', 'HEAD']) {
         const env = { ASSETS: site() };
         const res = await route(get(path, { method, headers: { 'If-None-Match': '"abc"', 'Accept-Encoding': 'br' } }), env);

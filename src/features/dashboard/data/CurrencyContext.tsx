@@ -51,10 +51,3 @@ export const useCurrency = () => {
   if (!ctx) throw new Error('useCurrency must be used inside CurrencyProvider');
   return ctx;
 };
-
-// For figures that are not the user's own (the savings calculator, which has no switch to show them again): never masked.
-export const AlwaysShown = ({ children }: { children: ReactNode }) => {
-  const ctx = useCurrency();
-  const value = useMemo<CurrencyValue>(() => ({ ...ctx, hidden: false, format: (amount, code = ctx.currency) => formatMoney(amount, code) }), [ctx]);
-  return <CurrencyContext.Provider value={value}>{children}</CurrencyContext.Provider>;
-};

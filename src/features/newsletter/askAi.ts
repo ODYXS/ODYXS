@@ -19,8 +19,8 @@ export const cleanQuestion = (raw: string): string | null => {
   return q.length >= QUESTION_MIN && q.length <= QUESTION_MAX ? q : null;
 };
 
-export type AskPage = 'home' | 'dashboard' | 'brief' | 'savings' | 'legal';
-const PAGES: Record<string, AskPage> = { '/': 'home', '/dashboard': 'dashboard', '/dev/dashboard': 'dashboard', '/brief': 'brief', '/dev/newsletter': 'brief', '/savings': 'savings', '/legal': 'legal' };
+export type AskPage = 'home' | 'dashboard' | 'brief' | 'legal';
+const PAGES: Record<string, AskPage> = { '/': 'home', '/dashboard': 'dashboard', '/dev/dashboard': 'dashboard', '/brief': 'brief', '/dev/newsletter': 'brief', '/legal': 'legal' };
 
 export type AskContext = { tickers: string[]; stock: string | null; page: AskPage | null };
 type Listed = readonly { ticker: string }[];

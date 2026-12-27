@@ -6,7 +6,7 @@ import { filterSuggestions, SUGGESTIONS } from '../newsletter/askSuggestions';
 import type { Suggestion } from '../newsletter/askSuggestions';
 import { askQuestion } from '../stock/stockMath';
 
-export type SectionId = 'overview' | 'holdings' | 'plan' | 'watchlist' | 'brief' | 'earnings' | 'savings';
+export type SectionId = 'overview' | 'holdings' | 'plan' | 'watchlist' | 'brief' | 'earnings';
 
 export const SECTIONS: { id: SectionId; label: string }[] = [
   { id: 'overview', label: 'Overview' },
@@ -15,7 +15,6 @@ export const SECTIONS: { id: SectionId; label: string }[] = [
   { id: 'watchlist', label: 'Watchlist' },
   { id: 'brief', label: 'Daily Brief' },
   { id: 'earnings', label: 'Earnings' },
-  { id: 'savings', label: 'Savings' },
 ];
 
 // signed out these dashboard tabs only lead to the sign-in wall
@@ -34,7 +33,6 @@ export const isQuestion = (raw: string): boolean => {
 // the dev pages keep their own dashboard and brief
 export const sectionPath = (id: SectionId, pathname: string): string => {
   const dev = pathname.startsWith('/dev/');
-  if (id === 'savings') return '/savings';
   if (id === 'brief' || id === 'earnings') return dev ? '/dev/newsletter' : '/brief';
   return `${dev ? '/dev/dashboard' : '/dashboard'}?tab=${id}`;
 };
@@ -102,9 +100,11 @@ export const jumpItems = ({ query, held, watched, names, found, member, canQueue
 };
 
 // arrows move and wrap, Enter picks; the first row is highlighted to begin with. Escape and Tab belong to the dialog.
+// The list is drawn bottom up (first row next to the input), so the arrow that points up goes to the next row.
 export const jumpKey = (active: number, key: string, count: number): { active: number; pick: number | null; consume: boolean } => {
   if (key === 'Escape' || key === 'Tab') return { active, pick: null, consume: false };
-  const out = comboKey({ open: true, active }, key, count);
+  const seen = key === 'ArrowUp' ? 'ArrowDown' : key === 'ArrowDown' ? 'ArrowUp' : key;
+  const out = comboKey({ open: true, active }, seen, count);
   return { active: out.pick !== null || !out.consume ? active : out.state.active, pick: out.pick, consume: out.consume };
 };
 

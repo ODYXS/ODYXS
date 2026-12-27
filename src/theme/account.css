@@ -17,6 +17,8 @@ html.rh .acct-btn{flex:none;min-width:44px;height:44px;padding:0;gap:var(--sp-2)
 .acct-nav a .ic{color:var(--muted)}
 .acct-nav a[aria-current]{color:var(--accent)}
 @media (min-width:768px){.acct-nav{display:none}}   /* the top bar has the same links */
+/* one press on Ask AI or Tools swaps this sheet for them, so the corner buttons stay above its scrim (phones: the sheet covers them) */
+@media (min-width:768px){html:has(.dash-ov .acct) :is(.tb-ask,.tb-dock){z-index:calc(var(--z-dialog) + 1)}}
 .acct-io{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
 .acct-row{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);min-height:44px}
 .acct .cc-sw::after{content:"";position:absolute;inset:-8px 0}   /* a 44px target */

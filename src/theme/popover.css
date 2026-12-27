@@ -34,3 +34,11 @@ html.rh .po-help svg[viewBox="0 0 24 24"]{width:var(--ic-md);height:var(--ic-md)
   .po,.po[data-open]{transform:none;transition:opacity var(--dur-1) linear!important}   /* !important: shell.css switches every transition off under reduced motion; this opacity fade is kept on purpose */
   .po-help,.po-help:hover{transform:none;transition:none}
 }
+
+/* the Updates dialog (features/updates): dated entries, newest first, parted by hairlines */
+.upd{margin:0;padding:0;list-style:none;max-height:min(60dvh,520px);overflow-y:auto}
+.upd li{display:grid;gap:var(--sp-1);padding:var(--sp-3) 0}
+.upd li+li{border-top:var(--bw) solid var(--hair)}
+.upd time{color:var(--muted);font-size:.8rem}
+.upd b{font-weight:var(--w-semibold)}
+html.rh .share-box .upd p{margin:0;line-height:1.5}

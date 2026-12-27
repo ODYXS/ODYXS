@@ -1,7 +1,5 @@
-// The My Plan form: its text fields, their checks, the plan row in another currency, and the numbers carried over from the savings calculator
-// (localStorage, checked on every read). No React.
-import { parseNumber, validateInputs } from '../../lib/compound';
-import { isCurrencyCode } from '../../lib/currency';
+// The My Plan form: its text fields, their checks, and the plan row in another currency. No React.
+import { parseNumber } from '../../lib/compound';
 import type { CurrencyCode } from '../../lib/currency';
 import type { Plan } from './planData';
 
@@ -97,56 +95,4 @@ export const parseForm = (f: PlanForm, currency: CurrencyCode, year: number): Pa
     errors,
     note,
   };
-};
-
-// ---- numbers carried over from /savings ----
-
-export const HANDOFF_KEY = 'fh-plan-handoff';
-const HANDOFF_LIFE_MS = 24 * 60 * 60 * 1000; // long enough to sign in, short enough not to resurface later
-
-export type Handoff = { currency: CurrencyCode; initial: number; monthly: number; years: number; rate: number; at: number };
-
-export const parseHandoff = (raw: string | null, now: number): Handoff | null => {
-  if (!raw) return null;
-  try {
-    const v: unknown = JSON.parse(raw);
-    if (typeof v !== 'object' || v === null) return null;
-    const { currency, initial, monthly, years, rate, at } = v as Record<string, unknown>;
-    if (!isCurrencyCode(currency) || ![initial, monthly, years, rate, at].every((n) => typeof n === 'number')) return null;
-    if (!(now - (at as number) >= 0 && now - (at as number) < HANDOFF_LIFE_MS)) return null;
-    const checked = validateInputs({ initial: initial as number, monthly: monthly as number, years: years as number, annualReturnPct: rate as number, frequency: 'monthly' });
-    if (!checked.ok) return null;
-    return { currency, initial: checked.value.initial, monthly: checked.value.monthly, years: checked.value.years, rate: checked.value.annualReturnPct, at: at as number };
-  } catch {
-    return null;
-  }
-};
-
-export const readHandoff = (): Handoff | null => {
-  try {
-    const raw = localStorage.getItem(HANDOFF_KEY);
-    const handoff = parseHandoff(raw, Date.now());
-    if (raw && !handoff) localStorage.removeItem(HANDOFF_KEY); // expired or not ours
-    return handoff;
-  } catch {
-    return null;
-  }
-};
-
-// false when the browser blocks storage: the numbers cannot be carried over
-export const saveHandoff = (h: Omit<Handoff, 'at'>): boolean => {
-  try {
-    localStorage.setItem(HANDOFF_KEY, JSON.stringify({ ...h, at: Date.now() }));
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-export const clearHandoff = () => {
-  try {
-    localStorage.removeItem(HANDOFF_KEY);
-  } catch {
-    // storage blocked: nothing was kept
-  }
 };

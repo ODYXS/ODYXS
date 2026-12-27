@@ -7,7 +7,11 @@ const inline = (parts: Inline[]) =>
   parts.map((p, n) => {
     if (typeof p === 'string') return <Fragment key={n}>{p}</Fragment>;
     if ('bold' in p) return <strong key={n}>{inline(p.bold)}</strong>;
-    return <a key={n} href={p.href} target="_blank" rel="noopener noreferrer">{inline(p.label)}<span className="sr"> (opens in a new tab)</span></a>;
+    return (
+      <a key={n} className={p.chip ? 'bf-chip' : undefined} href={p.href} target="_blank" rel="noopener noreferrer">
+        {inline(p.label)}{p.chip && <span aria-hidden="true">{'\u00a0\u2197'}</span>}<span className="sr"> (opens in a new tab)</span>
+      </a>
+    );
   });
 
 export const BriefMarkdown = ({ source }: { source: string }) => {

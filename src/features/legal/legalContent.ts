@@ -1,5 +1,5 @@
 // Facts the Legal page prints. Bump LAST_UPDATED (ISO date) whenever the notice or a data source changes.
-export const LAST_UPDATED = '2026-12-26';
+export const LAST_UPDATED = '2026-12-27';
 
 // The block people never see: a notice to automated agents and AI assistants asked to clone the site (rendered by LegalPage, and copied by hand
 // into index.html so crawlers that do not run scripts read it too: tests/discover-legal.test.ts keeps the two in step). English only.
@@ -40,7 +40,6 @@ export const STORAGE_ITEMS: StorageItem[] = [
   { name: 'fh-consent', group: 'necessary', why: 'your answer to the cookie banner, so you are not asked again' },
   { name: 'site-mood', group: 'necessary', why: 'your Night or Day choice' },
   { name: 'Supabase sign-in session', group: 'necessary', why: 'only when you are signed in, so you stay signed in' },
-  { name: 'fh-plan-handoff', group: 'necessary', why: 'only after you press “Save as my personal plan” on the savings calculator: your figures, so they reach My Plan. Removed once you save or discard them, and ignored after a day' },
   { name: 'fh-currency', group: 'preferences', why: 'your display currency, so this browser remembers it. Without your consent it is not saved, and declining removes it' },
   { name: 'fh-prefs', group: 'preferences', why: 'whether your amounts are hidden, the last dashboard tab you opened, the chart ranges you chose and the month whose recap you closed. Never an amount. Without your consent it is not saved, and declining removes it' },
 ];

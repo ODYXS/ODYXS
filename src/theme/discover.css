@@ -42,7 +42,7 @@
 .dc-news span{color:var(--muted)}
 
 /* the main link is the card's stretched link: its ::after covers the whole card, so the card is the click target (no transform on the link,
-   or the cover would shrink to it). The second link sits above the cover. The card shows the focus ring and lifts under a real hover. */
+   or the cover would shrink to it). The card shows the focus ring and lifts under a real hover. */
 .dc-act{grid-area:act;align-self:end;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-4)}
 .dc-go{display:inline-flex;align-items:center;gap:var(--sp-2);min-height:44px;padding:0 var(--sp-4);border-radius:var(--r-pill);color:var(--ink);background:var(--glass);
   box-shadow:inset 0 0 0 var(--bw) color-mix(in oklab,var(--accent) 75%,transparent),var(--shadow-1);font-size:.92rem;font-weight:var(--w-semibold);text-decoration:none}
@@ -50,7 +50,6 @@
 .dc-go:focus-visible{outline:none}
 .dc-card:has(.dc-go:focus-visible){outline:2px solid var(--accent);outline-offset:3px}
 .dc-go svg{transition:transform var(--dur-2) var(--ease)}
-.dc-try{position:relative;z-index:3;display:inline-flex;align-items:center;min-height:44px;color:var(--ink);font-size:.9rem;font-weight:var(--w-medium);text-underline-offset:3px}
 .dc-card{transition:transform var(--dur-2) var(--ease)}
 @media (hover:hover) and (prefers-reduced-motion:no-preference){
   .dc-card:hover{transform:translateY(-2px)}

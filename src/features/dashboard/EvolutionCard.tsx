@@ -4,7 +4,8 @@
 // Changing the range refetches: the chart keeps the previous lines, dimmed, and morphs to the new ones. Changing the currency morphs without a request.
 // Empty with no positions (no request is made), skeleton while the first data loads, a plain message and a retry on error.
 // "Compare" draws the same money, put into an index fund on the same days (sameMoneyValues in evolutionMath.ts), with its own dotted line.
-// With a monthly amount in My Plan, a switch carries the chart on from the last close with the planned money in and three assumed returns.
+// With a monthly amount in My Plan, a switch carries the chart on from the last close with the planned money in and three assumed returns
+// (one "Projected plan" line while they are too close to tell apart).
 import { useMemo, useState } from 'react';
 import { Pill } from '../../components/Pill';
 import { LineChart } from '../../components/charts/LineChart';
@@ -16,7 +17,7 @@ import { useCurrency } from './data/CurrencyContext';
 import { useSymbolHistory } from './data/usePortfolioHistory';
 import type { Evolution } from './data/usePortfolioHistory';
 import type { RowsStatus } from './data/useOwnedRows';
-import { BENCHMARKS, chartPoints, COMPARE_OPTIONS, fullDate, headlineAt, RANGE_NAME, RANGE_OPTIONS, sameMoneyValues, toLinePoints } from './evolutionMath';
+import { BENCHMARKS, chartPoints, COMPARE_OPTIONS, fullDate, headlineAt, planLinesMerge, RANGE_NAME, RANGE_OPTIONS, sameMoneyValues, toLinePoints } from './evolutionMath';
 import type { Compare } from './evolutionMath';
 import { RadioGroup } from './RadioGroup';
 import { Money, SignedMoney, SignedPct } from './Signed';
@@ -38,6 +39,7 @@ const PLAN_SERIES: LineSeries[] = [
   { key: 'base', label: `Plan at ${RATES.base}% a year`, color: 'var(--accent)', dashed: true, area: false },
   { key: 'high', label: `Plan at ${RATES.high}% a year`, color: 'color-mix(in oklab, var(--accent) 55%, var(--ink))', dashed: 'dot', area: false },
 ];
+const MERGED_PLAN_SERIES: LineSeries[] = PLAN_SERIES.flatMap((s) => (s.key === 'low' || s.key === 'high' ? [] : [s.key === 'base' ? { ...s, label: 'Projected plan' } : s]));
 
 export const EvolutionCard = ({ evo, positionCount, positionsStatus, plan }: EvolutionCardProps) => {
   const { currency, format, hidden, convert } = useCurrency();
@@ -67,7 +69,8 @@ export const EvolutionCard = ({ evo, positionCount, positionsStatus, plan }: Evo
   const fromPurchase = series?.fromPurchase ?? false;
   const head = headlineAt(points, active, fromPurchase);
   const benchHead = bench && headlineAt(bench, active, fromPurchase);
-  const lines = planned ? PLAN_SERIES : SERIES;
+  const merged = planned && planLinesMerge(data);
+  const lines = merged ? MERGED_PLAN_SERIES : planned ? PLAN_SERIES : SERIES;
   const shownLines: LineSeries[] = bench && index ? [...lines, { key: 'bench', label: `Same money in ${index.name}`, color: 'var(--ink)', dashed: 'dot', area: false }] : lines;
   const last = points[points.length - 1];
   const closes = shownRange === '5y' ? 'Weekly' : 'Daily';
@@ -95,6 +98,7 @@ export const EvolutionCard = ({ evo, positionCount, positionsStatus, plan }: Evo
               {planned && (
                 <p className="po-note">
                   From {fullDate(last.t)} the chart shows your plan: your planned monthly investing{gap > 0 ? ' (after the safety buffer)' : ''} at {RATES.low}%, {RATES.base}% and {RATES.high}% a year. Assumptions, not a forecast.
+                  {merged && ` Over this window the three are too close to tell apart, so one line at ${RATES.base}% stands for them.`}
                 </p>
               )}
             </Trace>

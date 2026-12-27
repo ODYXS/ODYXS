@@ -6,7 +6,7 @@ export const NotFound = () => (
   <div className="page">
     <GlassCard eyebrow="404" display={<><b>Page</b> <span className="lite">not <em>found.</em></span></>} lede="This address does not lead anywhere on ODYXS. Check the link, or start again from one of these.">
       <div className="err-actions">
-        <Pill to="/" irid>Go to Discover</Pill>
+        <Pill to="/" variant="primary">Go to Discover</Pill>
         <Pill to="/dashboard">Open the dashboard</Pill>
       </div>
     </GlassCard>

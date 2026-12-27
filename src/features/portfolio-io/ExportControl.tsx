@@ -1,14 +1,11 @@
-// "Export" in the Positions card: CSV or JSON, made in this browser. With amounts hidden it asks once first, as the file holds the real ones.
-// ExportConfirm and saveExport also serve the account sheet.
-import { useState } from 'react';
+// Export of the positions as CSV or JSON, made in this browser, for the account sheet. With amounts hidden it asks once first (ExportConfirm),
+// as the file holds the real ones.
 import { Pill } from '../../components/Pill';
 import type { Position } from '../../lib/portfolio';
 import { localToday } from '../dashboard/dashboardMath';
-import { useCurrency } from '../dashboard/data/CurrencyContext';
 import { Dialog } from '../dashboard/Dialog';
 import '../../theme/io.css';
 import { toCsv, toJson } from './csvMath';
-import { requestExport } from './ioMath';
 
 export type ExportFormat = 'csv' | 'json';
 
@@ -32,21 +29,3 @@ export const ExportConfirm = ({ format, positions, opener, onClose }: { format: 
     </div>
   </Dialog>
 );
-
-export const ExportControl = ({ positions }: { positions: Position[] }) => {
-  const { hidden } = useCurrency();
-  const [asking, setAsking] = useState<{ format: ExportFormat; opener: HTMLElement } | null>(null);
-  const none = positions.length === 0;
-  return (
-    <div className="io-export" role="group" aria-label="Export positions">
-      <span aria-hidden="true">Export</span>
-      {(['csv', 'json'] as const).map((format) => (
-        <Pill key={format} variant="ghost" size="compact" disabled={none} aria-label={`Export ${format.toUpperCase()}`}
-          onClick={(e) => { const opener = e.currentTarget as HTMLElement; requestExport(hidden, () => setAsking({ format, opener }), () => saveExport(format, positions)); }}>
-          {format.toUpperCase()}
-        </Pill>
-      ))}
-      {asking && <ExportConfirm {...asking} positions={positions} onClose={() => setAsking(null)} />}
-    </div>
-  );
-};

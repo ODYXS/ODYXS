@@ -2,7 +2,7 @@
 // Display currency and hidden amounts come from CurrencyProvider. The controls for them, and for adding and
 // refreshing, are in the floating toolbar (features/dock). Here: four tabs; the tab is in the address (?tab=), so it can be linked, and the last one is remembered when the visitor allows it.
 // On phones the bottom dock (components/Dock.tsx) replaces the tab bar, and a small switch leads to the watchlist.
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LiquidTabs } from '../../components/LiquidTabs';
@@ -62,9 +62,6 @@ export const DashboardView = () => {
   // a panel mounts on its first visit and then stays, so folded lots and a running AI check survive a tab change
   const [visited, setVisited] = useState<ReadonlySet<DashTab>>(() => new Set([tab]));
   if (!visited.has(tab)) setVisited(new Set([...visited, tab]));
-  // numbers waiting from the calculator open My Plan, also after Google sign-in, which returns to /dashboard without the ?tab
-  useEffect(() => { if (plan.handoff && !params.get('tab')) pickTab('plan'); }, []);
-
   const [cashOpener, setCashOpener] = useState<HTMLElement | null>(null); // the button that opened the cash dialog
   const add = (e: MouseEvent) => positionDialog.open({ opener: e.currentTarget as HTMLElement });
   const now = new Date(); // read on every render: the quotes poll renders at least once a minute

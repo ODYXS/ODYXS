@@ -24,6 +24,17 @@ describe('direct brief markdown', () => {
     expect(html).toContain('href="https://example.com/b"');
   });
 
+  it('turns every written-out address into a chip that reads as its site, and leaves named links alone', () => {
+    const html = md('See https://www.reuters.com/markets/a?b=1, **https://bbc.co.uk/x** and [https://ft.com/y](https://ft.com/y) or https://en.wikipedia.org/wiki/A_(b). [Named](https://example.com/n) ftp://no.example');
+    const chips = [...html.matchAll(/<a class="bf-chip" href="([^"]+)" target="_blank" rel="noopener noreferrer">([^<]+)<span aria-hidden="true">\u00a0\u2197<\/span>/g)].map((m) => [m[1], m[2]]);
+    expect(chips).toEqual([
+      ['https://www.reuters.com/markets/a?b=1', 'reuters.com'], ['https://bbc.co.uk/x', 'bbc.co.uk'], ['https://ft.com/y', 'ft.com'], ['https://en.wikipedia.org/wiki/A_(b)', 'en.wikipedia.org'],
+    ]);
+    expect(html).toContain('<a href="https://example.com/n" target="_blank" rel="noopener noreferrer">Named<span');
+    expect(html).toContain('ftp://no.example');
+    expect(html).not.toContain('href="ftp');
+  });
+
   it('keeps hostile input as text: no tags, no scripts, no unsafe links, no images', () => {
     const html = md([
       '<script>alert(1)</script> <img src=x onerror=alert(1)>',

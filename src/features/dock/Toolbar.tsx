@@ -1,5 +1,5 @@
-// The floating toolbar of /dashboard, /brief and /savings (theme/dock.css). From 768px: "Ask AI" bottom left, the Tools dock bottom right, which
-// opens leftward. Phones: one bottom row, search circle | page pill | tools circle, with the tools in a tray that rises from it.
+// The floating toolbar of /dashboard and /brief (theme/dock.css). Two icon-only corner bubbles (.bub, theme/shell.css): Ask AI bottom left, Tools
+// bottom right, whose dock opens leftward from 768px. Phones: one bottom row, search circle | page pill | tools circle, with the tools in a tray above.
 // Escape closes the innermost panel and gives the focus back; a press or a Tab outside closes everything. Hidden while a phone keyboard is open.
 import { useEffect, useRef, useState } from 'react';
 import { Dock } from '../../components/Dock';
@@ -74,19 +74,18 @@ export const Toolbar = ({ member }: { member: boolean }) => {
   return (
     <>
       <div className="tb" data-away={typing || undefined}>
-        <button type="button" className="tb-ask tb-glass" aria-haspopup="dialog" aria-expanded={searching} onClick={(e) => (searching ? closeQuickJump() : openQuickJump(e.currentTarget))}>
+        <button type="button" className="tb-ask bub at-l" aria-label="Ask AI or search" aria-haspopup="dialog" aria-expanded={searching} onClick={(e) => (searching ? closeQuickJump() : openQuickJump(e.currentTarget))}>
           <Icon name="search" />
-          <span className="tb-word">Ask AI<span className="sr"> or search</span></span>
-          <kbd aria-hidden="true">{isMac() ? '⌘K' : 'Ctrl K'}</kbd>
+          <span className="bub-tip" aria-hidden="true">Ask AI ({isMac() ? '⌘K' : 'Ctrl K'})</span>
         </button>
         <Dock member={member} />
         <div ref={dock} className="tb-dock" data-state={open ? 'open' : shown ? 'leaving' : undefined}
           onBlur={(e) => { if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) closeOverlay(); }}
           onAnimationEnd={(e) => { if (!open && e.animationName.startsWith('dock-')) setKept(false); }}>
           {shown && <div id="tb-tools" className="tb-tools dock-tray" role="group" aria-label="Tools"><Tools member={member} pop={pop} onPop={setPop} onQuick={quick} /></div>}
-          <button ref={toggle} type="button" className="tb-toggle" aria-expanded={open} aria-controls={shown ? 'tb-tools' : undefined} onClick={() => (open ? closeOverlay() : openOverlay('tools'))}>
+          <button ref={toggle} type="button" className="tb-toggle bub tip-r" aria-label="Tools" aria-expanded={open} aria-controls={shown ? 'tb-tools' : undefined} onClick={() => (open ? closeOverlay() : openOverlay('tools'))}>
             <Icon name={open ? 'close' : 'tools'} />
-            <span className="tb-word">Tools</span>
+            <span className="bub-tip" aria-hidden="true">Tools</span>
           </button>
         </div>
       </div>

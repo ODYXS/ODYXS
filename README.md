@@ -1,8 +1,8 @@
 # ODYXS
 
-Market discovery, a personal dashboard (positions, watchlist, recommendations), savings tools and a Daily Brief of macro and market news. Informational only: nothing here is financial advice, and projections are illustrative.
+Market discovery, a personal dashboard (positions, watchlist, recommendations), a monthly plan and a Daily Brief of macro and market news. Informational only: nothing here is financial advice, and projections are illustrative.
 
-Routes: `/` (Discover), `/dashboard` (needs sign-in), `/savings`, `/brief` (alias `/newsletter`), `/legal`.
+Routes: `/` (Discover), `/dashboard` (needs sign-in), `/brief` (alias `/newsletter`), `/legal`. The old `/savings` address redirects to `/dashboard`.
 
 ## Contents
 
@@ -10,19 +10,18 @@ Routes: `/` (Discover), `/dashboard` (needs sign-in), `/savings`, `/brief` (alia
 2. [Local setup and scripts](#local-setup-and-scripts)
 3. [Environment variables](#environment-variables)
 4. [Market data providers](#market-data-providers)
-5. [Savings calculator and the PEA mode](#savings-calculator-and-the-pea-mode)
-6. [Free-tier limits](#free-tier-limits)
-7. [Caching](#caching)
-8. [Newsletter data sources](#newsletter-data-sources)
-9. [Grok brief](#grok-brief)
-10. [Ask AI](#ask-ai)
-11. [Risk check and the daily AI check](#risk-check-and-the-daily-ai-check)
-12. [Deployment (Cloudflare Workers)](#deployment-cloudflare-workers)
-13. [Supabase setup](#supabase-setup)
-14. [Ongoing maintenance](#ongoing-maintenance)
-15. [Known limitations](#known-limitations)
-16. [Design kit](#design-kit)
-17. [Brand and logo](#brand-and-logo)
+5. [Free-tier limits](#free-tier-limits)
+6. [Caching](#caching)
+7. [Newsletter data sources](#newsletter-data-sources)
+8. [Grok brief](#grok-brief)
+9. [Ask AI](#ask-ai)
+10. [Risk check and the daily AI check](#risk-check-and-the-daily-ai-check)
+11. [Deployment (Cloudflare Workers)](#deployment-cloudflare-workers)
+12. [Supabase setup](#supabase-setup)
+13. [Ongoing maintenance](#ongoing-maintenance)
+14. [Known limitations](#known-limitations)
+15. [Design kit](#design-kit)
+16. [Brand and logo](#brand-and-logo)
 
 ## Stack
 
@@ -217,24 +216,6 @@ The add and edit position dialog and the watchlist form ask the market before th
 - Unfolded, each lot is an indented line with its own quantity, buy price, buy date ("Bought 12 Mar 2025"), price, value, gain % and gain. **Edit and delete act on lots**, never on the group line. The group line has one "Add a lot" button that opens the Add position dialog with the ticker and market filled in and the keyboard on Quantity. After deleting a lot the keyboard goes to the next lot (or the previous one); a group left with one lot is a plain line again.
 - How the numbers are made: the average buy price is the total cost divided by the total quantity, in the position's own currency (cost = quantity x buy price, summed). Value, gain and gain % are the sum of the lots, each valued by the same `valuePosition` the summary uses (display currency at today's rate); the group's gain % is the total gain over the total cost, not an average of the lot percentages. So a group always equals the sum of its lots and the summary tiles do not change. With no quote, no exchange rate or a quote in another currency, the group shows the same dash and note as a single line, never a zero.
 - Phones (under 700 px) use the card list: the group card has the same buttons and the lots open as indented cards under it. The dev route `/dev/dashboard` has a "Several lots" scenario (development only, not in the production build).
-
-## Savings calculator and the PEA mode
-
-`/savings` projects regular saving month by month (`src/lib/compound.ts`, tests in `tests/savings-compound.test.ts`). The annual return is always the user's own assumption (7 by default, a neutral start, never a forecast), and the index or fund name is only a label.
-
-**Account type.** A switch at the top of "Your plan" (a radio group with arrow keys): **Standard** (the plain compound formula, unchanged) or **PEA**. In PEA mode the currency is fixed to EUR for the whole page (`EuroOnly.tsx` overrides the display currency for the page; the saved currency choice is not touched, and the currency pager is replaced by a one-line reason), the "Index" select becomes a fund select, and the plain formula is replaced by a whole-share simulation. Choices live in memory only (no localStorage, no cookies).
-
-**The model** (`src/lib/pea.ts`, tests in `tests/pea.test.ts`). Same conventions as Standard: month by month, the same monthly rate from the annual return and the compounding frequency, each contribution at the END of its month. The share price starts at the chosen price and grows with that same monthly rate. The lump sum buys `floor(lump / price)` shares at month 0 and the remainder stays as cash. Each month the contribution goes into cash, then `floor(cash / price)` shares are bought at that month's price and the remainder stays as cash, which earns nothing and never goes negative. Final value = shares x final price + cash. With the switch **My broker allows fractions** on, fractions are bought, cash is always zero and the result equals the Standard result (tested to 6 decimals for the three frequencies). Deposits (lump sum + contributions) stop at the 150,000 EUR ceiling; the page says from which year and month, and says when a lump sum above the ceiling was cut. If the contributions never add up to one share, the value is the cash and the page says so. Results show the three usual tiles, the chart and the table, plus "Shares held", "Cash not invested" and one plain sentence such as "With 200 EUR a month, your first share of CW8 is bought in month 4." The "?" next to the account type holds the PEA facts below in five short lines.
-
-**Verified facts** (Service Public and BOFiP, checked 2026-11-25): classic PEA deposit ceiling 150,000 EUR; a withdrawal before the end of the 5th year closes the plan (legal exceptions exist) and the gains are taxed (12.8% flat tax or the income scale, plus social charges); after 5 years a partial withdrawal does not close the plan, the gains are free of income tax but social charges still apply; the cash account earns nothing and cannot be negative; a purchase is debited from the available cash.
-
-**Not verified, so never stated as fact.** The 2026 social-charge rate on PEA gains (the page shows no rate and points to service-public.gouv.fr or the broker). Whether a given broker allows fractional shares (whole shares by default, the switch turns the rule off). Taxes and fund fees are not in the projection: the TER is shown for information and is NOT subtracted from the return.
-
-**The asset list.** One file, `src/features/savings/peaFunds.ts`, holds `PEA_FUNDS`: symbol (Yahoo ticker), name, index, replication (`Swap`, `Physical` or `null`), TER in percent or `null`, a `verified` flag, and the reference price (`refPrice`, with its date in `REF_DATE`). To add or change a fund, edit that array only. Never invent a TER or ISIN: use `null`. `verified: true` is only for a fund whose profile page showed it as PEA-eligible (justETF, 2026-11-25); `false` means "PEA in its name: confirm with your broker". Seven funds today: CW8 (MSCI World, swap), PSP5, PE500, PUST, CAC, ESE and PAEEM. There is also a "Custom share price" choice for any price per share, to test a low, mid or high price.
-
-**Live prices and the three price groups.** The first time PEA is selected the page makes ONE `GET /api/quotes?symbols=...` call for all the symbols (`usePeaPrices.ts`, shared for the session, a failure is forgotten so the next visit to PEA tries again). The list is grouped by the LIVE price: Low (under 50 EUR), Mid (50 to 200), High (over 200), so a fund moves group when its price does. The line under the select reads "Live price as of <time> (delayed)" or, when the call fails or a fund has no EUR quote, "Reference price from 25 Nov 2026, live price unavailable". This matters for a PEA because a share is bought whole: one share of an index fund can cost several hundred euros, while other funds on the same index cost far less.
-
-**Known limits of this mode.** Yahoo prices are delayed and unofficial. PEA eligibility and TER can change, and the reference prices and the list age: check the broker. Fractions depend on the broker. No tax is computed. The price is assumed to grow smoothly at the assumed return; a real share moves up and down, which changes which month a share becomes affordable.
 
 ## Free-tier limits
 
@@ -465,7 +446,7 @@ The request (`StressTestRequest` in `src/lib/apiTypes.ts`) holds a ticker, perce
 
 ## Deployment (Cloudflare Workers)
 
-The site deploys as one Cloudflare **Worker with static assets**: `wrangler.toml` points `main` at `functions/entry.ts` (answers `/api/*`) and `assets.directory` at `dist`. A path that matches no file also reaches `functions/entry.ts`: it returns `index.html` with 200 for the pages listed in `src/lib/pages.ts` (so `/dashboard` and `/savings` work on a direct visit or refresh) and with 404 for anything else. Add a new page to that list. Create a Workers project from the Git repository (Workers & Pages, Create, Connect to Git), then:
+The site deploys as one Cloudflare **Worker with static assets**: `wrangler.toml` points `main` at `functions/entry.ts` (answers `/api/*`) and `assets.directory` at `dist`. A path that matches no file also reaches `functions/entry.ts`: it returns `index.html` with 200 for the pages listed in `src/lib/pages.ts` (so `/dashboard` works on a direct visit or refresh) and with 404 for anything else. Add a new page to that list. Create a Workers project from the Git repository (Workers & Pages, Create, Connect to Git), then:
 
 | Setting | Value |
 |---|---|
@@ -530,7 +511,6 @@ Check these now and then (monthly is a reasonable rhythm), and after any provide
 - The country and the amount currency on an Earnings row come from Finnhub's free profile endpoint, whose `country` and `currency` formats are not documented (read as two and three letters, anything else ignored) and which was not tested against the live API (no key was available). Profiles are US only here. Until a company's profile arrives, or when it has no currency, its amounts show without any symbol.
 - Earnings rows show a company name and sector only when Yahoo knows the symbol: obscure small caps, very new listings and symbols with a dot (`BRK.B`) show the ticker alone. Sectors are Yahoo's own labels (unofficial, English, can change) and an ETF reads `ETF`.
 - Quote and recommendation figures can be delayed or stale (60 s and 6 h caches), and Yahoo is unofficial.
-- Savings projections are illustrative, not forecasts. PEA mode: Yahoo prices are delayed and unofficial; eligibility, TER and the fund list can change; fractions depend on the broker; no tax or fee is computed and the social-charge rate is not shown (see the Savings section).
 - The X API source and the Grok adapter have not been run against live services.
 - The newsletter relevance filter and categories are keyword rules, not understanding: a good headline can be dropped (a company story that mentions sport), an off-topic one can pass on a stray word, and a card can land in a neighbouring category. Tune the lists in `functions/_lib/relevance.ts` and `categories.ts`. Only the first 25 items of each feed are read.
 - The daily AI risk check has been run against mocks only, not a live Supabase project or a live model: the Supabase Auth (`/auth/v1/user`: 200 with an `id`) and PostgREST shapes (200 with a list on select, 201 on insert, 409 on the primary key) follow their docs. An insert that fails for another reason still answers and leaves that day unrecorded, so that user could run another check the same day. The IP and user limits are in memory, best effort: a fair-use cap, not a security boundary.

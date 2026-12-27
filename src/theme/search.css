@@ -1,17 +1,28 @@
-/* The Ask AI and search bar (features/search): one input over one list or one answer, on Liquid Glass (the .dock-tray surface of
-   theme/dock.css). From 768px it sits on the viewport's centre axis; on phones it rises from the bottom row with the input at its foot.
-   Order: dock < this bar < dialogs; over the stock sheet it takes the dialog level. Tokens only. */
-.qj-panel{position:fixed;z-index:var(--z-tray);display:flex;flex-direction:column;gap:var(--sp-2);box-sizing:border-box;min-width:0;padding:var(--sp-2);border-radius:var(--r-xl);color:var(--ink)}
-html:has(.st-ov[data-open]) .qj-panel.dock-tray{z-index:var(--z-dialog)}
+/* The Ask AI and search bar (features/search): a Liquid Glass panel anchored at the bottom, on the viewport's centre axis, that grows upward:
+   the input at its foot, the list above it drawn bottom up, or one answer. A frosted scrim (the Account dialog's) lies under the top bar, so
+   the Account button stays one press away. Order: page < scrim < top bar < dock < this bar < dialogs; over the stock sheet both take the
+   dialog level. Tokens only. */
+.qj-scrim{position:fixed;inset:0;z-index:var(--z-shell);background:color-mix(in oklab,var(--room) 55%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+/* --qj-bottom: level with the corner buttons. As tall as its content, up to --qj-tall and never over the top bar */
+.qj-panel{--qj-tall:640px;--qj-bottom:calc(var(--dock-gap,var(--sp-4)) + env(safe-area-inset-bottom));position:fixed;left:0;right:0;bottom:var(--qj-bottom);z-index:var(--z-tray);display:flex;flex-direction:column;gap:var(--sp-2);
+  box-sizing:border-box;width:min(640px,100% - 2 * var(--sp-5));min-width:0;max-height:min(var(--qj-tall),100dvh - env(safe-area-inset-top) - var(--bar-top) - var(--bar-h) - var(--sp-2) - var(--qj-bottom));margin-inline:auto;overflow:hidden;
+  padding:var(--sp-2);border-radius:var(--r-xl);color:var(--ink);background:color-mix(in oklab,var(--solid) 94%,transparent);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6);
+  box-shadow:inset 0 var(--bw) 0 var(--edge),0 0 0 var(--bw) var(--hair),var(--shadow-3)}
+html:has(.st-ov[data-open]) :is(.qj-panel,.qj-scrim){z-index:var(--z-dialog)}
 .qj-bar{display:flex;align-items:center;gap:var(--sp-3);flex:none;box-sizing:border-box;min-height:56px;padding:0 var(--sp-2) 0 var(--sp-4);border-radius:var(--r-pill);background:color-mix(in oklab,var(--room) 45%,transparent);box-shadow:inset 0 0 0 var(--bw) var(--hair)}
-.qj-bar>.ic{flex:none;width:18px;height:18px;color:var(--muted)}
+.qj-bar>.ic{flex:none;width:18px;height:18px;color:var(--muted);transform:translate(.5px,.5px)}   /* the handle pulls the glass up and left */
 .qj-bar:focus-within{box-shadow:inset 0 0 0 var(--bw) color-mix(in srgb,var(--accent) 75%,transparent),0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
 .qj-in{flex:1;min-width:0;height:var(--field-h);padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:16px}
 .qj-in::placeholder{color:var(--muted)}
 html.rh .qj-in:focus-visible{outline:none;box-shadow:none}   /* the ring is on the bar around it */
-.qj-x{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:var(--muted);cursor:pointer}
-.qj-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.qj-x{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:var(--muted);cursor:pointer}
+/* a reversed column scrolls from its foot: the first row and the status lines sit next to the input. An answer reads top down, resting at the foot. */
+.qj-body{display:flex;flex-direction:column-reverse;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.qj-body>*{flex:none}
+.qj-body[data-answer]{flex-direction:column}
+.qj-answer{margin-top:auto}
 .qj-list{margin:0;padding:0;list-style:none}
+.qj-list:not([hidden]){display:flex;flex-direction:column-reverse}
 .qj-opt{display:flex;align-items:center;gap:var(--sp-3);min-height:48px;box-sizing:border-box;padding:var(--sp-3) var(--sp-4);border-radius:var(--r-lg);cursor:pointer}
 .qj-opt b{min-width:0;font-weight:var(--w-semibold);overflow-wrap:anywhere}
 .qj-opt[aria-selected="true"]{background:color-mix(in oklab,var(--accent) 16%,transparent)}
@@ -36,25 +47,18 @@ html.rh .qj-in:focus-visible{outline:none;box-shadow:none}   /* the ring is on t
   .qj-skel i{background:linear-gradient(90deg,var(--vt-skel) 0%,var(--vt-sheen) 50%,var(--vt-skel) 100%) 0 0/200% 100%;animation:dash-shimmer 1.6s linear infinite}
 }
 
-@media (min-width:768px){
-  .qj-panel{top:12vh;left:0;right:0;width:min(640px,100% - 2 * var(--sp-5));max-height:min(72dvh,640px);margin-inline:auto}
-}
-@media (min-width:768px) and (prefers-reduced-motion:no-preference){
-  .qj-panel{animation:qj-in var(--dur-1) var(--ease)}
-}
-@keyframes qj-in{from{opacity:0;transform:translateY(calc(var(--sp-2) * -1))}}
-
-/* phones: taller than the Tools tray, the input at the foot, in thumb reach. The row's variables are missing where the toolbar is hidden. */
+/* phones: above the bottom row. The row's variables are missing where the toolbar is hidden. */
 @media (max-width:767.98px){
-  .qj-panel.dock-tray{bottom:calc(var(--dock-gap,var(--sp-3)) + env(safe-area-inset-bottom) + var(--dock-h,0px) + var(--sp-2));
-    height:min(70dvh,560px);max-height:calc(100dvh - var(--bar-top) - var(--bar-h) - var(--dock-gap,var(--sp-3)) - env(safe-area-inset-bottom) - var(--dock-h,0px) - 2 * var(--sp-2));overflow:hidden}
-  /* the keyboard is up (and the row is away): sit right on it */
-  .qj-panel.dock-tray[data-kb]{bottom:calc(var(--kb,0px) + var(--sp-2));max-height:calc(100dvh - var(--kb,0px) - 2 * var(--sp-2))}
-  .qj-body{order:1}
-  .qj-foot{order:2}
-  .qj-bar{order:3}
+  .qj-panel{--qj-tall:min(70dvh,560px);--qj-bottom:calc(var(--dock-gap,var(--sp-3)) + env(safe-area-inset-bottom) + var(--dock-h,0px) + var(--sp-2));width:min(440px,100% - 2 * var(--sp-3))}
   .qj-name:not(:empty)+.qj-meta{display:none}   /* one of the two fits beside the title */
 }
+/* the on-screen keyboard is up (phones: the row is away): sit right on it */
+.qj-panel[data-kb]{bottom:calc(var(--kb,0px) + var(--sp-2));max-height:calc(100dvh - var(--kb,0px) - env(safe-area-inset-top) - 2 * var(--sp-2))}
+@media (prefers-reduced-motion:no-preference){
+  .qj-panel{animation:qj-in var(--dur-2) var(--ease)}
+  .qj-scrim{animation:sheet-fade var(--dur-2) var(--ease)}
+}
+@keyframes qj-in{from{opacity:0;transform:translateY(var(--sp-5))}}
 
 /* the account sheet's "Search", on the pages without a toolbar (phones: the list of pages shows only there) */
 html.rh .acct-nav .acct-search{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-weight:var(--w-medium);cursor:pointer}

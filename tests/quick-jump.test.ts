@@ -1,6 +1,7 @@
 // The Ask AI and search bar's rows, ranking, keys and paths. Run: npx vitest run tests/quick-jump.test.ts
 import { describe, expect, it } from 'vitest';
-import { closeQuickJump, dismissQuickJump, openQuickJump } from '../src/features/search/quickJumpStore';
+import { closeOverlay, getOverlay, openOverlay } from '../src/features/dock/overlayStore';
+import { closeQuickJump, dismissQuickJump, onQuickJumpOpen, openQuickJump } from '../src/features/search/quickJumpStore';
 import { isJumpKey, isQuestion, jumpItems, jumpKey, sectionPath } from '../src/features/search/searchMath';
 
 const base = { held: ['AAPL', 'MC.PA', 'AAPL'], watched: ['NVDA', 'AAPL'], names: { AAPL: 'Apple Inc.', 'MC.PA': 'LVMH Moet Hennessy', NVDA: 'NVIDIA' }, found: [], member: true, canQueue: true, searching: false };
@@ -11,12 +12,12 @@ describe('jump results', () => {
   const found = [{ symbol: 'NVDA', name: 'NVIDIA', exchange: 'NASDAQ', type: 'Equity' as const, region: 'US' as const }, { symbol: 'NVO', name: 'Novo', exchange: 'NYSE', type: 'Equity' as const, region: 'US' as const }];
 
   it('lists holdings, then watchlist, then sections and starter questions at rest, each ticker once', () => {
-    expect(titles('').slice(0, 10)).toEqual(['AAPL', 'MC.PA', 'NVDA', 'Overview', 'Holdings', 'My Plan', 'Watchlist', 'Daily Brief', 'Earnings', 'Savings']);
-    expect(jumpItems({ ...base, query: '' }).slice(10).map((i) => i.meta)).toEqual(['Ask AI', 'Ask AI', 'Ask AI']);
+    expect(titles('').slice(0, 9)).toEqual(['AAPL', 'MC.PA', 'NVDA', 'Overview', 'Holdings', 'My Plan', 'Watchlist', 'Daily Brief', 'Earnings']);
+    expect(jumpItems({ ...base, query: '' }).slice(9).map((i) => i.meta)).toEqual(['Ask AI', 'Ask AI', 'Ask AI']);
   });
   it('hides the signed-in dashboard tabs when signed out', () => {
     const rest = titles('', { held: [], watched: [], member: false });
-    expect(rest.slice(0, 4)).toEqual(['Overview', 'Daily Brief', 'Earnings', 'Savings']);
+    expect(rest.slice(0, 3)).toEqual(['Overview', 'Daily Brief', 'Earnings']);
     expect(titles('plan', { member: false })).not.toContain('My Plan');
     expect(titles('watchlist', { member: false })).not.toContain('Watchlist');
   });
@@ -61,11 +62,27 @@ describe('the bar store', () => {
   });
 });
 
+describe('one overlay at a time', () => {
+  it('swaps the bar with the Account sheet or the Tools, either way, at once', () => {
+    openOverlay('account');
+    openQuickJump(null);
+    expect(getOverlay()).toBeNull();
+    let open = 0;
+    const off = onQuickJumpOpen(() => void open++);
+    openOverlay('tools'); // closes the bar
+    expect(getOverlay()).toBe('tools');
+    expect(open).toBe(0);
+    off();
+    closeOverlay();
+  });
+});
+
 describe('jump keys', () => {
   it('moves, wraps and picks; leaves Escape and Tab to the dialog', () => {
-    expect(jumpKey(0, 'ArrowDown', 3)).toMatchObject({ active: 1, consume: true });
-    expect(jumpKey(2, 'ArrowDown', 3).active).toBe(0);
-    expect(jumpKey(0, 'ArrowUp', 3).active).toBe(2);
+    // the list is drawn bottom up: up goes to the next row
+    expect(jumpKey(0, 'ArrowUp', 3)).toMatchObject({ active: 1, consume: true });
+    expect(jumpKey(2, 'ArrowUp', 3).active).toBe(0);
+    expect(jumpKey(0, 'ArrowDown', 3).active).toBe(2);
     expect(jumpKey(1, 'Enter', 3)).toMatchObject({ pick: 1, consume: true });
     expect(jumpKey(0, 'Enter', 0).pick).toBeNull();
     expect(jumpKey(1, 'Escape', 3).consume).toBe(false);
@@ -79,7 +96,7 @@ describe('jump keys', () => {
     expect(isJumpKey({ ...e, ctrlKey: true, shiftKey: true })).toBe(false);
   });
   it('keeps the dev pages on their own dashboard and brief', () => {
-    expect(sectionPath('plan', '/savings')).toBe('/dashboard?tab=plan');
+    expect(sectionPath('plan', '/legal')).toBe('/dashboard?tab=plan');
     expect(sectionPath('earnings', '/dev/dashboard')).toBe('/dev/newsletter');
   });
 });

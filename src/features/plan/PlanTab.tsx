@@ -71,7 +71,7 @@ const Field = ({ id, label, value, error, hint, inputMode = 'decimal', placehold
 type FormProps = { model: PlanModel; unpriced: number };
 
 const PlanForm = ({ model, unpriced }: FormProps) => {
-  const { form, set, errors, status, loading, money, currency, input, handoff, result, pending, canSave } = model;
+  const { form, set, errors, status, loading, money, currency, input, result, pending, canSave } = model;
   const symbol = CURRENCIES.find((c) => c.code === currency)?.symbol ?? currency;
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -79,12 +79,6 @@ const PlanForm = ({ model, unpriced }: FormProps) => {
   };
   return (
     <>
-      {handoff && (
-        <p className="dash-note" role="status">
-          From the calculator: {money(handoff.initial, handoff.currency)} to start, {money(handoff.monthly, handoff.currency)} a month, {handoff.years} years at {handoff.rate}% a year.
-          The monthly amount and the target year are filled in below. {model.lumpUsed ? 'The starting amount is entered as cash.' : 'The starting amount is not added: your plan starts from your real portfolio and cash.'} Your plan uses its own rates, not {handoff.rate}%. Nothing is saved until you press Save.
-        </p>
-      )}
       <form className="dash-form" noValidate onSubmit={submit}>
         <fieldset className="pl-group" disabled={status === 'loading'}>
           <legend className="sr">Your figures, in {currency}</legend>
@@ -132,8 +126,7 @@ const PlanForm = ({ model, unpriced }: FormProps) => {
 
         {result && <p className={result.ok ? 'dash-muted pl-line' : 'dash-err'} role={result.ok ? 'status' : 'alert'}>{result.message}</p>}
         <div className="dash-actions">
-          {handoff && <Pill onClick={model.discard} disabled={pending}>Discard these numbers</Pill>}
-          <Pill variant="primary" type="submit" disabled={!canSave || pending}>{pending ? 'Saving...' : handoff ? 'Save as my plan' : 'Save plan'}</Pill>
+          <Pill variant="primary" type="submit" disabled={!canSave || pending}>{pending ? 'Saving...' : 'Save plan'}</Pill>
         </div>
       </form>
     </>
@@ -141,7 +134,7 @@ const PlanForm = ({ model, unpriced }: FormProps) => {
 };
 
 export const PlanTab = ({ model, rows, quotes, evo, focus }: PlanTabProps) => {
-  const { text, status, loading, currency, input, handoff, result } = model;
+  const { text, status, loading, currency, input, result } = model;
   const unpriced = rows.filter((r) => r.valuation.stale).length;
   const screen = useRecommendations('all'); // for the type of each holding, as in the Risk check
   const kinds = useMemo(() => holdingKinds(screen.data?.items ?? null, quotes, rows), [screen.data, quotes, rows]);
@@ -203,8 +196,7 @@ export const PlanTab = ({ model, rows, quotes, evo, focus }: PlanTabProps) => {
         {phone && (
           <>
             {result?.ok && <p className="dash-muted pl-line" role="status">{result.message}</p>}
-            {handoff && <p className="dash-note-sm">Your calculator figures are filled in. Nothing is saved until you press Save.</p>}
-            <Pill variant="primary" onClick={(e) => setEditing(e.currentTarget as HTMLElement)}>{handoff ? 'Check and save my numbers' : 'Edit my numbers'}</Pill>
+            <Pill variant="primary" onClick={(e) => setEditing(e.currentTarget as HTMLElement)}>Edit my numbers</Pill>
           </>
         )}
       </section>

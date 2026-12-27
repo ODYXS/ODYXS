@@ -53,6 +53,7 @@ html.rh .nl-actions .nl-icon{display:inline-grid;place-items:center;flex:none;wi
 .bf-md h4{font-size:.95rem;font-weight:var(--w-semibold)}
 .bf-md :is(ul,ol){padding-inline-start:var(--sp-5);display:grid;gap:var(--sp-2)}
 .bf-md a{color:var(--ink)}
+.bf-md a.bf-chip{max-width:100%;vertical-align:middle}
 .bf-next{display:grid;gap:var(--sp-2)}
 .bf-next ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--sp-2)}
 .bf-next li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3);font-size:.92rem}

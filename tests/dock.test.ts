@@ -7,8 +7,8 @@ import { parsePrefs, startsHidden } from '../src/lib/prefs';
 
 describe('toolbarOn', () => {
   it('is on the three working pages only', () => {
-    for (const on of ['/dashboard', '/dashboard/', '/brief', '/newsletter', '/savings']) expect(toolbarOn(on, false), on).toBe(true);
-    for (const off of ['/', '/legal', '/nope', '/dev/dashboard']) expect(toolbarOn(off, false), off).toBe(false);
+    for (const on of ['/dashboard', '/dashboard/', '/brief', '/newsletter']) expect(toolbarOn(on, false), on).toBe(true);
+    for (const off of ['/', '/legal', '/savings', '/nope', '/dev/dashboard']) expect(toolbarOn(off, false), off).toBe(false);
     expect(toolbarOn('/dev/dashboard', true)).toBe(true);
   });
 });
@@ -19,7 +19,7 @@ describe('dockItems', () => {
     expect(dockItems(true, '/dev').map((i) => i.to)).toEqual(['/dev/dashboard?tab=overview', '/dev/dashboard?tab=holdings', '/dev/dashboard?tab=plan', '/dev/newsletter']);
   });
   it('never sends a signed-out visitor to the dashboard', () => {
-    expect(dockItems(false, '').map((i) => i.to)).toEqual(['/brief', '/savings']);
+    expect(dockItems(false, '').map((i) => i.to)).toEqual(['/brief']);
   });
 });
 

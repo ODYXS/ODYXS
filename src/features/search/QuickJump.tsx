@@ -1,6 +1,7 @@
 // The one Ask AI and search bar, mounted once in App: Ctrl+K / Cmd+K, the toolbar button, the account sheet and the stock sheet open it.
 // Holdings, watchlist, pages and, from two characters, stock search, in one combobox; a ticker gets its actions; a question is answered in
-// the same sheet. Escape, the close button or a press outside closes it. While another dialog is open the shortcut is left to the browser.
+// the same sheet. It rises from the bottom over a frosted scrim: the input at its foot, the best result right above it. Escape, the close
+// button or a press outside closes it. While another dialog is open the shortcut is left to the browser.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -61,7 +62,7 @@ const Panel = ({ opener, prefill = '' }: { opener: HTMLElement | null; prefill?:
 
   useEffect(() => {
     document.getElementById(`qj-o${active}`)?.scrollIntoView({ block: 'nearest' });
-  }, [active]);
+  }, [active, query]);
 
   // capture: these run before the stock sheet underneath, which leaves a key alone once it is taken
   useEffect(() => {
@@ -81,8 +82,8 @@ const Panel = ({ opener, prefill = '' }: { opener: HTMLElement | null; prefill?:
     };
     const away = (e: PointerEvent) => {
       const t = e.target as Element;
-      if (panel.current?.contains(t) || t.closest('.tb-ask,.po')) return; // the toolbar button toggles by itself
-      if (t.classList.contains('st-ov')) e.preventDefault(); // one press closes the bar, not the stock sheet with it
+      // the toolbar button toggles by itself; the scrim closes on click, so a tap never falls through to what is under it
+      if (panel.current?.contains(t) || t.closest('.tb-ask,.po,.qj-scrim')) return;
       closeQuickJump();
     };
     document.addEventListener('keydown', keys, true);
@@ -130,33 +131,37 @@ const Panel = ({ opener, prefill = '' }: { opener: HTMLElement | null; prefill?:
     if (entry) reset();
   };
 
+  // bottom up: the input last, the list drawn in reverse above it (theme/search.css), so the DOM order is the reading order around the input
   return createPortal(
-    <div ref={panel} className="qj qj-panel dock-tray" role="dialog" aria-modal="true" aria-labelledby="qj-title" data-kb={keyboard.open || undefined} style={{ '--kb': `${keyboard.covered}px` } as CSSProperties}>
-      <h2 id="qj-title" className="sr">Ask AI or search</h2>
-      <div className="qj-bar">
-        <Icon name="search" />
-        <input ref={input} className="qj-in" type="text" role="combobox" aria-label="Ask a question, or search stocks and pages" aria-autocomplete="list" aria-expanded={items.length > 0}
-          aria-controls="qj-list" aria-activedescendant={active >= 0 ? `qj-o${active}` : undefined} value={query} maxLength={QUESTION_MAX} autoComplete="off" spellCheck={false}
-          enterKeyHint="go" placeholder="Ask, or type a ticker" onChange={(e) => type(e.target.value)} onKeyDown={keys} />
-        <button type="button" className="qj-x" aria-label="Close" onClick={dismissQuickJump}><Icon name="close" /></button>
+    <>
+      <div className="qj-scrim" aria-hidden="true" onClick={dismissQuickJump} />
+      <div ref={panel} className="qj qj-panel" role="dialog" aria-modal="true" aria-labelledby="qj-title" data-kb={keyboard.open || undefined} style={{ '--kb': `${keyboard.covered}px` } as CSSProperties}>
+        <h2 id="qj-title" className="sr">Ask AI or search</h2>
+        <div className="qj-body" data-answer={entry ? true : undefined}>
+          <p className="qj-info" role="status">{said}</p>
+          <p className={entry ? 'sr' : 'qj-info'} role="status">{status}</p>
+          {entry && <div className="qj-answer"><AskPreview entry={entry} onRetry={() => void retry()} /></div>}
+          <ul id="qj-list" className="qj-list" role="listbox" aria-label="Results" hidden={!!entry}>
+            {items.map((item, i) => (
+              <li key={item.key} id={`qj-o${i}`} className="qj-opt" role="option" aria-selected={i === active} onMouseDown={(e) => e.preventDefault()}
+                onPointerMove={(e) => e.pointerType === 'mouse' && i !== active && setAt(i)} onClick={() => go(item)}>
+                <b>{item.title}</b>
+                <span className="qj-name">{item.name}</span>
+                <span className="qj-meta">{item.meta}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="qj-foot">AI-generated, can be wrong.<AskInfo /></p>
+        <div className="qj-bar">
+          <Icon name="search" />
+          <input ref={input} className="qj-in" type="text" role="combobox" aria-label="Ask a question, or search stocks and pages" aria-autocomplete="list" aria-expanded={items.length > 0}
+            aria-controls="qj-list" aria-activedescendant={active >= 0 ? `qj-o${active}` : undefined} value={query} maxLength={QUESTION_MAX} autoComplete="off" spellCheck={false}
+            enterKeyHint="go" placeholder="Ask, or type a ticker" onChange={(e) => type(e.target.value)} onKeyDown={keys} />
+          <button type="button" className="qj-x" aria-label="Close" onClick={dismissQuickJump}><Icon name="close" /></button>
+        </div>
       </div>
-      <div className="qj-body">
-        {entry && <AskPreview entry={entry} onRetry={() => void retry()} />}
-        <ul id="qj-list" className="qj-list" role="listbox" aria-label="Results" hidden={!!entry}>
-          {items.map((item, i) => (
-            <li key={item.key} id={`qj-o${i}`} className="qj-opt" role="option" aria-selected={i === active} onMouseDown={(e) => e.preventDefault()}
-              onPointerMove={(e) => e.pointerType === 'mouse' && i !== active && setAt(i)} onClick={() => go(item)}>
-              <b>{item.title}</b>
-              <span className="qj-name">{item.name}</span>
-              <span className="qj-meta">{item.meta}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="qj-info" role="status">{said}</p>
-        <p className={entry ? 'sr' : 'qj-info'} role="status">{status}</p>
-      </div>
-      <p className="qj-foot">AI-generated, can be wrong.<AskInfo /></p>
-    </div>,
+    </>,
     document.body,
   );
 };

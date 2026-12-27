@@ -1,10 +1,10 @@
 // The personal plan: the three-step directive, its plain sentences, the risk comfort check, the planned lines after the history, the form
-// (other currency, bad input) and the numbers carried over from the savings calculator.
+// (other currency, bad input).
 import { describe, expect, it } from 'vitest';
 import { lerpValues } from '../src/components/charts/chartMath';
 import { toLinePoints } from '../src/features/dashboard/evolutionMath';
 import { DEFAULT_PLAN, validPlan } from '../src/features/plan/planData';
-import { editsInCurrency, formFrom, parseForm, parseHandoff, planInCurrency } from '../src/features/plan/planForm';
+import { editsInCurrency, formFrom, parseForm, planInCurrency } from '../src/features/plan/planForm';
 import { bufferOf, directive, directiveText, planOverlay, riskWarning, trajectory } from '../src/features/plan/planMath';
 import type { PlanInput } from '../src/features/plan/planMath';
 
@@ -146,17 +146,5 @@ describe('form', () => {
     const r = parseForm({ ...formFrom(DEFAULT_PLAN), cash: '-5', monthly: 'abc', goalYear: '2026' }, 'EUR', 2026);
     expect(Object.keys(r.errors).sort()).toEqual(['cash', 'goalYear', 'monthly']);
     expect(validPlan(r.plan)).toBe(true);
-  });
-});
-
-describe('numbers from the savings calculator', () => {
-  const now = 1_000_000_000;
-  const good = { currency: 'EUR', initial: 1000, monthly: 200, years: 20, rate: 7, at: now - 1000 };
-  it('accepts only a fresh, well formed entry', () => {
-    expect(parseHandoff(JSON.stringify(good), now)).toEqual(good);
-    for (const bad of [{ currency: 'XXX' }, { monthly: -1 }, { monthly: '200' }, { years: 2.5 }, { rate: 99 }, { at: now - 25 * 3600 * 1000 }, { at: now + 5000 }]) {
-      expect(parseHandoff(JSON.stringify({ ...good, ...bad }), now)).toBeNull();
-    }
-    for (const raw of [null, '', 'nope', '1', 'null', '{}']) expect(parseHandoff(raw, now)).toBeNull();
   });
 });

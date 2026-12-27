@@ -1,5 +1,5 @@
-// Top bar: logo | five equal nav links with one liquid highlight | Night / Day switch and the account button. On phones (theme/shell.css) the links
-// leave the bar: the account sheet lists the pages and the bottom dock holds the main ones.
+// Top bar: logo | three equal nav links with one liquid highlight | Night / Day switch and the account button. On phones (theme/shell.css) the links
+// leave the bar: the account sheet lists the pages and the bottom dock holds the main ones. /legal is reached from the footer only.
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -10,9 +10,7 @@ import { pageKey } from '../lib/pages';
 export const NAV = [
   ['/', 'Discover'],
   ['/dashboard', 'Dashboard'],
-  ['/savings', 'Savings'],
   ['/brief', 'Daily Brief'],
-  ['/legal', 'Legal'],
 ] as const;
 
 // design.js wires only switches that exist at page load, so React-rendered ones are built with mountMood.

@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onRequestPost } from '../functions/api/ask';
 import { aiProvidersFor, buildUserMessage, cleanAnswer, parseAskBody, runAiChain, SYSTEM } from '../functions/_lib/ask';
-import { BOT_BRIEF_KEY, clearBotBriefMemory } from '../functions/_lib/botBrief';
+import { BOT_BRIEF_KEY, clearBotBriefMemory, botBriefFormatting } from '../functions/_lib/botBrief';
 import { BRIEF_KEY } from '../functions/_lib/brief';
 import { clearMemoryCache, saveShared } from '../functions/_lib/cache';
 import { buildSnapshot, getMarketSnapshot, indexLine, SNAPSHOT_INDICES } from '../functions/_lib/marketSnapshot';
@@ -452,7 +452,8 @@ describe('market snapshot', () => {
       const env = { ...BOTH, MARKET_CACHE: { get: async (key: string) => (key === BOT_BRIEF_KEY ? row : null), put: async () => {} } } as unknown as Env;
       const calls = mockFetch(() => jsonRes(geminiOk('ok')), () => jsonRes(groqOk('no')));
       expect((await post({ question: 'What happened today?' }, { env })).status).toBe(200);
-      return String(calls[0].init.body);
+      await botBriefFormatting(); // an unformatted bot brief is also formatted in the background: pick the question's own call
+      return String(calls.find((c) => !String(c.init.body).includes('ODYXS formatter'))!.init.body);
     };
     const editorial = await sent({ formatter: 'gemini', takeaways: ['Rates were kept.'], stories: [story] });
     expect(editorial).toContain('From the bot');

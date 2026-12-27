@@ -1,44 +1,67 @@
-/* Cookie consent (features/cookies). Undecided: a strip in the page flow under the fixed top bar, so it covers nothing at any width. Decided: the
-   preferences panel floats in the bottom-left corner only while the visitor has it open. Tokens only; nothing animates at rest. */
+/* Cookie consent (features/cookies): Revision Hub's surface (base/cookies.css), one glass card floating bottom right. A bar on the first visit, a
+   panel when reopened; it never sits in the page flow. After a choice "/" keeps a corner bubble (.bub, shell.css). Tokens only; nothing animates at rest.
+   --ck-lift lifts the card over the bottom row or the corner bubbles; --cc-room is the bar's height, kept free under the footer where it would cover it. */
 
-html.rh div.cc.lg{box-sizing:border-box;width:var(--page-w);margin:calc(var(--bar-top) + var(--bar-h) + var(--sp-3)) auto 0;border-radius:var(--r-xl);color:var(--ink)}
-html:has(.cc:not([data-float])) main{padding-top:var(--sp-4)}   /* the strip already clears the bar */
-/* floating: frosted like the top bar, because it sits over content */
-html.rh div.cc.lg[data-float]{position:fixed;left:var(--sp-4);bottom:calc(var(--sp-4) + env(safe-area-inset-bottom) + var(--dock-clear,0px));z-index:var(--z-dialog);width:min(420px,calc(100% - 2 * var(--sp-4)));margin:0;
-  max-height:calc(100dvh - 2 * var(--sp-4) - var(--dock-clear,0px));overflow-y:auto;background:var(--frost);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6)}
+html.rh{--ck-lift:var(--dock-clear,0px)}
+html.rh div.cc.lg{position:fixed;right:max(var(--sp-4),env(safe-area-inset-right));bottom:calc(max(var(--sp-4),env(safe-area-inset-bottom)) + var(--ck-lift));z-index:var(--z-dialog);box-sizing:border-box;
+  max-height:calc(100dvh - 2 * var(--sp-4) - var(--ck-lift));overflow-y:auto;border-radius:var(--r-xl);color:var(--ink);transform-origin:100% 100%;
+  background-color:color-mix(in oklab,var(--solid) 78%,transparent);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6)}
+.cc[data-view="bar"]{width:min(560px,100% - 2 * var(--sp-4))}
+.cc[data-view="panel"]{width:min(420px,100% - 2 * var(--sp-4))}
 .cc-face{box-sizing:border-box;width:100%}
+/* wide window: the bar takes the free right side and leaves the footer clear (188 = half the footer, its inset and a gap) */
+@media (min-width:1100px){.cc[data-view="bar"]{width:min(560px,calc(50% - 188px))}}
+@media (max-width:1099.98px){
+  html:has(.cc[data-view="bar"]) .foot{padding-bottom:calc(max(var(--sp-4),env(safe-area-inset-bottom)) + var(--ck-lift) + var(--cc-room,0px))}
+}
+/* one floating surface at a time: the undecided question waits while the Tools, the search bar, a dialog or a stock sheet is open */
+html:has(.share-ov,.st-ov,.qj-panel,#tb-tools) .cc[data-view="bar"]{visibility:hidden}
 
-/* strip: message and actions side by side, stacked under 560px */
-.cc-bar{padding:var(--sp-4);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--sp-4)}
+/* buttons */
+.cc-b{min-height:40px;padding:6px var(--sp-4);border:0;border-radius:var(--r-pill);cursor:pointer;font-family:var(--f-display);font-weight:var(--w-semibold);font-size:.92rem;color:var(--ink);white-space:nowrap;flex:1 1 auto;
+  background:var(--glass);box-shadow:inset 0 1px 0 var(--edge),0 0 0 1px var(--hair);transition:background-color var(--dur-2) var(--ease)}
+.cc-b:hover{background:var(--glass-hi)}
+.cc-b.ghost{background:transparent}
+.cc-b.primary{background:var(--accent-fill);color:#fff;box-shadow:none}
+html.rh .cc :is(button,a):focus-visible{outline:2.5px solid var(--ink);outline-offset:2px}
+
+/* bar: the message over the actions */
+.cc-bar{padding:var(--sp-4);display:grid;gap:var(--sp-4)}
 .cc-msg{margin:0;font-size:.95rem;line-height:1.5}
 .cc-msg a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .cc-actions{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
-.cc :is(a,button).pill{min-height:40px;padding:6px var(--sp-4);font-size:.92rem;font-weight:var(--w-semibold)}
-.cc-actions .pill{flex:1 1 auto;white-space:nowrap}
-@media (max-width:559px){
-  .cc-bar{gap:var(--sp-3)}
-  .cc-msg{font-size:.88rem}
-  .cc-bar{grid-template-columns:minmax(0,1fr)}
+@media (max-width:759px){
   .cc-bar .cc-actions{display:grid;grid-template-columns:1fr 1fr}
-  .cc-bar .pill-ghost{grid-column:1/-1}
+  .cc-bar .ghost{grid-column:1/-1}
 }
 
 /* panel */
 .cc-panel{padding:var(--sp-4);display:grid;gap:var(--sp-3)}
-.cc-panel h2{scroll-margin-top:calc(var(--bar-top) + var(--bar-h) + var(--sp-6));margin:0;font-size:var(--fs-h3);font-weight:var(--w-semibold);letter-spacing:-.02em;outline:none}
-.cc-row{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);padding-top:var(--sp-3);border-top:var(--bw) solid var(--hair)}
+.cc-panel h2{margin:0;font-size:var(--fs-h3);font-weight:var(--w-semibold);line-height:1.25;letter-spacing:-.02em;outline:none}
+.cc-row{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);padding:var(--sp-3);border-radius:calc(var(--r-xl) - var(--sp-4));   /* concentric with the surface */
+  background:var(--card);box-shadow:var(--card-shadow,inset 0 0 0 1px var(--hair))}
 .cc-row>div{display:grid;gap:var(--sp-1);min-width:0}
 .cc-row b{font-weight:var(--w-semibold)}
 .cc-row span{color:var(--muted);font-size:.88rem;line-height:1.45}
-.cc-row em{flex:none;padding:0 var(--sp-2);border-radius:var(--r-pill);background:var(--hair);font-size:.78rem;font-style:normal;font-weight:var(--w-semibold);white-space:nowrap}   /* the chip size */
+.cc-row em{flex:none;padding:2px var(--sp-2);border-radius:var(--r-pill);background:var(--hair);font-size:.78rem;font-style:normal;font-weight:var(--w-semibold);white-space:nowrap}
 .cc-panel .cc-actions{display:grid;grid-template-columns:1fr 1fr}
 .cc-panel .cc-save{grid-column:1/-1}
+.cc-head{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3)}
+.cc-x{width:36px;height:36px;flex:none;padding:0;border:0;border-radius:var(--r-pill);cursor:pointer;font:inherit;font-size:1.25rem;line-height:1;color:var(--ink);background:var(--glass);box-shadow:inset 0 1px 0 var(--edge),0 0 0 1px var(--hair)}
 
-/* the on/off switch */
+/* the on/off switch (also used by the account sheet and the earnings list) */
 .cc-sw{position:relative;flex:none;width:48px;height:28px;padding:0;border:0;border-radius:var(--r-pill);cursor:pointer;background:var(--hair);box-shadow:inset 0 0 0 var(--bw) var(--hair);
   transition:background-color var(--dur-2) var(--ease)}
+.cc .cc-sw::after{content:"";position:absolute;inset:-8px 0}   /* a 44px target */
 .cc-sw i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--ink);transition:transform var(--dur-2) var(--soft-spring)}
 .cc-sw[aria-checked="true"]{background:var(--accent-fill)}
 .cc-sw[aria-checked="true"] i{transform:translateX(20px);background:#fff}
 
-.cc-head{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3)}
+/* phones: the card spans the width, over the bottom row (on "/", over the two corner bubbles) */
+@media (max-width:767.98px){
+  html.rh:has(.cc[data-home]){--ck-lift:calc(var(--bub) + var(--sp-2))}
+  .cc-bar{padding:var(--sp-3);gap:var(--sp-2)}
+  .cc-msg{font-size:.88rem;line-height:1.4}
+  .cc-b{min-height:44px;padding:var(--sp-2) var(--sp-3);font-size:.86rem}
+}
+@media print{.cc,.cc-dot{display:none!important}}

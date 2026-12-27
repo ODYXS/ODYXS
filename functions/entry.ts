@@ -86,6 +86,8 @@ const page = async (request: Request, env: WorkerEnv, pathname: string): Promise
 
 export const route = async (request: Request, env: WorkerEnv): Promise<Response> => {
   const { pathname } = new URL(request.url);
+  // the savings calculator is gone: old bookmarks land on the dashboard
+  if (pageKey(pathname) === '/savings') return Response.redirect(new URL('/dashboard', request.url).href, 301);
   if (!pathname.startsWith('/api/') && pathname !== '/api') return page(request, env, pathname);
   const found = ROUTES[pathname.replace(/\/$/, '')];
   if (!found) return errorJson(404, 'Not found');
@@ -93,7 +95,7 @@ export const route = async (request: Request, env: WorkerEnv): Promise<Response>
   return found.handler({ request, env });
 };
 
-// scheduled: the cron in wrangler.toml rebuilds the fallback brief ahead of visitors, without an AI call while the bot's own brief is up.
+// scheduled: the cron in wrangler.toml formats a bot brief stored without formatting (one AI call) and rebuilds the fallback brief ahead of visitors.
 export default {
   fetch: route,
   scheduled: async (_event, env) => {

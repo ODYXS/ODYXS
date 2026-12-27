@@ -1,14 +1,16 @@
 // The ODYXS bot's own brief: the pasted text is formatted once by the AI when it is published, stored, and read back without any AI call.
 // The text and the model answer are both untrusted. The links of the text are taken out and numbered here and the model only cites numbers, so
 // every URL and source name comes from the text; figures must occur in it too. What is stored is checked again on every read, and a brief that
-// cannot be formatted is shown as it was written (mode 'direct').
+// cannot be formatted is shown as it was written (mode 'direct'). A stored brief that never got formatted is formatted here on its first read,
+// in the background, and the result cached (cache.ts), never written to the database.
 import type { Brief, BriefStory } from '../../src/lib/apiTypes';
-import { cleanItems, RAW_MAX } from '../../src/features/newsletter/grokBrief';
+import { cleanItems, parseGrokText, RAW_MAX } from '../../src/features/newsletter/grokBrief';
 import type { GrokItem, GrokPayload } from '../../src/features/newsletter/grokBrief';
 import { figures, plain, readAnswer, readText } from './aiText';
 import { aiProvidersFor, fence, isPlainObject, onlyKeys, runAiChain } from './ask';
 import { ProviderError } from './backoff';
 import { AI_TIMEOUT_MS, BRIEF_MAX_TOKENS, cleanTickers, LEN, MAX_SOURCES, MAX_STORIES, MAX_TAKEAWAYS, MIN_TAKEAWAYS, readStoryBody, tickersIn, WINDOW_HOURS } from './brief';
+import { loadShared, saveShared } from './cache';
 import { cardId, truncate, webLink } from './providers/digestutil';
 import { callSupabase, headersFor, supabaseConfig } from './supabaseAuth';
 import type { SupabaseConfig } from './supabaseAuth';
@@ -22,6 +24,8 @@ const LABEL_MAX = 30;
 export const KEPT_HOURS = 96; // holidays: the newest brief stays readable this long, shown under its own date
 const MEMORY_MS = 30_000; // how long an isolate trusts its last read
 const PUBLISHED_MS = 90_000; // longer right after a publish: KV may answer with the old value for up to 60 s
+const FORMAT_KEY = 'brief:botfmt:v1:';
+const FORMAT_RETRY_S = 1800; // one try per brief and half hour at most: the build lock, and the back-off after a failure
 
 type Link = { name: string; url: string };
 export type BriefSource = { marked: string; links: Link[]; known: Set<string> };
@@ -143,11 +147,10 @@ export const briefFromRow = (row: unknown): Brief | null => {
   return direct ? { ...base, mode: 'direct', direct, takeaways: [], stories: [] } : null;
 };
 
-// The AI step of a publish. formatted stays null when no provider gives a usable answer.
-export const formatRow = async (env: Env, payload: GrokPayload): Promise<BriefRow> => {
-  const created_at = new Date().toISOString();
-  const src = readSource(payload.raw_text, created_at.slice(0, 4));
-  const read = (answer: string) => parseEditorial(answer, src, payload.items.length);
+// The AI step: the editorial brief of a text, or null when no provider gives a usable answer. items: what the plain parser found in it.
+const formatText = async (env: Env, text: string, created_at: string, items: number): Promise<Omit<Brief, 'raw'> | null> => {
+  const src = readSource(text, created_at.slice(0, 4));
+  const read = (answer: string) => parseEditorial(answer, src, items);
   const result = await runAiChain(aiProvidersFor(env), EDITORIAL_SYSTEM, buildEditorialMessage(src), AI_TIMEOUT_MS, [], {
     maxTokens: BRIEF_MAX_TOKENS,
     clean: (answer) => {
@@ -156,7 +159,49 @@ export const formatRow = async (env: Env, payload: GrokPayload): Promise<BriefRo
     },
   });
   const lists = result && read(result.answer);
-  return { ...payload, created_at, formatted: lists ? { generatedAt: created_at, windowHours: WINDOW_HOURS, mode: 'editorial', formatter: result.provider, ...lists } : null };
+  return lists ? { generatedAt: created_at, windowHours: WINDOW_HOURS, mode: 'editorial', formatter: result.provider, ...lists } : null;
+};
+
+export const formatRow = async (env: Env, payload: GrokPayload): Promise<BriefRow> => {
+  const created_at = new Date().toISOString();
+  return { ...payload, created_at, formatted: await formatText(env, payload.raw_text, created_at, payload.items.length) };
+};
+
+// ---- a brief that was stored without its formatting ----
+
+type Cached = { formatted: Omit<Brief, 'raw'> | null }; // null: a try is running, or the last one gave nothing
+
+let formatting: Promise<void> | null = null;
+// the format in progress in this isolate, if any: tests wait for it
+export const botBriefFormatting = (): Promise<void> => formatting ?? Promise.resolve();
+
+const formatOnce = async (env: Env, key: string, brief: Brief): Promise<void> => {
+  await saveShared<Cached>(env, key, { formatted: null }, FORMAT_RETRY_S); // before the call, so a cut-off try backs off too
+  const text = brief.direct ?? '';
+  const formatted = await formatText(env, text, brief.generatedAt, parseGrokText(text).items.length);
+  if (formatted) await saveShared<Cached>(env, key, { formatted }, KEPT_HOURS * 3600);
+};
+
+// Lets the Worker finish a task after the response has gone (30 s at most). Outside workerd (tests, Pages) the task just runs on.
+const keepAlive = async (task: Promise<void>): Promise<void> => {
+  try {
+    (await import('cloudflare:workers')).waitUntil(task);
+  } catch {
+    // no such module here
+  }
+};
+
+// The cached editorial form of a direct brief, checked again like anything stored; else the brief as it is, and nobody waits for the model.
+const formattedOrDirect = async (env: Env, brief: Brief): Promise<Brief> => {
+  if (brief.mode !== 'direct' || !aiProvidersFor(env).some((p) => p.configured)) return brief;
+  const key = `${FORMAT_KEY}${brief.generatedAt}`;
+  const hit = await loadShared<Cached>(env, key);
+  if (hit) return (hit.formatted && briefFromRow({ created_at: brief.generatedAt, raw_text: brief.direct, items: [], formatted: hit.formatted })) || brief;
+  if (!formatting) {
+    formatting = formatOnce(env, key, brief).catch(() => {}).finally(() => { formatting = null; });
+    await keepAlive(formatting);
+  }
+  return brief;
 };
 
 // ---- storage ----
@@ -196,14 +241,16 @@ const fromKv = async (env: Env): Promise<Brief | null> => {
 };
 
 // The bot's newest brief of the last 24 h (or of `hours`, up to KEPT_HOURS), wherever it was stored, or null (none, not set up, or storage
-// trouble). Never calls the AI. One read covers both ages: the newest of the last 96 h is also the newest of the last 24 h.
+// trouble). Never waits for the AI (see formattedOrDirect). One read covers both ages: the newest of the last 96 h is also the newest of the last 24 h.
 export const latestBotBrief = async (env: Env, hours: number = WINDOW_HOURS): Promise<Brief | null> => {
   if (!memory || memory.until <= Date.now()) {
     const before = memory;
     const found = (await Promise.all([fromSupabase(env), fromKv(env)])).filter((b) => within(b, KEPT_HOURS)).sort((a, b) => b.generatedAt.localeCompare(a.generatedAt));
     if (memory === before) memory = { brief: found[0] ?? null, until: Date.now() + MEMORY_MS }; // else a publish came in meanwhile: it wins
   }
-  const brief = memory?.brief ?? null;
+  // formatted whatever age was asked: the cron asks for 24 h only, and an older brief is what visitors see on a holiday
+  const newest = memory?.brief ?? null;
+  const brief = newest && (await formattedOrDirect(env, newest));
   return within(brief, hours) ? brief : null;
 };
 

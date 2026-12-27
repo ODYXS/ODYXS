@@ -15,6 +15,7 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l);
 };
 
+export const onQuickJumpOpen = (l: () => void) => subscribe(() => { if (state) l(); });
 export const openQuickJump = (opener: HTMLElement | null, prefill?: string) => set({ opener, prefill });
 export const closeQuickJump = () => set(null);
 // closed by the reader with Escape, the close button or the shortcut: the focus goes back (an outside press keeps it where it landed)

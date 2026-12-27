@@ -1,5 +1,5 @@
 // GET /api/brief -> Brief (see src/lib/apiTypes.ts), public, no user data: the ODYXS bot's newest brief of the last 24 h, formatted when it was
-// published, so no visitor waits for an AI. Without one, the RSS brief: stored about 3 h. When that has no story or fails, the bot's newest brief of
+// published (or once in the background when that failed or never ran), so no visitor waits for an AI. Without one, the RSS brief: stored about 3 h. When that has no story or fails, the bot's newest brief of
 // the last 96 h, under its own date; 502 only when there is none of these.
 // POST /api/brief { text, title? } -> { ok, mode, brief }: publishes the bot's text. Two doors: the owner's Supabase session (stored in grok_briefs
 // with that same token, so row level security decides again) and, when BRIEF_INGEST_TOKEN is set, the bot itself (stored in KV).

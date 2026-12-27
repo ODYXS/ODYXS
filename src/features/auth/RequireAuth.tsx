@@ -2,7 +2,6 @@
 // The dashboard is the only private page, so the preview is a sample portfolio.
 import type { ReactNode } from 'react';
 import { GlassCard } from '../../components/GlassCard';
-import { readHandoff } from '../plan/planForm';
 import { authView } from './authView';
 import { ConnectedLogin } from './LoginBlock';
 import { SamplePreview } from './SamplePreview';
@@ -24,7 +23,6 @@ export const RequireAuth = ({ children }: { children: ReactNode }) => {
     case 'sign-in':
       return (
         <div className="gate">
-          {readHandoff() && <p className="dash-note gate-wide" role="status">Your calculator figures are kept in this browser. Sign in to check them in My Plan and save.</p>}
           <ConnectedLogin />
           <SamplePreview />
         </div>

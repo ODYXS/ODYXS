@@ -1,15 +1,18 @@
 // The tiny Markdown of a 'direct' brief: headings, bold, lists, paragraphs and links. The text is untrusted, so this only builds plain data
 // (strings, bold, links that passed safeHttpUrl); BriefMarkdown.tsx turns it into React text nodes. No HTML, no images. Every pattern is bounded.
+// An address written out (bare, or as its own link label) becomes a chip that reads as its site.
 import { safeHttpUrl } from '../dashboard/dashboardMath';
 
-export type Inline = string | { bold: Inline[] } | { href: string; label: Inline[] };
+export type Inline = string | { bold: Inline[] } | { href: string; label: Inline[]; chip?: true };
 export type Block =
   | { kind: 'heading'; level: number; text: Inline[] }
   | { kind: 'list'; ordered: boolean; items: Inline[][] }
   | { kind: 'text'; lines: Inline[][] };
 
-// 1: "!" of an image, 2: link label (one level of brackets), 3: address | 4, 5: bold | 6: bare address
-const TOKEN = /(!?)\[((?:[^[\]\n]|\[[^[\]\n]{0,200}\]){0,300})\]\(\s{0,5}<?((?:[^\s()<>]|\([^\s()<>]{0,500}\)){1,2000})>?(?:\s{1,5}["'][^)\n]{0,300}["'])?\s{0,5}\)|\*\*(?=\S)([^\n]{1,1000}?)\*\*|__(?=\S)([^\n]{1,1000}?)__|(https?:\/\/[^\s<>"'\])]{1,2000})/g;
+// 1: "!" of an image, 2: link label (one level of brackets), 3: address | 4, 5: bold | 6: bare address (balanced brackets kept)
+const TOKEN = /(!?)\[((?:[^[\]\n]|\[[^[\]\n]{0,200}\]){0,300})\]\(\s{0,5}<?((?:[^\s()<>]|\([^\s()<>]{0,500}\)){1,2000})>?(?:\s{1,5}["'][^)\n]{0,300}["'])?\s{0,5}\)|\*\*(?=\S)([^\n]{1,1000}?)\*\*|__(?=\S)([^\n]{1,1000}?)__|(https?:\/\/(?:[^\s<>"'()\]]|\([^\s()<>"'\]]{0,500}\)){1,2000})/g;
+
+const chip = (href: string): Inline => ({ href, label: [new URL(href).hostname.replace(/^www\./, '')], chip: true });
 
 export const parseInline = (text: string, depth = 0): Inline[] => {
   const out: Inline[] = [];
@@ -26,12 +29,12 @@ export const parseInline = (text: string, depth = 0): Inline[] => {
     if (address !== undefined) {
       const words = label ?? '';
       const href = image ? null : safeHttpUrl(address);
-      if (href) out.push({ href, label: words ? [words] : [href] });
+      if (href) out.push(words && !/^https?:\/\//i.test(words) ? { href, label: [words] } : chip(href));
       else push(words); // an image or a refused address leaves its words only
     } else if (bare !== undefined) {
       const cut = bare.replace(/[.,;:!?*_]{1,20}$/, '');
       const href = safeHttpUrl(cut);
-      if (href) out.push({ href, label: [cut] });
+      if (href) out.push(chip(href));
       else push(cut);
       push(bare.slice(cut.length));
     } else {

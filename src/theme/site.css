@@ -22,13 +22,14 @@ html.rh{
   --field-h:48px;
   --dock-pad:5px;
   --bar-top:12px;--bar-h:56px;        /* the fixed top bar */
+  --bub:48px;                         /* the corner bubbles; the footer is as tall (44px on phones) */
   --fs-h2:1.2rem;--fs-h3:1.15rem;     /* section heading, card or dialog title (the page h1 is the kit's .display) */
   --scroll-thumb:color-mix(in oklab,var(--ink) 24%,transparent);--scroll-thumb-hi:color-mix(in oklab,var(--ink) 44%,transparent);
   --gain-bg:color-mix(in oklab,var(--gain) 16%,transparent);
   --loss-bg:color-mix(in oklab,var(--loss) 16%,transparent);
 }
 @media (min-width:700px){html.rh{--card-pad-x:var(--sp-5);--sec-gap:var(--sp-5)}}
-@media (max-width:767.98px){html.rh{--bar-top:8px;--bar-h:52px}}
+@media (max-width:767.98px){html.rh{--bar-top:8px;--bar-h:52px;--bub:44px}}
 html.rh[data-mood="night"]{
   --rh-room:#0b1324;--rh-muted:#abb7ce;--solid:#141d34;
   --gain:#4ade80;--loss:#ff6b81;   /* pink-red: apart from the orange accent */

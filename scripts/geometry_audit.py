@@ -5,7 +5,7 @@ Needs `pip install playwright` and `python -m playwright install chromium`. Exit
 It starts no server. Every /api/ request is answered here with made-up data. There is no sign-in to mock: the signed-in pages are
 the dev ones (/dev/dashboard, /dev/newsletter), so the base URL must be a Vite dev server.
 
-Pages: / , /dev/dashboard, /savings, /brief (signed out), /dev/newsletter (signed in), /legal and a 404, at 1440x900, 820x1180 and 390x844.
+Pages: / , /dev/dashboard, /brief (signed out), /dev/newsletter (signed in), /legal and a 404, at 1440x900, 820x1180 and 390x844.
 
 What is compared (tolerance 1px unless said):
 (a) centred on the viewport's middle (innerWidth / 2): the top bar, the top nav pill (768px up), every line of a centred page headline,
@@ -33,7 +33,6 @@ VIEWPORTS = {'desktop': (1440, 900), 'tablet': (820, 1180), 'phone': (390, 844)}
 PAGES = [
     ('/', False, True),
     ('/dev/dashboard', True, False),
-    ('/savings', True, True),
     ('/brief', True, False),  # "Daily Brief" is left aligned by design
     ('/dev/newsletter', True, False),
     ('/legal', False, True),
@@ -106,7 +105,7 @@ MEASURE = """() => {
     bar: one('.topbar'), nav: one('.topbar .topnav'), navLinks: all('.topnav .nav-i'), brand: one('.topbar .brand'), mode: one('.topbar .seg'), account: one('.acct-btn'),
     headline: lines.map((l) => ({ ...l, x: (l.l + l.r) / 2 })),
     foot: one('.foot-in'), ask: one('.tb-ask'), toggle: one('.tb-toggle'), dock: one('.tb-dock'), pill: one('.tb nav.tabdock'), tray: one('#tb-tools'), bar_k: one('.qj-panel'),
-    pillIcons: all('.tb nav.tabdock .ic'), askIcon: one('.tb-ask .ic'), toggleIcon: one('.tb-toggle .ic'), toolCells: all('.tb-tools .tb-tool:not(.tb-savings) .tb-ic'),
+    pillIcons: all('.tb nav.tabdock .ic'), askIcon: one('.tb-ask .ic'), toggleIcon: one('.tb-toggle .ic'), toolCells: all('.tb-tools .tb-tool .tb-ic'),
   };
 }"""
 
@@ -215,7 +214,9 @@ class Audit:
         if device == 'phone':
             self.same([m[k]['y'] for k in ('ask', 'pill', 'toggle') if m[k]], 'phone row pieces: vertical centres')
         elif m['toolCells']:
-            self.same([b['y'] for b in m['toolCells']] + ([m['toggleIcon']['y']] if m['toggleIcon'] else []), 'dock icons: vertical centres')
+            cells = m['toolCells'] + ([m['toggleIcon']] if m['toggleIcon'] else [])
+            axis, way = ('x', 'horizontal') if device == 'tablet' else ('y', 'vertical')  # the dock is a column below 900px
+            self.same([b[axis] for b in cells], f'dock icons: {way} centres')
 
     def collide(self, page, skip, state):
         found = page.evaluate(COLLIDE)

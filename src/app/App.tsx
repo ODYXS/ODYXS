@@ -1,12 +1,12 @@
 // The quick jump (Ctrl+K) sits over every page. The Stock Deep-Dive (?stock=) and the Add position dialog are mounted once over every real page; the dev pages have their own over their in-memory data.
-// AuthProvider, CurrencyProvider, PortfolioProvider (the user's data, one state for every page), a data router (RouterProvider: the only router that runs `<Link viewTransition>`) and the routes inside the Layout: / (Discover), /dashboard (behind RequireAuth), /savings,
-// /brief (alias /newsletter) and /legal (public), a branded 404 for any other path, plus /design, /dev/dashboard, /dev/newsletter and /dev/login in dev only, as is the alignment overlay (?grid=1).
+// AuthProvider, CurrencyProvider, PortfolioProvider (the user's data, one state for every page), a data router (RouterProvider: the only router that runs `<Link viewTransition>`) and the routes inside the Layout: / (Discover), /dashboard (behind RequireAuth),
+// /brief (alias /newsletter) and /legal (public), /savings (gone, redirects to /dashboard), a branded 404 for any other path, plus /design, /dev/dashboard, /dev/newsletter and /dev/login in dev only, as is the alignment overlay (?grid=1).
 import { useLayoutEffect } from 'react';
-import { createBrowserRouter, createRoutesFromElements, Outlet, Route, RouterProvider, useLocation } from 'react-router-dom';
+import { createBrowserRouter, createRoutesFromElements, Navigate, Outlet, Route, RouterProvider, useLocation } from 'react-router-dom';
 import { AuthProvider } from '../features/auth/AuthProvider';
 import { DevLoginPage } from '../features/auth/DevLoginPage';
 import { RequireAuth } from '../features/auth/RequireAuth';
-import { AlwaysShown, CurrencyProvider } from '../features/dashboard/data/CurrencyContext';
+import { CurrencyProvider } from '../features/dashboard/data/CurrencyContext';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { DevDashboardPage } from '../features/dashboard/DevDashboardPage';
 import { DevRiskAdvice } from '../features/dashboard/DevRiskAdvice';
@@ -16,7 +16,6 @@ import { LegalPage } from '../features/legal/LegalPage';
 import { DevNewsletterPage } from '../features/newsletter/DevNewsletterPage';
 import { NewsletterPage } from '../features/newsletter/NewsletterPage';
 import { PortfolioProvider } from '../features/portfolio/PortfolioProvider';
-import { SavingsPage } from '../features/savings/SavingsPage';
 import { QuickJump } from '../features/search/QuickJump';
 import { StockSheet } from '../features/stock/StockSheet';
 import { DesignPage } from './DesignPage';
@@ -63,7 +62,7 @@ const router = createBrowserRouter(
         <Route element={<WithSheets />}>
           <Route path="/" element={<DiscoverPage />} />
           <Route path="/dashboard" element={<RequireAuth><DashboardPage /></RequireAuth>} />
-          <Route path="/savings" element={<AlwaysShown><SavingsPage /></AlwaysShown>} />
+          <Route path="/savings" element={<Navigate to="/dashboard" replace />} />
           <Route path="/newsletter" element={<NewsletterPage />} />
           <Route path="/brief" element={<NewsletterPage />} />
           <Route path="/legal" element={<LegalPage />} />

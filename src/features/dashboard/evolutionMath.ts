@@ -1,5 +1,6 @@
 // Pure helpers for the portfolio evolution card, the stats band sparkline and the watchlist sparklines: range options and the /api/history request,
 // the points handed to the line chart, the headline at the active point, and the last-month trend. No DOM, no React.
+import { niceTicks } from '../../components/charts/chartMath';
 import type { LinePoint } from '../../components/charts/LineChart';
 import type { SparklineTone } from '../../components/charts/Sparkline';
 import type { HistoryRange } from '../../lib/apiTypes';
@@ -39,6 +40,17 @@ export const toLinePoints = (points: (PortfolioPoint | OverlayPoint)[], locale?:
       values: values as Record<string, number>,
     };
   });
+};
+
+// On a short projection the three assumed returns draw as one line: true when low and high are never further apart than this share of the
+// value axis (about 12px of the chart), so a single line can stand for them.
+const ONE_LINE = 0.06;
+export const planLinesMerge = (data: readonly LinePoint[]): boolean => {
+  const all = data.flatMap((d) => Object.values(d.values));
+  if (all.length === 0) return false;
+  const ticks = niceTicks(Math.min(...all), Math.max(...all));
+  const axis = ticks[ticks.length - 1] - ticks[0];
+  return data.every((d) => d.values.high === undefined || d.values.high - d.values.low <= axis * ONE_LINE);
 };
 
 // base: what the percent is measured against; startGain: the value - invested already there at the first point, left out of the change

@@ -2,7 +2,6 @@
 // Currency, Live quotes. The one home of these controls. Signed out only Currency is left: the others need a portfolio.
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { CurrencyPager } from '../../components/CurrencyPager';
 import { Icon } from '../../components/icons';
 import { CURRENCIES } from '../../lib/currency';
@@ -18,7 +17,7 @@ const QUICK: { id: Quick; label: string }[] = [{ id: 'position', label: 'Add pos
 
 const Name = ({ children, value }: { children: ReactNode; value?: ReactNode }) => <span className="tb-tip"><span>{children}</span>{value && <span className="tb-val">{value}</span>}</span>;
 
-// mounted only while the tools are open, so the quotes poll runs on the brief and savings pages only then
+// mounted only while the tools are open, so the quotes poll runs on the brief page only then
 const LiveQuotes = () => {
   const { positions, quotes, quotesStatus, refresh } = usePortfolio();
   useLivePrices();
@@ -59,8 +58,6 @@ export const Tools = ({ member, pop, onPop, onQuick }: { member: boolean; pop: P
       )}
       {panel('currency', 'Display currency', <><span className="tb-ic tb-ccy" aria-hidden="true">{CURRENCIES.find((c) => c.code === currency)?.symbol}</span><Name value={currency}>Currency</Name></>, <CurrencyPager />)}
       {member && <LiveQuotes />}
-      {/* phones only: signed out the pill beside the tray already has it */}
-      {member && <Link to="/savings" viewTransition className="tb-tool tb-savings"><span className="tb-ic"><Icon name="savings" /></span><Name>Savings calculator</Name></Link>}
     </>
   );
 };

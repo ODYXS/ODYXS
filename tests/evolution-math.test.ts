@@ -5,7 +5,7 @@ import { portfolioSeries } from '../src/lib/portfolioSeries';
 import type { PortfolioPoint } from '../src/lib/portfolioSeries';
 import { summarise } from '../src/lib/portfolio';
 import type { Position } from '../src/lib/portfolio';
-import { changeTone, chartPoints, DEFAULT_RANGE, headlineAt, historyPath, lastMonthValues, MAX_POINTS, RANGE_OPTIONS, toLinePoints, trendTone } from '../src/features/dashboard/evolutionMath';
+import { changeTone, chartPoints, DEFAULT_RANGE, headlineAt, historyPath, lastMonthValues, MAX_POINTS, planLinesMerge, RANGE_OPTIONS, toLinePoints, trendTone } from '../src/features/dashboard/evolutionMath';
 
 const pt = (t: string, value: number, invested = 100): PortfolioPoint => ({ t, value, invested });
 const days = (from: string, n: number, step = 1): PortfolioPoint[] =>
@@ -151,5 +151,15 @@ describe('changeTone', () => {
     expect(changeTone(1.41)).toBe('success');
     expect(changeTone(-5.01)).toBe('danger');
     expect(changeTone(0)).toBe('accent');
+  });
+});
+
+describe('projected plan lines', () => {
+  const at = (values: Record<string, number>) => ({ key: JSON.stringify(values), label: '', values });
+  const history = [at({ value: 1000, invested: 900 }), at({ value: 1100, invested: 900 })];
+  it('merge only while low and high stay too close to tell apart', () => {
+    expect(planLinesMerge([...history, at({ planned: 1500, low: 1700, base: 1710, high: 1720 })])).toBe(true);
+    expect(planLinesMerge([...history, at({ planned: 1500, low: 1700, base: 1850, high: 1950 })])).toBe(false);
+    expect(planLinesMerge([])).toBe(false);
   });
 });

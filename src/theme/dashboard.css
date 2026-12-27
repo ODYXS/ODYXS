@@ -34,7 +34,6 @@
 /* signed out: sign-in next to the sample portfolio from 900px, stacked below with sign-in first */
 .gate{width:var(--page-w);margin-inline:auto;padding-bottom:var(--sp-6);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sec-gap);align-items:start;font-variant-numeric:tabular-nums}
 .gate>*{min-width:0}
-.gate>.gate-wide{grid-column:1/-1}
 .gate .dash-card{width:100%;align-items:stretch;gap:var(--sp-4);padding:var(--card-pad);text-align:left}
 .gate-badge{align-self:flex-start;margin:0;padding:var(--sp-1) var(--sp-3);border-radius:var(--r-lg);white-space:normal}
 .gate-stats{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:var(--sp-3)}
@@ -173,6 +172,7 @@ html.rh .dash-err{margin:0;color:var(--loss);font-size:.86rem;font-weight:var(--
 .dash-table tbody th{font-weight:var(--w-regular)}
 .dash-table tbody tr{border-top:var(--bw) solid var(--hair)}
 .dash-table b{font-weight:var(--w-semibold)}
+.dash-table .hold-native{display:block;color:var(--muted);font-size:.82rem}
 .dash-table .num{text-align:right}
 .dash-table tbody tr.hold-open{border-top:0}
 .dash-table .hold-open td{padding-top:0;white-space:normal}

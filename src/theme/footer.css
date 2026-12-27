@@ -1,19 +1,37 @@
-/* ODYXS footer: one compact glass pill on the page's centre axis, on the same line as the floating toolbar's two sides (16px from the bottom, 48px
-   high from 768px up). Phones: two centred rows of 36px targets; --dock-clear is the room of the bottom dock under it (0 when there is none).
-   Nothing sits below it. Night and Day by tokens; nothing animates at rest. */
+/* ODYXS footer: Revision Hub's foot (base/base.css .rh-foot), same numbers. Pills 26px, gap sp-1, the copyright pill takes what is left of the
+   bubble's height (--bub), 23rem wide (the live three-pill foot); bottom inset as the corner bubbles, so both sit on one line. --dock-clear is the room of the phone's
+   bottom row under it (0 when there is none). Nothing sits below it. Night and Day by tokens. */
 
-.foot{display:flex;justify-content:center;padding:0 var(--sp-4) calc(var(--sp-4) + env(safe-area-inset-bottom))}
-html.rh .foot-in.lg{display:flex;align-items:center;gap:var(--sp-2);box-sizing:border-box;height:48px;padding:0 var(--sp-2) 0 var(--sp-3);border-radius:var(--r-pill);background-color:var(--frost);color:var(--ink);font-size:.88rem;font-weight:var(--w-medium);line-height:1}
-.foot-links{position:relative;z-index:3;display:flex;align-items:center;color:var(--muted)}
-.foot :is(a,button){position:relative;z-index:3;display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2);min-height:36px;padding:0 var(--sp-2);margin:0;border:0;border-radius:var(--r-pill);background:none;color:var(--ink);font:inherit;text-decoration:none;cursor:pointer}
-.foot-brand{letter-spacing:.02em}
-.foot .foot-brand{font-weight:var(--w-semibold)}
-.foot .logo{height:var(--ic-sm)}
-@media (hover:hover){.foot :is(a,button):hover{text-decoration:underline;text-underline-offset:4px}}
-.foot :is(a,button):focus-visible{outline-offset:-2px}
+.foot{display:flex;justify-content:center;padding:0 var(--sp-4) max(var(--sp-4),env(safe-area-inset-bottom))}
+.foot-in{display:flex;flex-direction:column;gap:var(--sp-1);box-sizing:border-box;width:23rem;max-width:100%;height:var(--bub);color:var(--muted);text-align:center;font-size:.75rem;line-height:1.2}
+.foot-links{position:relative;z-index:var(--z-low);display:flex;gap:var(--sp-2)}   /* over the copyright pill, so the 36px targets reach past their 26px */
+.foot-copy{display:flex;align-items:center;justify-content:center;box-sizing:border-box;height:calc(var(--bub) - 26px - var(--sp-1));margin:0;padding:0 var(--sp-3);border-radius:var(--r-pill);
+  color:var(--ink);font-weight:var(--w-semibold);font-size:.75rem;letter-spacing:-.01em;line-height:1.1;white-space:nowrap}
 
+/* the glass blurs here as in Revision Hub (shell.css switches it off for glass in the flow) */
+html.rh footer.foot .lg{-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6)}
+html.rh.refract footer.foot .lg{backdrop-filter:url(#lgf) blur(12px) saturate(1.6)}
+
+html.rh footer.foot .foot-links .pill{flex:1 1 auto;min-width:0;min-height:0;height:26px;margin:0;padding:0 12px 0 10px;gap:var(--sp-2);font-size:.78rem;line-height:1.2;white-space:nowrap}
+html.rh footer.foot .foot-links .pill::after{display:block}   /* the iridescent rim on hover (buttons.css hides it elsewhere) */
+html.rh footer.foot .foot-links .pill svg{flex:none;width:var(--ic-sm);height:var(--ic-sm);stroke-width:1.9}
+html.rh footer.foot .foot-links .pill .logo{width:auto;stroke:none}
+html.rh footer.foot .foot-links .pill>.foot-hit{position:absolute;inset:-5px 0}
+html.rh footer.foot .foot-links .pill:active{transform:scale(.97)}
+@media (hover:hover){
+  html.rh footer.foot .foot-links .pill:hover{transform:translateY(-2px) scale(1.03);background-color:var(--glass-hi);background-position:-15% 0;
+    box-shadow:inset 0 1px 0 var(--edge),0 14px 34px -16px rgba(0,0,0,.5),0 8px 26px -10px color-mix(in oklab,var(--accent) 60%,transparent)}
+  html.rh footer.foot .foot-links .pill:hover::after{opacity:1;animation:rh-spin 6s linear infinite}
+}
+html.rh[data-pointer] footer.foot .foot-links .pill:focus-visible{outline:none;box-shadow:var(--pill-sh)}
+
+/* phones: the footer stands between the two corner bubbles */
 @media (max-width:767.98px){
-  .foot{padding-bottom:calc(var(--sp-4) + env(safe-area-inset-bottom) + var(--dock-clear,0px))}
-  html.rh .foot-in.lg{flex-direction:column;justify-content:center;gap:0;height:auto;min-width:200px;padding:var(--sp-1) var(--sp-4);border-radius:var(--r-xl)}
-  .foot-links :is(a,button){min-width:64px}
+  .foot{padding-inline:calc(var(--sp-4) + var(--bub) + var(--sp-2));padding-bottom:calc(max(var(--sp-4),env(safe-area-inset-bottom)) + var(--dock-clear,0px))}
+}
+@media (max-width:600px){
+  .foot-links{gap:var(--sp-1)}
+  html.rh footer.foot .foot-links .pill{flex:1 1 auto;gap:var(--sp-1);padding-inline:4px;font-size:clamp(9.5px,3.05vw,12px);letter-spacing:-.02em}
+  html.rh footer.foot .foot-links .pill svg{display:none}
+  .foot-copy{padding-inline:4px;font-size:clamp(9.5px,3.05vw,12px);letter-spacing:-.02em}
 }

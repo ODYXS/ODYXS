@@ -25,7 +25,6 @@ const PAGES: Record<string, string> = {
   home: 'the home page',
   dashboard: 'their portfolio dashboard',
   brief: 'the Daily Brief',
-  savings: 'the savings calculator',
   legal: 'the legal page',
 };
 export type AskRequest = { question: string; tickers: string[]; stock?: string; page?: string };

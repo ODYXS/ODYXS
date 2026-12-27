@@ -1,10 +1,11 @@
 // Proves the two-stage brief: who may publish (owner session or ingest token), what the formatter may put on the page (links and figures of the
 // pasted text only, no orders), the plain fallback, storage with and without the `formatted` column, and that GET prefers the bot's brief without
-// calling an AI, falls back to RSS, and to an older bot brief when RSS has no story. Every fetch is stubbed. Run: npx vitest run tests/functions-bot-brief.test.ts
+// waiting for an AI, falls back to RSS, and to an older bot brief when RSS has no story; a brief stored unformatted is formatted once in the
+// background, cached, and not retried at once after a failure. Every fetch is stubbed. Run: npx vitest run tests/functions-bot-brief.test.ts
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onRequestGet, onRequestPost, PUBLISH_MAX_BODY_BYTES } from '../functions/api/brief';
 import worker from '../functions/entry';
-import { BOT_BRIEF_KEY, briefFromRow, buildEditorialMessage, clearBotBriefMemory, parseEditorial, readSource } from '../functions/_lib/botBrief';
+import { BOT_BRIEF_KEY, botBriefFormatting, briefFromRow, buildEditorialMessage, clearBotBriefMemory, parseEditorial, readSource } from '../functions/_lib/botBrief';
 import { BRIEF_KEY } from '../functions/_lib/brief';
 import { clearMemoryCache } from '../functions/_lib/cache';
 import { clearGroqModelMemory } from '../functions/_lib/providers/groq';
@@ -96,7 +97,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
 });
-afterEach(() => {
+afterEach(async () => {
+  await botBriefFormatting(); // never let a background format outlive its stubs
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -295,7 +297,7 @@ describe('GET when the bot brief is older than 24 h', () => {
       clearMemoryCache();
       clearBotBriefMemory();
       const s = stub({ rows: hoursOld(50), feed });
-      expect(await read()).toMatchObject({ mode: 'direct', direct: 'From before the holiday', generatedAt: new Date(NOW - 50 * 3_600_000).toISOString() });
+      expect(await read({ SUPABASE_URL: SB, SUPABASE_ANON_KEY: ANON })).toMatchObject({ mode: 'direct', direct: 'From before the holiday', generatedAt: new Date(NOW - 50 * 3_600_000).toISOString() });
       expect(s.ai()).toBe(0);
       const reads = s.calls.filter((c) => c.url.includes('grok_briefs'));
       expect(reads).toHaveLength(1);
@@ -341,17 +343,76 @@ describe('GET without a bot brief', () => {
     expect(reads()).toHaveLength(2);
   });
 
-  it('the scheduled run refreshes the fallback, and spends no AI call while a bot brief is up', async () => {
+  it('the scheduled run formats an unformatted bot brief and spends no AI call on the fallback while it is up', async () => {
     const run = (env: Env) => worker.scheduled!({} as never, { ...env, ASSETS: { fetch: async () => new Response('') } });
     const { kv, data } = fakeKv();
     const s = stub({ rows: () => Response.json([{ created_at: new Date(NOW).toISOString(), raw_text: TEXT, items: [] }]) });
     await run({ ...ENV, MARKET_CACHE: kv });
-    expect(s.ai()).toBe(0);
+    await botBriefFormatting();
+    expect(s.ai()).toBe(1); // the bot brief only
     expect(s.feeds()).toBeGreaterThan(0);
-    expect(data.has(BRIEF_KEY)).toBe(true);
+    expect(JSON.parse(data.get(BRIEF_KEY)!).value.mode).toBe('rules');
+    expect((await read({ ...ENV, MARKET_CACHE: kv })).mode).toBe('editorial');
+    expect(s.ai()).toBe(1);
+    clearMemoryCache();
     clearBotBriefMemory();
     const t = stub();
     await run(ENV);
     expect(t.ai()).toBeGreaterThan(0);
+  });
+});
+
+describe('a bot brief stored without its formatting', () => {
+  const rowAt = (hours: number) => () => Response.json([{ created_at: new Date(NOW - hours * 3_600_000).toISOString(), raw_text: TEXT, items: [] }]);
+
+  it('is served as written at once, formatted once in the background, then served from the cache, with no database write', async () => {
+    const { kv, ttl } = fakeKv();
+    const env = { ...ENV, MARKET_CACHE: kv };
+    const s = stub({ rows: rowAt(1) });
+    const first = await Promise.all([read(env), read(env), read(env)]);
+    expect(first.map((b) => b.mode)).toEqual(['direct', 'direct', 'direct']);
+    await botBriefFormatting();
+    expect(s.ai()).toBe(1);
+    const next = await read(env);
+    expect(next).toMatchObject({ mode: 'editorial', formatter: 'gemini', generatedAt: new Date(NOW - 3_600_000).toISOString() });
+    expect(next.stories[0]!.sources).toEqual([{ name: 'Reuters', url: 'https://reuters.test/fed-99' }]);
+    expect([...ttl.entries()].find(([k]) => k.startsWith('brief:botfmt:'))?.[1]).toBe(96 * 3600);
+    clearMemoryCache(); // another isolate: the answer comes from KV
+    clearBotBriefMemory();
+    expect(await read(env)).toEqual(next);
+    expect([s.ai(), s.inserts().length]).toEqual([1, 0]);
+  });
+
+  it('backs off after a failure, so visitors never repeat the model call, and tries again later', async () => {
+    const s = stub({ rows: rowAt(1), gemini: down });
+    for (let i = 0; i < 4; i += 1) {
+      clearBotBriefMemory();
+      expect((await read()).mode).toBe('direct');
+      await botBriefFormatting();
+    }
+    expect(s.ai()).toBe(2); // one try: Gemini, then Groq
+    vi.setSystemTime(NOW + 31 * 60_000);
+    await read();
+    await botBriefFormatting();
+    expect(s.ai()).toBe(4);
+  });
+
+  it('gives a newer brief its own formatting, formats the holiday brief too, and does nothing without an AI key', async () => {
+    const s = stub({ rows: rowAt(50), feed: () => new Response('<rss><channel></channel></rss>') });
+    await read();
+    await botBriefFormatting();
+    expect(await read()).toMatchObject({ mode: 'editorial', generatedAt: new Date(NOW - 50 * 3_600_000).toISOString() });
+    expect(s.ai()).toBe(1);
+    clearBotBriefMemory();
+    const newer = stub({ rows: rowAt(2) });
+    expect((await read()).mode).toBe('direct');
+    await botBriefFormatting();
+    expect([newer.ai(), (await read()).mode]).toEqual([1, 'editorial']);
+    clearMemoryCache();
+    clearBotBriefMemory();
+    const bare = stub({ rows: rowAt(1) });
+    expect((await read({ SUPABASE_URL: SB, SUPABASE_ANON_KEY: ANON })).mode).toBe('direct');
+    await botBriefFormatting();
+    expect(bare.ai()).toBe(0);
   });
 });

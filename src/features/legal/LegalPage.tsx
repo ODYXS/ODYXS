@@ -115,7 +115,7 @@ export const LegalPage = () => {
         <section id="accounts" aria-labelledby="accounts-h">
           <h2 id="accounts-h">5. Accounts and your data</h2>
           <p>
-            Signing in is optional. The public pages, including the savings calculator and the Daily Brief, work without an account. When you sign in, we store:
+            Signing in is optional. The public pages, including the Daily Brief, work without an account. When you sign in, we store:
           </p>
           <ul>
             <li>your email address, as provided by your Google account;</li>

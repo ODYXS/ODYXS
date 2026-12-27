@@ -1,4 +1,4 @@
-// The four figures of the Overview on one glass surface with hairlines: net worth (the answer, with its last month as a line), invested and cash,
+// The four figures of the Overview on one glass surface with hairlines: net worth (the answer, with its last month as a line), invested (cash under it),
 // unrealised P&L and day change. Up to 640px net worth is the hero, with the day change under it, and the two others sit in a strip below.
 // While positions, rates or quotes load the band shows bones of the same size. Numbers count up from zero once visible, stat by stat.
 // Each figure has an "i" popover with its formula and the live numbers. Net worth = holdings + the cash balance of the plan row; P&L and day change
@@ -114,7 +114,7 @@ export const SummaryTiles = ({ summary, lastUpdated, quotesStatus, positionsStat
             )}>
             {showWorth ? <Money amount={total} {...reveal} delay={0} /> : none}
           </Stat>
-          <Stat i={1} label="Invested & cash"
+          <Stat i={1} label="Invested"
             detail={planStatus === 'unavailable' ? <span>Cash: {NOT_AVAILABLE.toLowerCase()}</span> : planStatus === 'ready' && (
               <>
                 {hasCash && <span>Cash {format(cash)}</span>}

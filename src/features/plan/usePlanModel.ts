@@ -1,4 +1,4 @@
-// The live plan of the dashboard: the saved row, the unsaved edits of this session and the numbers from the calculator, merged into one form,
+// The live plan of the dashboard: the saved row, and the unsaved edits of this session, merged into one form,
 // and the directive computed from it with the real holdings. Call it once, in DashboardView, so the card, the chart and the tab always agree.
 import { useState } from 'react';
 import type { Quote } from '../../lib/apiTypes';
@@ -9,7 +9,7 @@ import type { QuotesStatus } from '../dashboard/data/useLiveQuotes';
 import type { RowsStatus } from '../dashboard/data/useOwnedRows';
 import { pricedHoldings } from '../dashboard/holdingsMath';
 import { holdingKinds } from '../dashboard/ideas';
-import { clearHandoff, editsInCurrency, formFrom, parseForm, planInCurrency, readHandoff } from './planForm';
+import { editsInCurrency, formFrom, parseForm, planInCurrency } from './planForm';
 import type { PlanForm } from './planForm';
 import { DEFAULT_PLAN } from './planData';
 import { bufferOf, directive, directiveText, gapOf } from './planMath';
@@ -21,7 +21,6 @@ type Args = { stored: PlanState; summary: PortfolioSummary; quotes: Record<strin
 export const usePlanModel = ({ stored, summary, quotes, positionsStatus, quotesStatus }: Args) => {
   const { currency, convert, format, ratesStatus } = useCurrency();
   const [edits, setEdits] = useState<{ currency: CurrencyCode; patch: Partial<PlanForm> } | null>(null);
-  const [handoff, setHandoff] = useState(readHandoff);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, setPending] = useState(false);
   // a balance saved from the Overview dialog replaces a cash figure still being edited here
@@ -38,19 +37,9 @@ export const usePlanModel = ({ stored, summary, quotes, positionsStatus, quotesS
   const saved = planInCurrency(stored.plan, currency, convert);
   const base = formFrom(saved ?? { ...DEFAULT_PLAN, currency, buffer_months: stored.plan.buffer_months, goal: stored.plan.goal, risk: stored.plan.risk });
 
-  // the calculator's numbers, as if typed: monthly amount and year; the lump sum only counts as cash for someone with nothing recorded yet
-  let carried: Partial<PlanForm> = {};
-  let lumpUsed = false;
-  if (handoff && stored.status !== 'loading') {
-    lumpUsed = handoff.initial > 0 && !(stored.plan.cash > 0) && positionsStatus === 'ready' && summary.rows.length === 0;
-    carried = editsInCurrency(
-      { mode: 'direct', monthly: String(handoff.monthly), goalYear: String(year + handoff.years), ...(lumpUsed && { cash: String(handoff.initial) }) },
-      handoff.currency, currency, convert,
-    );
-  }
   const kept = Object.fromEntries(Object.entries(edits?.patch ?? {}).filter(([, v]) => v !== undefined)) as Partial<PlanForm>;
   const typed = edits ? editsInCurrency(kept, edits.currency, currency, convert) : {};
-  const form: PlanForm = { ...base, ...carried, ...typed };
+  const form: PlanForm = { ...base, ...typed };
   const parsed = parseForm(form, currency, year);
 
   const kinds = holdingKinds(null, quotes, summary.rows);
@@ -74,11 +63,6 @@ export const usePlanModel = ({ stored, summary, quotes, positionsStatus, quotesS
     setEdits({ currency, patch: { ...typed, ...patch } });
   };
 
-  const dropHandoff = () => {
-    clearHandoff();
-    setHandoff(null);
-  };
-
   // a failed load must never be overwritten by the empty form; a missing table cannot be written at all
   const canSave = stored.status === 'ready' && saved !== null && !loading;
   const save = async () => {
@@ -90,7 +74,6 @@ export const usePlanModel = ({ stored, summary, quotes, positionsStatus, quotesS
     setPending(false);
     if (!r.ok) return setResult({ ok: false, message: r.message });
     setEdits(form.mode === 'income' ? { currency, patch: { mode: 'income', income: form.income } } : null);
-    dropHandoff();
     setResult({ ok: true, message: 'Plan saved.' });
   };
 
@@ -108,13 +91,6 @@ export const usePlanModel = ({ stored, summary, quotes, positionsStatus, quotesS
     directive: plan,
     text: directiveText(plan, input, format),
     unconverted: saved === null, // the saved amounts are in a currency that has no rate right now
-    handoff,
-    lumpUsed,
-    discard: () => {
-      dropHandoff();
-      setEdits(null);
-      setResult(null);
-    },
     save,
     canSave,
     pending,

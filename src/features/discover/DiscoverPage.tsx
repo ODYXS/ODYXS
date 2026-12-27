@@ -36,7 +36,7 @@ const Line = ({ points, plan }: { points: string; plan?: string }) => (
   </svg>
 );
 
-type Step = { title: string; copy: string; to: string; cta: string; also?: { to: string; label: string }; preview: ReactNode };
+type Step = { title: string; copy: string; to: string; cta: string; preview: ReactNode };
 
 const STEPS: Step[] = [
   {
@@ -57,7 +57,6 @@ const STEPS: Step[] = [
     copy: 'A monthly directive built from your real situation: what to keep, what to invest.',
     to: '/dashboard?tab=plan',
     cta: 'Open my plan',
-    also: { to: '/savings', label: 'Try the calculator' },
     preview: (
       <Preview label="This month">
         <p className="dc-fig">Invest €200</p>
@@ -96,7 +95,7 @@ export const DiscoverPage = () => (
     />
 
     <ol className="dc-grid" aria-label="How ODYXS works, in three steps">
-      {STEPS.map(({ title, copy, to, cta, also, preview }, i) => (
+      {STEPS.map(({ title, copy, to, cta, preview }, i) => (
         <li key={to} className="glass-card lg dc-card">
           <div className="dc-head">
             <span className="dc-num" aria-hidden="true">{i + 1}</span>
@@ -109,7 +108,6 @@ export const DiscoverPage = () => (
               {cta}
               <Icon name="arrowRight" />
             </Link>
-            {also && <Link to={also.to} viewTransition className="dc-try">{also.label}</Link>}
           </div>
         </li>
       ))}

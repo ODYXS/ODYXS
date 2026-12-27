@@ -1,5 +1,5 @@
-// Page frame: skip link, top bar, the cookie consent, the routed page, the footer and the floating toolbar, over the fluted room (wide screens) or a
-// plain glow (phones).
+// Page frame: skip link, top bar, the cookie consent, the routed page, the footer and the two corner bubbles ("/": Updates and Cookies; working
+// pages: the floating toolbar), over the fluted room (wide screens) or a plain glow (phones).
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Footer } from '../components/Footer';
@@ -11,6 +11,8 @@ import { toolbarOn } from '../features/dock/dockMath';
 import { useOverlayRules } from '../features/dock/overlayStore';
 import { Toolbar } from '../features/dock/Toolbar';
 import { usePortfolio } from '../features/portfolio/PortfolioContext';
+import { Updates } from '../features/updates/Updates';
+import { pageKey } from '../lib/pages';
 import { useHashScroll } from './useHashScroll';
 import { useSwitchFeel } from './useSwitchFeel';
 
@@ -28,6 +30,16 @@ export const Layout = () => {
   useEffect(() => {
     const id = requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('ready')));
     return () => cancelAnimationFrame(id);
+  }, []);
+
+  // the last input was a mouse or a finger: a popup that gives the focus back then draws no ring (theme/shell.css)
+  useEffect(() => {
+    const root = document.documentElement;
+    const press = () => { root.dataset.pointer = ''; };
+    const key = () => { delete root.dataset.pointer; };
+    addEventListener('pointerdown', press, true);
+    addEventListener('keydown', key, true);
+    return () => { removeEventListener('pointerdown', press, true); removeEventListener('keydown', key, true); };
   }, []);
 
   // the fluted room is for wide screens only; the accent comes from the page's --accent token, so Night and Day follow
@@ -52,6 +64,7 @@ export const Layout = () => {
         <Outlet />
       </main>
       <Footer />
+      {pageKey(pathname) === '/' && <Updates />}
       {known && toolbarOn(pathname, import.meta.env.DEV) && pathname !== '/dev/dashboard' && <Toolbar member={member} />}
     </>
   );
