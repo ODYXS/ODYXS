@@ -1,6 +1,9 @@
 // Shared list / add / update / remove for a per-user table. RLS isolates users: user_id is never sent, the column default fills it.
 // `missing` is true when the table is not there yet (its migration has not run). A new `round` loads the rows again.
+// A table with a `position` column (buy_next) is listed in that order and can be reordered; without the column the rows stay oldest first.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { byPosition, placed } from '../../../lib/portfolio';
 import type { Validation } from '../../../lib/portfolio';
 import { isMissingSchema } from '../../../lib/schema';
 import { supabase } from '../../../lib/supabase';
@@ -12,12 +15,40 @@ export type RowsStatus = 'loading' | 'ready' | 'error';
 // fieldErrors is set when validation rejected the input before any request
 export type MutationResult = { ok: true } | { ok: false; message: string; fieldErrors?: Record<string, string> };
 
-type Row = { id: string };
+type Row = { id: string; position?: number | null };
 
 const NEEDS_SIGN_IN = 'Sign in to save your data.';
 
 // plain message only: never the raw error object, which could carry request details
 const plain = (e: { message: string; code?: string }): string => (e.code === '23505' ? 'That entry already exists.' : isMissingSchema(e) ? NOT_AVAILABLE : e.message || 'Something went wrong. Please try again.');
+
+// Writes the new place of every row whose place changed, one row each: RLS keeps it to the user's own rows, and user_id is never sent.
+// false when any write failed; the rows that did get through are then put back, as far as the server lets us.
+export const saveOrder = async (client: Pick<SupabaseClient, 'from'>, table: string, before: Row[], after: Row[]): Promise<boolean> => {
+  const changed = after.filter((r) => before.find((b) => b.id === r.id)?.position !== r.position);
+  const write = async (rows: Row[]) =>
+    (await Promise.all(rows.map((r) => client.from(table).update({ position: r.position ?? null }).eq('id', r.id)))).every((a) => !a.error);
+  try {
+    if (await write(changed)) return true;
+  } catch {
+    // offline: same as a refused write
+  }
+  try {
+    await write(before.filter((b) => changed.some((c) => c.id === b.id)));
+  } catch {
+    // still offline: the next load shows what the server holds
+  }
+  return false;
+};
+
+// the rows of `cur` in the order and with the places they had in `old`
+const byOld = <T extends Row>(cur: T[], old: T[]): T[] => {
+  const at = (r: T) => {
+    const i = old.findIndex((o) => o.id === r.id);
+    return i < 0 ? old.length : i;
+  };
+  return [...cur].sort((a, b) => at(a) - at(b)).map((r) => (at(r) < old.length ? { ...r, position: old[at(r)].position } : r));
+};
 
 export const useOwnedRows = <T extends Row, I>(table: string, validate: (input: I) => Validation<object>, round = 0) => {
   const { status: auth, user } = useAuth();
@@ -54,7 +85,7 @@ export const useOwnedRows = <T extends Row, I>(table: string, validate: (input: 
           setMissing(isMissingSchema(err));
           setStatus('error');
         } else {
-          setItems(data as T[]);
+          setItems(byPosition(data as T[]));
           setStatus('ready');
         }
       }, () => {
@@ -111,5 +142,18 @@ export const useOwnedRows = <T extends Row, I>(table: string, validate: (input: 
     [mutate, table],
   );
 
-  return { items, status, error, missing, add, update, remove, updateWhere };
+  // the new order shows at once; a failed save brings the old one back
+  const reorder = useCallback(
+    async (ids: string[]): Promise<MutationResult> => {
+      if (!supabase || !userId) return { ok: false, message: NEEDS_SIGN_IN };
+      const next = placed(items, ids);
+      setItems(next);
+      if (await saveOrder(supabase, table, items, next)) return { ok: true };
+      if (owner.current === userId) setItems((cur) => byOld(cur, items));
+      return { ok: false, message: 'Could not save the new order.' };
+    },
+    [userId, table, items],
+  );
+
+  return { items, status, error, missing, add, update, remove, updateWhere, reorder };
 };

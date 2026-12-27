@@ -46,8 +46,8 @@ const filled = (): DevSeed => {
       { id: `${FAKE}-w3`, ticker: 'KO', region: 'US', created_at: STAMP, target_price: null },
     ],
     buyNext: [
-      { id: `${FAKE}-b1`, ticker: 'CW8.PA', region: 'EU', amount: 150, currency: 'EUR', created_at: STAMP },
-      { id: `${FAKE}-b2`, ticker: 'NVDA', region: 'US', amount: null, currency: null, created_at: STAMP },
+      { id: `${FAKE}-b1`, ticker: 'CW8.PA', region: 'EU', amount: 150, currency: 'EUR', created_at: STAMP, position: null },
+      { id: `${FAKE}-b2`, ticker: 'NVDA', region: 'US', amount: null, currency: null, created_at: STAMP, position: null },
     ],
     monthLog: [
       { month: month(3), contributed: 200, currency: 'EUR', risk_score: 87 },

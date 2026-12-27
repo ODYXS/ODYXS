@@ -54,7 +54,7 @@ const STEPS: Step[] = [
   },
   {
     title: 'Follow your personal plan',
-    copy: 'A monthly directive built from your real situation: what to keep, what to invest.',
+    copy: 'A monthly plan built from your real situation: what to keep, what to invest.',
     to: '/dashboard?tab=plan',
     cta: 'Open my plan',
     preview: (

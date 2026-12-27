@@ -1,5 +1,6 @@
-// The tools inside the dock (icons in a row, their names as tooltips) or the phone tray (rows with their names): Quick add, Hide my amounts,
-// Currency, Live quotes. The one home of these controls. Signed out only Currency is left: the others need a portfolio.
+// The tools inside the dock (icons in a row, their names as tooltips) or the phone tray (rows with their names): Quick add, then Hide amounts,
+// Currency, Refresh quotes, with hairlines between the groups and before the close button. The one home of these controls. Signed out only
+// Currency is left: the others need a portfolio.
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import { CurrencyPager } from '../../components/CurrencyPager';
@@ -27,10 +28,11 @@ const LiveQuotes = () => {
     refresh();
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) icon.current?.animate([{ transform: 'none' }, { transform: 'rotate(1turn)' }], { duration: 700, easing: 'ease-in-out' }); // --dur-3
   };
+  const failed = price?.state === 'error' || positions.status === 'error';
   return (
     <button type="button" className="tb-tool" onClick={turn}>
-      <span className="tb-ic"><span ref={icon} className="tb-spin"><Icon name="refresh" /></span><i className="tb-live" data-state={price?.state} aria-hidden="true" /></span>
-      <Name value={price?.label ?? (positions.status === 'error' ? 'Not updated' : 'No prices yet')}><span className="sr">Refresh </span>Live quotes</Name>
+      <span className="tb-ic"><span ref={icon} className="tb-spin"><Icon name="refresh" /></span>{failed && <b className="tb-fail" aria-hidden="true">!</b>}</span>
+      <Name value={price?.label ?? (positions.status === 'error' ? 'Not updated' : 'No prices yet')}>Refresh quotes</Name>
     </button>
   );
 };
@@ -50,14 +52,16 @@ export const Tools = ({ member, pop, onPop, onQuick }: { member: boolean; pop: P
     <>
       {member && panel('add', 'Quick add', <><span className="tb-ic"><Icon name="plus" /></span><Name>Quick add</Name></>,
         QUICK.map(({ id, label }) => <button key={id} type="button" className="tb-act" disabled={state[id] !== 'ready'} onClick={() => onQuick(id)}>{label}{state[id] === 'unavailable' && <span>{NOT_AVAILABLE}</span>}</button>))}
+      {member && <i className="tb-sep" aria-hidden="true" />}
       {member && (
         <button type="button" className="tb-tool" aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
           <span className="tb-ic"><Icon name={hidden ? 'eyeOff' : 'eye'} /></span>
-          <Name value={<span aria-hidden="true">{hidden ? 'On' : 'Off'}</span>}>Hide my amounts</Name>
+          <Name value={<span aria-hidden="true">{hidden ? 'On' : 'Off'}</span>}>Hide amounts</Name>
         </button>
       )}
       {panel('currency', 'Display currency', <><span className="tb-ic tb-ccy" aria-hidden="true">{CURRENCIES.find((c) => c.code === currency)?.symbol}</span><Name value={currency}>Currency</Name></>, <CurrencyPager />)}
       {member && <LiveQuotes />}
+      <i className="tb-sep" aria-hidden="true" />
     </>
   );
 };

@@ -1,19 +1,29 @@
-/* Personal plan: the directive steps, the inputs, the "next move" strip and the phone-only sticky summary. Tokens only; nothing animates. */
+/* Personal plan: This Month's Plan, the setup and its form, the "next move" strip and the phone-only sticky summary. Tokens only; nothing animates at rest. */
 
-.pl-steps{isolation:isolate;margin:0;padding:0;list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-3)}
-.pl-steps li{position:relative;min-width:0;display:grid;align-content:start;gap:var(--sp-1);padding-top:var(--sp-3);border-top:var(--bw) solid var(--hair)}
-.pl-steps li:first-child>p{font-size:1.05rem;font-weight:var(--w-medium)}
-/* the step an address points at (?focus=): an accent wash a little wider than the text */
-.pl-steps li.lit{outline:none}
-.pl-steps li.lit::before{content:"";position:absolute;z-index:-1;inset:0 calc(var(--sp-2) * -1) calc(var(--sp-2) * -1);border-radius:var(--r-md);background:color-mix(in oklab,var(--accent) 14%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--accent) 75%,transparent)}
-.pl-steps :is(h3,p){margin:0}
-.pl-steps p{line-height:1.5;overflow-wrap:anywhere}
-@media (min-width:900px){
-  .pl-steps{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-5)}
-  .pl-steps li{padding-top:0;border-top:0}
-  .pl-steps li+li{padding-left:var(--sp-5);border-left:var(--bw) solid var(--hair)}
-  .pl-steps li:first-child>p{font-size:inherit}
-}
+/* This Month's Plan: head, split, trajectory, with a hairline between them */
+.pm-head,.pm-split,.pm-traj{min-width:0;scroll-margin-block:calc(var(--bar-top) + var(--bar-h) + var(--sp-3))}
+.pm-head{display:grid;gap:var(--sp-3)}
+.pm-split,.pm-traj{padding-top:var(--sp-3);border-top:var(--bw) solid var(--hair)}
+/* the part an address points at (?focus=): an accent wash a little wider than the text */
+.pm .lit{position:relative;isolation:isolate;outline:none}
+.pm .lit::before{content:"";position:absolute;z-index:-1;inset:0 calc(var(--sp-2) * -1) calc(var(--sp-2) * -1);border-radius:var(--r-md);background:color-mix(in oklab,var(--accent) 14%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--accent) 75%,transparent)}
+.pm-traj summary{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--sp-4);min-height:44px;list-style:none;cursor:pointer;color:var(--muted);font-size:.9rem;border-radius:var(--r-sm)}
+.pm-traj summary::-webkit-details-marker{display:none}
+.pm-traj summary b{color:var(--ink);font-weight:var(--w-semibold)}
+.pm-more{display:inline-flex;align-items:center;gap:var(--sp-1);margin-left:auto;color:var(--ink);font-weight:var(--w-medium)}
+.pm-traj[open] .pm-more .ic{transform:rotate(90deg)}
+.pm-details{display:grid;gap:var(--sp-2);padding-top:var(--sp-2)}
+.pm-details p{margin:0;line-height:1.5;overflow-wrap:anywhere}
+
+/* the setup: one line and Edit; the form unfolds under it */
+.pl-inputs{scroll-margin-top:calc(var(--bar-top) + var(--bar-h) + var(--sp-3))}
+.pl-inputs:focus:not(:focus-visible){outline:none}
+.pm-setup{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3)}
+.pm-setup>div{min-width:0}
+.pm-setup :is(h2,p){margin:0;overflow-wrap:anywhere}
+html.rh .pm-toggle{flex:none;gap:var(--sp-1)}
+.pm-toggle[aria-expanded="true"] .ic{transform:rotate(180deg)}
+@media (prefers-reduced-motion:no-preference){.pm-form{animation:dash-rise var(--dur-2) var(--ease)}}
 .pl-warn{margin:0;padding-left:var(--sp-3);border-left:var(--bw-strong) solid var(--loss);color:var(--ink)}
 .pl-line{margin:0}
 .pl-skel{display:grid;gap:var(--sp-3);min-height:calc(var(--sp-6) * 4)}

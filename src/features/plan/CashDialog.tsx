@@ -1,4 +1,4 @@
-// The one cash / savings balance: an amount and its currency, saved into the plan row.
+// The one cash balance: an amount and its currency, saved into the plan row.
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Pill } from '../../components/Pill';
@@ -41,9 +41,9 @@ export const CashDialog = ({ state, display, opener, onClose }: CashDialogProps)
   };
 
   return (
-    <Dialog titleId="cash-title" title="Cash and savings" opener={opener} busy={pending} onClose={onClose}>
+    <Dialog titleId="cash-title" title="Cash" opener={opener} busy={pending} onClose={onClose}>
       <form className="dash-form" noValidate onSubmit={(e) => void submit(e)}>
-        <p>Your liquid cash and savings accounts, as one total. It adds to your net worth, not to your gain or loss.</p>
+        <p>All your cash, as one total. It adds to your net worth, not to your gain or loss.</p>
         <MoneyField id="cash-amount" label="Balance" value={cash} autoFocus disabled={pending} onChange={setCash} />
         <Select label="Currency" value={currency} options={OPTIONS} onValueChange={setCurrency} />
         {message && <p id="cash-err" className="dash-err" role="alert">{message}</p>}

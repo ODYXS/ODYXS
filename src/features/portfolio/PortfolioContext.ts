@@ -33,6 +33,7 @@ export type Portfolio = {
     status: RowsStatus | 'unavailable'; // unavailable: migration 0008 has not run
     add: (input: BuyNextInput) => Promise<MutationResult>;
     remove: (id: string) => Promise<MutationResult>;
+    reorder: (ids: string[]) => Promise<MutationResult>; // every id, in the new order; a failure keeps the old one
   };
   monthLog: {
     rows: MonthLog[]; // oldest month first

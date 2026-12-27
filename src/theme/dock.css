@@ -2,49 +2,53 @@
    place: .bub in shell.css), level with the footer between them; Tools opens into a dock. Phones: one row (search circle | page pill | tools circle)
    and a tray above it.
    .dock-tray is the phone's upward extension: any panel with this class sits over the row, with its outer edges, and rises out of it.
+   The open dock and the tray are the top bar's glass: the kit's .lg with --frost and the bar's blur (theme/shell.css .topbar). From 768px it sits
+   behind the tools as .tb-surf, so it can grow on its own and the dock itself blurs nothing.
    Order: bar < dock (--z-dock) < tray and tool panels (--z-tray) < dialogs. Tokens only; nothing moves at rest. */
 
 /* data-row (app/Layout, from the address) reserves the room before the first paint: the toolbar itself mounts only once the sign-in state is known */
 html.rh[data-row]{--dock-h:var(--bub);--dock-gap:var(--sp-4);--dock-clear:calc(var(--dock-h) + var(--sp-3));scroll-padding-bottom:calc(var(--dock-clear) + var(--dock-gap) + env(safe-area-inset-bottom))}
-.tb-glass,.tb-dock,.tb-pop,.dock-tray{background:color-mix(in oklab,var(--solid) 86%,transparent);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6);
+.tb-glass,.tb-pop{background:color-mix(in oklab,var(--solid) 86%,transparent);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6);
   box-shadow:inset 0 var(--bw) 0 var(--edge),0 0 0 var(--bw) var(--hair),var(--shadow-3)}
 .tb button,.tb a{font:inherit;color:var(--ink);text-decoration:none;cursor:pointer}
 .tb button{border:0}
+html.rh .tb .tb-dock>.lg{background-color:var(--frost);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6)}
+.tb-surf{display:none}
+.tb-sep{flex:none;width:var(--bw);height:20px;margin:0 2px;background:color-mix(in oklab,var(--ink) 18%,transparent)}
 .tb-ask .ic{transform:translate(.5px,.5px)}   /* the handle pulls the glass up and left: its mass goes back to the middle */
 
 /* a tool: an icon cell, then its name and value */
 .tb-tool{position:relative;display:flex;align-items:center;gap:var(--sp-3);box-sizing:border-box;padding:0;background:transparent;border-radius:var(--r-pill);text-align:left}
-.tb-ic{position:relative;flex:none;display:grid;place-items:center;width:40px;height:40px}
+.tb-ic{position:relative;flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:var(--r-pill)}
 .tb-ccy{font-size:.9rem;font-weight:var(--w-semibold);line-height:1}
 .tb-spin{display:grid}
-.tb-live{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--solid);box-shadow:inset 0 0 0 1.5px var(--muted)}
-.tb-live[data-state="live"]{background:var(--gain);box-shadow:none}
-.tb-live[data-state="error"]{background:var(--loss);box-shadow:none}
+.tb-fail{position:absolute;inset:0;display:grid;place-items:center;color:var(--loss);font-size:.7rem;font-weight:var(--w-bold);line-height:1;pointer-events:none}   /* quotes failed: a "!" inside the arrow, not colour alone */
 .tb-val{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.tb-tool:is([aria-pressed="true"],[aria-expanded="true"]) .tb-ic{border-radius:var(--r-pill);background:color-mix(in oklab,var(--accent) 20%,var(--glass));box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--accent) 75%,transparent)}
+.tb-tool:is([aria-pressed="true"],[aria-expanded="true"]) .tb-ic{background:color-mix(in oklab,var(--accent) 20%,var(--glass));box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--accent) 75%,transparent)}
 .tb-act{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);width:100%;min-height:44px;padding:0 var(--sp-3);border-radius:calc(var(--r-lg) - var(--sp-2));background:transparent;font-size:.95rem;text-align:left;white-space:nowrap}
 .tb-act:disabled{color:var(--muted);cursor:not-allowed}
 .tb-act span{font-size:.78rem}
 @media (hover:hover){
   .tb-act:not(:disabled):hover,.tb-tool:hover .tb-ic{background-color:color-mix(in oklab,var(--accent) 22%,transparent)}
-  .tb-tool:hover .tb-ic{border-radius:var(--r-pill)}
 }
 
 @media (min-width:768px){
   .tb{display:contents}
   .tb .tabdock{display:none}
   .tb-ask{view-transition-name:dock-ask}
-  .tb-dock{position:fixed;right:max(var(--sp-4),env(safe-area-inset-right));bottom:max(var(--sp-4),env(safe-area-inset-bottom));z-index:var(--z-dock);display:flex;align-items:center;box-sizing:border-box;height:var(--dock-h);border-radius:var(--r-pill)}
-  /* closed, the dock is only its bubble (no surface, and no name on it: a named parent would switch off the bubble's blur) */
-  .tb-dock:not([data-state]){background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .tb-dock{--tool:40px;--away:translateX(var(--sp-5));--shrunk:scaleX(.2);position:fixed;right:max(var(--sp-4),env(safe-area-inset-right));bottom:max(var(--sp-4),env(safe-area-inset-bottom));z-index:var(--z-dock);display:flex;align-items:center;box-sizing:border-box;height:var(--dock-h);border-radius:var(--r-pill)}
+  /* closed, the dock is only its bubble. No view-transition name on the dock itself: a named parent would switch off the blur inside it */
   .tb-dock:not([data-state]) .tb-toggle{view-transition-name:dock-tools}
-  /* open: the capsule, and the bubble becomes its round close button on the same centre */
-  .tb-dock[data-state]{padding:var(--sp-1);view-transition-name:dock-tools}
-  html.rh .tb-dock[data-state] .tb-toggle{width:40px;height:40px;transform:none;background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  /* open: the capsule, and the bubble becomes its round close button on the same centre (a 36px circle inside its hit box) */
+  .tb-dock[data-state]{padding:calc((var(--dock-h) - var(--tool)) / 2)}
+  html.rh .tb .tb-dock>.tb-surf{display:block;position:absolute;inset:0;z-index:var(--z-under);border-radius:inherit;pointer-events:none;transform-origin:100% 100%}
+  html.rh .tb-dock[data-state] .tb-toggle{width:var(--tool);height:var(--tool);padding:calc((var(--tool) - 36px) / 2);transform:none;background:transparent;background-clip:content-box;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
   .tb-dock[data-state] .tb-toggle::before,.tb-dock[data-state] .tb-toggle .bub-tip{display:none}
-  .tb-tools{display:flex;align-items:center;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  html.rh .tb .tb-dock>.tb-tools{position:static;isolation:auto;display:flex;align-items:center;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  html.rh .tb .tb-tools::before{display:none}
+  .tb-tools .tb-tool{justify-content:center;width:var(--tool);height:var(--tool)}
   .tb-item{position:relative}
-  @media (hover:hover){html.rh .tb-dock[data-state] .tb-toggle:hover{background:color-mix(in oklab,var(--accent) 22%,transparent)}}
+  @media (hover:hover){html.rh .tb-dock[data-state] .tb-toggle:hover{background-color:color-mix(in oklab,var(--accent) 22%,transparent)}}
   /* names are tooltips here: above the tool, on hover and keyboard focus. They end at the tool's right edge, so none leaves the screen */
   .tb-tip{position:absolute;right:0;bottom:calc(100% + var(--sp-3));display:flex;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-radius:var(--r-pill);background:var(--solid);box-shadow:0 0 0 var(--bw) var(--hair),var(--shadow-2);font-size:.82rem;font-weight:var(--w-medium);line-height:1.2;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity var(--dur-1) var(--ease)}
   .tb-tool:is(:hover,:focus-visible):not([aria-expanded="true"]) .tb-tip{opacity:1}
@@ -52,10 +56,14 @@ html.rh[data-row]{--dock-h:var(--bub);--dock-gap:var(--sp-4);--dock-clear:calc(v
   #tb-currency{width:360px;border-radius:var(--r-xl)}
 }
 
+@media (min-width:768px) and (pointer:coarse){.tb-dock{--tool:44px}}
+
 /* small tablets: the footer reaches too close for a row of tools, so the dock opens upward from its button; names and panels sit to its left */
 @media (min-width:768px) and (max-width:899.98px){
+  .tb-dock{--away:translateY(var(--sp-5));--shrunk:scaleY(.2)}
   .tb-dock[data-state]{flex-direction:column;height:auto;width:var(--dock-h)}
-  .tb-dock[data-state] .tb-tools{flex-direction:column}
+  html.rh .tb .tb-dock>.tb-tools{flex-direction:column}
+  .tb-sep{width:20px;height:var(--bw);margin:2px 0}
   .tb-tip{right:calc(100% + var(--sp-3));bottom:var(--sp-1)}
   .tb-pop{right:calc(100% + var(--sp-3));bottom:0}
 }
@@ -84,40 +92,41 @@ html.rh[data-row]{--dock-h:var(--bub);--dock-gap:var(--sp-4);--dock-clear:calc(v
   .tabdock a:not([aria-current]){color:var(--muted)}
   @media (max-width:374.98px){.tb{gap:var(--sp-1)}}   /* small phones: the capsule takes the air, so "Overview" keeps its margin in the pill */
 
-  .dock-tray{position:fixed;left:var(--sp-3);right:var(--sp-3);bottom:calc(var(--dock-gap) + env(safe-area-inset-bottom) + var(--dock-h) + var(--sp-2));z-index:var(--z-tray);box-sizing:border-box;max-width:440px;margin-inline:auto;
-    max-height:calc(100dvh - var(--bar-top) - var(--bar-h) - var(--sp-2) - var(--dock-gap) - env(safe-area-inset-bottom) - var(--dock-h) - var(--sp-2));overflow-y:auto;overscroll-behavior:contain;padding:var(--sp-2);border-radius:var(--r-xl);background:color-mix(in oklab,var(--solid) 94%,transparent)}
+  .tb-sep{display:none}
+  .tb .dock-tray{position:fixed;transform-origin:100% 100%;left:var(--sp-3);right:var(--sp-3);bottom:calc(var(--dock-gap) + env(safe-area-inset-bottom) + var(--dock-h) + var(--sp-2));z-index:var(--z-tray);box-sizing:border-box;max-width:440px;margin-inline:auto;
+    max-height:calc(100dvh - var(--bar-top) - var(--bar-h) - var(--sp-2) - var(--dock-gap) - env(safe-area-inset-bottom) - var(--dock-h) - var(--sp-2));overflow-y:auto;overscroll-behavior:contain;padding:var(--sp-2);border-radius:var(--r-xl)}
   .tb .tb-tools>*+*{border-top:var(--bw) solid var(--hair)}
   .tb-tool{width:100%;min-height:52px;padding:0 var(--sp-3) 0 var(--sp-1);border-radius:var(--r-lg);font-size:.95rem;font-weight:var(--w-medium)}
   .tb-tools>*+.tb-tool{border-radius:0}
   .tb-tip{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3)}
   .tb-val{font-size:.86rem}
   .tb-pop{padding:0 0 var(--sp-2);background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-  #tb-add{padding-left:calc(40px + var(--sp-1))}
+  #tb-add{padding-left:calc(36px + var(--sp-1))}
 }
 
-/* motion: the dock opens leftward from its button, the tray rises from the row; both leave the way they came */
+/* motion (transform and opacity only, a soft spring): the dock grows from its button, leftward or upward, the tray rises from the row; both leave
+   the way they came */
 @media (prefers-reduced-motion:no-preference){
   .tb-pop{animation:tb-in var(--dur-1) var(--ease)}
 }
 @media (min-width:768px) and (prefers-reduced-motion:no-preference){
-  .tb-dock[data-state="open"]{animation:dock-left var(--dur-2) var(--ease)}
-  .tb-dock[data-state="leaving"]{pointer-events:none;animation:dock-shut var(--dur-1) var(--ease) forwards}
-}
-@media (min-width:768px) and (max-width:899.98px) and (prefers-reduced-motion:no-preference){
-  .tb-dock[data-state="open"]{animation-name:dock-rise}
-  .tb-dock[data-state="leaving"]{animation-name:dock-sink}
+  .tb-dock[data-state="open"]>.tb-surf{animation:dock-grow var(--dur-1) var(--soft-spring)}
+  .tb-dock[data-state="open"]>.tb-tools{animation:dock-in var(--dur-1) var(--soft-spring)}
+  .tb-dock[data-state="leaving"]{pointer-events:none}
+  .tb-dock[data-state="leaving"]>.tb-surf{animation:dock-shrink var(--dur-1) var(--ease) forwards}
+  .tb-dock[data-state="leaving"]>.tb-tools{animation:dock-out var(--dur-1) var(--ease) forwards}
 }
 @media (max-width:767.98px) and (prefers-reduced-motion:no-preference){
-  .dock-tray{animation:dock-up var(--dur-2) var(--ease)}
+  .dock-tray{animation:dock-up var(--dur-1) var(--soft-spring)}
   .tb-dock[data-state="leaving"] .dock-tray{pointer-events:none;animation:dock-down var(--dur-1) var(--ease) forwards}
 }
 @keyframes tb-in{from{opacity:0;transform:translateY(var(--sp-1))}}
-@keyframes dock-left{from{clip-path:inset(0 0 0 calc(100% - 48px) round 24px)}to{clip-path:inset(0 round 24px)}}
-@keyframes dock-shut{from{clip-path:inset(0 round 24px)}to{clip-path:inset(0 0 0 calc(100% - 48px) round 24px)}}
-@keyframes dock-rise{from{clip-path:inset(calc(100% - 48px) 0 0 0 round 24px)}to{clip-path:inset(0 round 24px)}}
-@keyframes dock-sink{from{clip-path:inset(0 round 24px)}to{clip-path:inset(calc(100% - 48px) 0 0 0 round 24px)}}
-@keyframes dock-up{from{opacity:0;transform:translateY(var(--sp-5));clip-path:inset(60% 0 0 round 28px)}to{clip-path:inset(0 round 28px)}}
-@keyframes dock-down{to{opacity:0;transform:translateY(var(--sp-5));clip-path:inset(60% 0 0 round 28px)}}
+@keyframes dock-grow{from{opacity:0;transform:var(--shrunk)}}
+@keyframes dock-shrink{to{opacity:0;transform:var(--shrunk)}}
+@keyframes dock-in{from{opacity:0;transform:var(--away)}}
+@keyframes dock-out{to{opacity:0;transform:var(--away)}}
+@keyframes dock-up{from{opacity:0;transform:translateY(var(--sp-4)) scale(.9)}}
+@keyframes dock-down{to{opacity:0;transform:translateY(var(--sp-4)) scale(.9)}}
 
 /* page transitions: the toolbar stays put while the page behind it changes */
 ::view-transition-group(dock),::view-transition-group(dock-ask),::view-transition-group(dock-tools),::view-transition-new(dock),::view-transition-new(dock-ask),::view-transition-new(dock-tools){animation:none}

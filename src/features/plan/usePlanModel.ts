@@ -79,6 +79,9 @@ export const usePlanModel = ({ stored, summary, quotes, positionsStatus, quotesS
 
   return {
     status: stored.status,
+    // a plan of the user's own is in the database: the figures can wait behind a summary (a cash balance alone is not a plan)
+    configured: stored.status === 'ready' && (stored.plan.monthly_saving > 0 || stored.plan.monthly_expenses > 0),
+    unsaved: Object.keys(typed).length > 0 && !result?.ok,
     loading,
     currency,
     money: format,

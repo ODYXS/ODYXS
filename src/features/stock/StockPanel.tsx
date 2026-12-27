@@ -1,11 +1,13 @@
-// The Stock Deep-Dive view: a panel that slides over from the right, a bottom sheet on a phone. Header, chart, six market figures, then what the
-// rest of the site knows about this stock (StockContext.tsx). Tab stays inside, Escape and the scrim close it, the page behind does not scroll,
-// and the focus goes back to whatever opened it.
+// The Stock Deep-Dive view: a floating glass sheet from the right, a bottom sheet on a phone (its top bar drags it down to close). Header, chart,
+// six market figures, then what the rest of the site knows about this stock (StockContext.tsx). Tab stays inside, Escape and the scrim close it,
+// the page behind does not scroll, and the focus goes back to whatever opened it.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { PointerEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Pill } from '../../components/Pill';
+import { isPhone } from '../../components/usePhone';
+import { formatPct } from '../../lib/currency';
 import type { Quote, StockDetail } from '../../lib/apiTypes';
 import { regionOfTicker } from '../../lib/portfolio';
 import { readPrefs, STOCK_RANGES, useRemember } from '../../lib/prefs';
@@ -29,6 +31,8 @@ import { stockOpener, useStockSheet } from './useStockSheet';
 
 const RANGE_OPTIONS = STOCK_RANGES.map((value) => ({ value, label: value.toUpperCase() }));
 const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled),[tabindex="0"]';
+const CLOSE_AT = 0.25; // dragged past this share of its height the sheet closes
+const FLICK = 0.5; // or let go while moving down faster than this (px per ms)
 
 const NA = ({ why = 'not available' }: { why?: string }) => <span className="dash-na">&mdash;<span className="sr"> {why}</span></span>;
 
@@ -75,7 +79,8 @@ const Chart = ({ ticker, series, range, loading, failed, retry, target, quote }:
         <span>{active === null ? since : when}</span>
       </p>
       <StockChart points={points} range={drawn} timeZone={series.timeZone} previousClose={previous} target={goal} tone={toneOf(at.pct ?? 0)} active={active} onActive={setActive} dim={loading}
-        label={`${ticker} price over ${RANGE_WORDS[drawn]}. Use the arrow keys to move between points.`} valueText={`${when}: ${publicPrice(at.price, shown)}${change}`} />
+        label={`${ticker} price over ${RANGE_WORDS[drawn]}. Use the arrow keys to move between points.`} valueText={`${when}: ${publicPrice(at.price, shown)}${change}`}
+        tip={{ price: publicPrice(at.price, shown), when }} />
       <p className="st-note">{notes}</p>
     </div>
   );
@@ -97,8 +102,8 @@ const Metrics = ({ detail, price }: { detail: StockDetail; price: number }) => {
       <Metric name={name}>
         {low === null || high === null ? <NA /> : (
           <>
-            <span className="st-ends"><span>{money(low)}</span><span className="sr"> to </span><span>{money(high)}</span></span>
             {at !== null && <span className="st-bar" role="img" aria-label={`The price is ${Math.round(at)}% of the way up`}><i style={{ left: `${at}%` }} /></span>}
+            <span className="st-ends"><span><span className="sr">Low </span>{money(low)}</span><span><span className="sr">High </span>{money(high)}</span></span>
           </>
         )}
       </Metric>
@@ -161,7 +166,7 @@ const Body = ({ ticker }: { ticker: string }) => {
     setSaid(null);
     const result = queued ? await buyNext.remove(queued.id) : await buyNext.add({ ticker, amount: null, currency: null });
     setBusy(false);
-    setSaid(result.ok ? { bad: false, text: queued ? 'Removed from Buy Next.' : 'Added to Buy Next. See what it would change in My Plan.' } : { bad: true, text: result.fieldErrors?.ticker ?? result.message });
+    setSaid(result.ok ? { bad: false, text: queued ? 'Removed from Buy Next.' : 'Added to the bottom of Buy Next. See what it would change in My Plan.' } : { bad: true, text: result.fieldErrors?.ticker ?? result.message });
   };
 
   if (status === 'unknown') {
@@ -188,14 +193,14 @@ const Body = ({ ticker }: { ticker: string }) => {
   return (
     <>
       <header className="st-head">
+        <p className="st-id"><b>{ticker}</b>{detail?.exchange && ` · ${detail.exchange}`}</p>
         <h2 id="stock-title">{name ?? ticker}</h2>
-        <p className="st-id"><b>{ticker}</b>{[detail?.exchange, quote?.currency].filter(Boolean).map((x) => ` · ${x}`).join('')}</p>
         {quote && price && moved !== null ? (
           <p className="st-price">
             <b>{price.text}</b>
             {price.native && <span className="st-native">{price.native}</span>}
             <Signed tone={toneOf(quote.changePct)}>
-              {quote.changePct > 0 ? '+' : ''}{publicPrice(moved, price.native === null ? quote.currency : currency)} ({Math.abs(quote.changePct).toFixed(2)}%) <span className="sr">on the day</span>
+              {formatPct(quote.changePct)}<span className="sr">, {quote.changePct > 0 ? '+' : ''}{publicPrice(moved, price.native === null ? quote.currency : currency)} on the day</span>
             </Signed>
           </p>
         ) : <p className="st-price" role="status" aria-label="Loading the price"><i className="dash-bone dash-bone-lg" aria-hidden="true" /></p>}
@@ -205,7 +210,7 @@ const Body = ({ ticker }: { ticker: string }) => {
             {item ? 'Watching' : 'Watch'}
           </Pill>
           <Pill size="compact" aria-pressed={!!queued} disabled={busy || (signedIn && buyNext.status === 'loading')} title={queued ? 'Remove from Buy Next' : undefined} onClick={() => void queue()}>
-            {queued ? 'In Buy Next' : 'Add to Buy Next'}
+            {queued ? 'In Buy Next' : 'Queue Buy Next'}
           </Pill>
         </div>
         <p className={`st-said${said?.bad ? ' bad' : ''}`} role="status">
@@ -234,6 +239,8 @@ export const StockPanel = ({ ticker, open, onGone }: StockPanelProps) => {
   const { close } = useStockSheet();
   const [params] = useSearchParams();
   const panel = useRef<HTMLElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; at: number; last: number; speed: number } | null>(null);
   const latest = useRef(close);
   latest.current = close;
   const fromWatchlist = params.get('tab') === 'watchlist' || !!stockOpener()?.closest('#dash-panel-watchlist');
@@ -248,7 +255,8 @@ export const StockPanel = ({ ticker, open, onGone }: StockPanelProps) => {
     const [y, path] = [window.scrollY, window.location.pathname];
     document.body.style.top = `${-y}px`;
     root.classList.add('st-lock');
-    el.focus({ preventScroll: true });
+    el.style.transform = ''; // reopened while a dragged sheet was still leaving
+    scroller.current?.focus({ preventScroll: true }); // the arrow and page keys scroll it
     const keys = (e: KeyboardEvent) => {
       if (e.defaultPrevented || positionDialogOpen()) return; // the chart, or the dialog above, took this key
       if (e.key === 'Escape') {
@@ -279,10 +287,36 @@ export const StockPanel = ({ ticker, open, onGone }: StockPanelProps) => {
     if (!open && panel.current && getComputedStyle(panel.current).animationName === 'none') onGone();
   }, [open, onGone]);
 
+  // phones: the top bar (handle and Back) pulls the sheet down. The content under it scrolls as usual.
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button || !isPhone() || (e.target as Element).closest('button')) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { y: e.clientY, at: e.timeStamp, last: e.clientY, speed: 0 };
+  };
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || !panel.current) return;
+    d.speed = (e.clientY - d.last) / Math.max(1, e.timeStamp - d.at);
+    [d.last, d.at] = [e.clientY, e.timeStamp];
+    panel.current.style.transform = `translateY(${Math.max(0, e.clientY - d.y)}px)`;
+  };
+  const up = (e: PointerEvent<HTMLDivElement>) => {
+    const [d, el] = [drag.current, panel.current];
+    drag.current = null;
+    if (!d || !el) return;
+    const by = Math.max(0, d.last - d.y);
+    // the transform stays on the way out: the closing motion starts from where the finger left the sheet
+    if (e.type === 'pointerup' && (by > el.offsetHeight * CLOSE_AT || (by > 0 && d.speed > FLICK))) return close();
+    const from = el.style.transform;
+    el.style.transform = '';
+    if (by > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{ transform: from }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
+  };
+
   return createPortal(
     <div className="st-ov" data-open={open || undefined} onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <section ref={panel} className="st-panel" role="dialog" aria-modal="true" aria-labelledby="stock-title" tabIndex={-1} onAnimationEnd={(e) => e.target === e.currentTarget && !open && onGone()}>
-        <div className="st-bar-top">
+        <div className="st-bar-top" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+          <i className="st-grip" aria-hidden="true" />
           <button type="button" className="st-back" onClick={close}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>{back}
           </button>
@@ -290,7 +324,9 @@ export const StockPanel = ({ ticker, open, onGone }: StockPanelProps) => {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
-        <Body key={ticker} ticker={ticker} />
+        <div ref={scroller} className="st-scroll" tabIndex={-1}>
+          <Body key={ticker} ticker={ticker} />
+        </div>
       </section>
     </div>,
     document.body,

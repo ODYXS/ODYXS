@@ -2,7 +2,7 @@
 // Run: npx vitest run tests/calendar-math.test.ts
 import { describe, expect, it } from 'vitest';
 import type { EarningsEvent } from '../src/lib/apiTypes';
-import { calendarEntries } from '../src/features/plan/calendarMath';
+import { calendarEntries, countdown, dayBadge, earningsMeta } from '../src/features/plan/calendarMath';
 import { quartersLabel } from '../src/features/newsletter/earningsRows';
 
 const q = (symbol: string, date: string, quarter: number, epsEstimate: number | null): EarningsEvent => ({ symbol, date, quarter, year: 2026, epsEstimate });
@@ -21,5 +21,17 @@ describe('calendar entries', () => {
     const list = calendarEntries({ now, earnings, tickers: ['A', 'B', 'C', 'D', 'E', 'F'], contribution: 'due' });
     expect(list.map((e) => e.ticker)).toEqual(['A', 'B', 'C', 'D', 'E']);
     expect(list.every((e) => e.report !== undefined)).toBe(true);
+  });
+});
+
+describe('calendar row words', () => {
+  it('says the countdown and the date short', () => {
+    expect([0, 1, 4].map(countdown)).toEqual(['today', 'tomorrow', 'in 4d']);
+    expect(dayBadge('2026-12-31')).toBe('31 Dec');
+  });
+  it('gives the time and EPS, never a made-up figure, and marks one that is out', () => {
+    expect(earningsMeta({ ...q('TSLA', '2026-12-31', 4, 0.47), hour: 'amc' }, 'USD').text).toBe('AMC \u00b7 EPS $0.47');
+    expect(earningsMeta(q('TSLA', '2026-12-31', 4, null)).text).toBe('TBD');
+    expect(earningsMeta({ ...q('TSLA', '2026-12-27', 4, 0.47), epsActual: 0.5 }, 'USD').text).toBe('TBD \u00b7 EPS $0.50 actual');
   });
 });

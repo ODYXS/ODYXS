@@ -3,8 +3,9 @@
 // Every day is a Europe/Paris calendar day.
 import type { EarningsEvent } from '../../lib/apiTypes';
 import { nextMacroDates, parisDay } from '../../lib/macroDates';
-import { mergeSameDay } from '../newsletter/earningsRows';
+import { mergeSameDay, timePill } from '../newsletter/earningsRows';
 import type { EarningsRow } from '../newsletter/earningsRows';
+import { formatDay, formatEps } from '../newsletter/newsletterMath';
 
 export type CalendarKind = 'earnings' | 'contribution' | 'macro';
 export type CalendarEntry = { date: string; days: number; kind: CalendarKind; label: string; ticker?: string; report?: EarningsRow }; // days: 0 = today; report: the figures of an earnings entry
@@ -40,8 +41,25 @@ export const calendarEntries = ({ now, earnings, tickers, contribution, count = 
   }
 
   const entries: CalendarEntry[] = [...next].map(([ticker, report]) => ({ ...entry(report.date, 'earnings', `${ticker} earnings`, ticker), report }));
-  if (contribution) entries.push(entry(lastDay(today, contribution === 'logged' ? 1 : 0), 'contribution', 'Monthly contribution, due by the last day of the month'));
+  if (contribution) entries.push(entry(lastDay(today, contribution === 'logged' ? 1 : 0), 'contribution', 'Monthly contribution'));
   entries.push(...nextMacroDates(now, count).map((m) => entry(m.date, 'macro', m.label)));
   // stable sort: on one day earnings come first, then the contribution, then macro
   return entries.sort((a, b) => a.date.localeCompare(b.date)).slice(0, Math.max(0, count));
+};
+
+export const countdown = (days: number): string => (days <= 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days}d`);
+
+export const dayBadge = (date: string): string => formatDay(date).replace(/^\S+ /, ''); // "31 Dec": the weekday goes
+
+// the muted words of an earnings row, "AMC \u00b7 EPS $0.47", and the same said in full. Once a figure is out it replaces the estimate and says so.
+export const earningsMeta = (report: EarningsRow, currency?: string): { text: string; label: string } => {
+  const parts = report.parts ?? [report];
+  const out = parts.some((p) => p.epsActual !== undefined);
+  const eps = parts.flatMap((p) => {
+    const v = out ? p.epsActual : p.epsEstimate;
+    return v === undefined || v === null ? [] : [formatEps(v, currency)];
+  });
+  const figure = eps.length > 0 ? `EPS ${eps.join(' / ')}${out ? ' actual' : ''}` : '';
+  const time = timePill(parts);
+  return { text: [time.text, figure].filter(Boolean).join(' \u00b7 '), label: [time.label, figure].filter(Boolean).join(', ') };
 };

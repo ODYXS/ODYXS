@@ -30,7 +30,7 @@ describe('calendar', () => {
   it('merges, sorts, keeps same-day entries, drops past and foreign ones', () => {
     expect(parisDay(now)).toBe('2027-02-01');
     expect(list.map((e) => `${e.date} ${e.label} ${e.days}`)).toEqual([
-      '2027-02-04 AAPL earnings 3', '2027-02-04 MSFT earnings 3', '2027-02-04 ECB rate decision 3', '2027-02-11 US inflation (CPI) 10', '2027-02-28 Monthly contribution, due by the last day of the month 27',
+      '2027-02-04 AAPL earnings 3', '2027-02-04 MSFT earnings 3', '2027-02-04 ECB rate decision 3', '2027-02-11 US inflation (CPI) 10', '2027-02-28 Monthly contribution 27',
     ]);
   });
   it('is due by the last day of this month until logged, then of next month', () => {
@@ -40,7 +40,7 @@ describe('calendar', () => {
     expect(due('2027-01-10T12:00:00Z', 'logged')?.date).toBe('2027-02-28');
     expect(due('2026-12-31T23:30:00Z', 'due')?.date).toBe('2027-01-31'); // already January in Paris
     expect(due('2026-12-05T12:00:00Z', 'logged')?.date).toBe('2027-01-31');
-    expect(due('2026-12-05T12:00:00Z', 'due')?.label).toContain('last day of the month');
+    expect(due('2026-12-05T12:00:00Z', 'due')?.label).toBe('Monthly contribution');
     expect(calendarEntries({ now, earnings: [], tickers: [], contribution: null }).every((e) => e.kind === 'macro')).toBe(true);
   });
 });

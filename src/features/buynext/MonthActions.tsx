@@ -1,6 +1,6 @@
-// My Plan quick actions: log what was put in this month, and update the cash balance, with this month's progress next to them.
+// The head of This Month's Plan: the title, this month's progress, and the quick actions (log what was put in, update the cash balance, edit the plan).
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { Pill } from '../../components/Pill';
 import { parseNumber } from '../../lib/compound';
 import { CURRENCIES } from '../../lib/currency';
@@ -50,21 +50,29 @@ const ContributionDialog = ({ progress, opener, onClose }: { progress: MonthProg
   );
 };
 
-export const MonthActions = ({ monthly }: { monthly: number }) => { // monthly: the plan's amount, in the display currency
+type MonthActionsProps = { monthly: number; ready: boolean; title: ReactNode; children?: ReactNode }; // monthly: the plan's amount, in the display currency
+
+export const MonthActions = ({ monthly, ready, title, children }: MonthActionsProps) => {
   const { monthLog, plan } = usePortfolio();
   const { currency, convert, format } = useCurrency();
   const [logging, setLogging] = useState<HTMLElement | null>(null); // the button that opened the dialog
   const [cash, setCash] = useState<HTMLElement | null>(null);
   const progress = monthProgress(monthLog.rows.find((r) => r.month === monthOf()), monthly, currency, convert);
-  const off = monthLog.status === 'unavailable';
+  const { logged, planned, currency: code } = progress;
   return (
     <div className="bn-month">
-      <p className="dash-muted" role="status">
-        {off ? `Monthly log: ${NOT_AVAILABLE.toLowerCase()}` : monthLog.status === 'error' ? 'Your monthly log could not be loaded.' : monthLog.status === 'ready' && progressText(progress, format)}
-      </p>
+      <div className="bn-title">
+        {title}
+        <p className={`bn-pill${progress.done ? ' done' : ''}`} role="status">
+          {monthLog.status === 'unavailable' ? `Monthly log: ${NOT_AVAILABLE.toLowerCase()}`
+            : monthLog.status === 'error' ? 'Your monthly log could not be loaded.'
+            : ready && monthLog.status === 'ready' && `${format(logged, code)}${planned === null ? '' : ` / ${format(planned, code)}`} this month`}
+        </p>
+      </div>
       <div className="bn-acts">
-        <Pill size="compact" aria-haspopup="dialog" disabled={monthLog.status !== 'ready'} onClick={(e) => setLogging(e.currentTarget as HTMLElement)}>Log this month's contribution</Pill>
+        <Pill size="compact" aria-haspopup="dialog" disabled={!ready || monthLog.status !== 'ready'} onClick={(e) => setLogging(e.currentTarget as HTMLElement)}>Log contribution</Pill>
         <Pill size="compact" aria-haspopup="dialog" disabled={plan.status !== 'ready'} onClick={(e) => setCash(e.currentTarget as HTMLElement)}>Update cash</Pill>
+        {children}
       </div>
       {logging && <ContributionDialog progress={progress} opener={logging} onClose={() => setLogging(null)} />}
       {cash && <CashDialog state={plan} display={currency} opener={cash} onClose={() => setCash(null)} />}

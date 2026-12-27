@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { targetPriceError, validateBuyNext, validatePosition, validateWatchlistTicker } from '../../lib/portfolio';
+import { placed, targetPriceError, validateBuyNext, validatePosition, validateWatchlistTicker } from '../../lib/portfolio';
 import type { MutationResult } from '../dashboard/data/useOwnedRows';
 import { sendable } from '../dashboard/data/usePositions';
 import { PositionDialogHost } from '../dashboard/PositionDialogHost';
@@ -97,11 +97,15 @@ export const DevPortfolioProvider = ({ scenario = 'seed', signedIn = true, child
         if (!v.ok) return refused(v.errors);
         if (!extras8) return LATER;
         if (data.buyNext.some((b) => b.ticker === v.value.ticker)) return DUPLICATE;
-        set((cur) => ({ buyNext: [...cur.buyNext, { ...v.value, ...stamp() }] }));
+        set((cur) => ({ buyNext: [...cur.buyNext, { ...v.value, position: null, ...stamp() }] }));
         return OK;
       },
       remove: async (id) => {
         set((cur) => ({ buyNext: cur.buyNext.filter((b) => b.id !== id) }));
+        return OK;
+      },
+      reorder: async (ids) => {
+        set((cur) => ({ buyNext: placed(cur.buyNext, ids) }));
         return OK;
       },
     },

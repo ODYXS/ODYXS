@@ -1,5 +1,5 @@
 // The Buy Next screens: what the stress test request may hold, how failures read, when a bought idea leaves the queue, the before and after lines, this
-// month's progress, the monthly recap, the look-through sentence and the "next money" helper. Run: npx vitest run tests/buy-next.test.tsx
+// month's progress, the monthly recap, the look-through sentence, the split of the next amount and the order of the queue. Run: npx vitest run tests/buy-next.test.tsx
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -230,13 +230,26 @@ describe('next money helper', () => {
     expect(html).toContain('value="200"');
     expect(html).toContain('€200.00');
     expect(html).toContain('Broad funds are at 0% of your invested money, under your plan&#x27;s 80%.');
-    expect(html).toContain('Where should my next €200.00 go?');
+    expect(html).toContain('Next €200.00 split');
     expect(html).toContain('without selling anything');
     expect(html).toContain('Informational, not advice.');
     expect(html).not.toMatch(/\btax|\bPEA\b|you should|guarantee/i);
   });
   it('shows no amount while amounts are hidden', () => {
     expect(show(<NextMoneyCard model={model()} rows={rows} kinds={{ NVDA: 'Stock' }} />, { hidden: true })).not.toMatch(/200/);
+  });
+  it('keeps the buffer as its own part, with real shares that add up to 100, and tags rank 1 only where the split names it', () => {
+    const short = { ...input, expenses: 100, cash: 250 }; // 50 still missing from a buffer of 300
+    const m = { ...model(), input: short, directive: directive(short) } as PlanModel;
+    const queued = (ticker: string): BuyNextItem => ({ id: ticker, ticker, region: 'US', amount: null, currency: null, created_at: '' });
+    const render = (first: string) => show(<NextMoneyCard model={m} rows={rows} kinds={{ NVDA: 'Stock', VOO: 'ETF' }} />, { buyNext: { items: [queued(first), queued('VOO')], status: 'ready' } } as unknown as Partial<Portfolio>);
+    const html = render('MYSTERY'); // rank 1 is of no known type: no part names it, so nothing is tagged
+    expect(html).toContain('Safety buffer: keep it as cash');
+    const shares = [...html.matchAll(/\((\d+)%\)/g)].map((x) => Number(x[1]));
+    expect(shares[0]).toBe(25);
+    expect(shares.reduce((a, b) => a + b, 0)).toBe(100);
+    expect(html).not.toContain('Next up');
+    expect(render('VOO')).toContain('Next up');
   });
 });
 
@@ -251,6 +264,18 @@ describe('Buy Next card', () => {
     expect(html).toContain('20%');
     expect(html).toContain('Check this idea');
     expect(card({ ...queue, hidden: true })).not.toContain('150');
+  });
+  it('numbers the queue, and moves it only once the position column is there', () => {
+    const queue = (over: Partial<BuyNextItem>) => ({ buyNext: { items: [{ ...item, ...over }, { ...item, ...over, id: 'b2', ticker: 'NVDA' }], status: 'ready' } }) as unknown as Partial<Portfolio>;
+    const before = card(queue({})); // no key: the migration has not run
+    expect(before).not.toMatch(/bn-grip|Move CW8\.PA/);
+    expect(before.match(/class="bn-rank"[^>]*>\d</g)).toHaveLength(2);
+    expect(before.match(/Next up/g)).toHaveLength(1);
+    const after = card(queue({ position: null }));
+    expect(after).toContain('bn-grip');
+    expect(after).toContain('aria-label="Move CW8.PA down"');
+    expect(after).toContain('aria-label="Move NVDA up"');
+    expect(after.match(/aria-disabled="true"/g)).toHaveLength(2); // the first cannot go up, the last cannot go down
   });
   it('says so calmly before the migration has run', () => {
     const html = card({ buyNext: { items: [], status: 'unavailable' } } as unknown as Partial<Portfolio>);

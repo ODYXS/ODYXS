@@ -1,14 +1,15 @@
-// Migration 0008 (Buy next, month log, target price, note): the SQL file keeps the safety rules of the older ones, and the site works before it
+// Migrations 0008 (Buy next, month log, target price, note) and 0009 (the order of the queue): the SQL file keeps the safety rules of the older ones, and the site works before it
 // has been run by hand: a note is never sent, the month log answers "not available yet". A fake Supabase client stands for both cases.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
+import { saveOrder } from '../src/features/dashboard/data/useOwnedRows';
 import { sendable } from '../src/features/dashboard/data/usePositions';
 import { NOT_AVAILABLE } from '../src/features/plan/planData';
 import { addToMonth, loadMonthLog, monthOf, needsSnapshot, putMonth, saveContribution, saveRisk } from '../src/features/portfolio/monthLog';
 import type { MonthLog } from '../src/features/portfolio/monthLog';
-import { validatePosition } from '../src/lib/portfolio';
+import { byPosition, placed, validatePosition } from '../src/lib/portfolio';
 
 const sql = readFileSync(resolve(__dirname, '../supabase/migrations/0008_buy_next.sql'), 'utf8').replace(/--.*$/gm, '').replace(/\s+/g, ' ').toLowerCase();
 
@@ -35,6 +36,45 @@ describe('0008_buy_next.sql', () => {
     expect(sql).toMatch(/formatted jsonb null check \(.*char_length\(formatted::text\) <= \d+\)/);
     expect(sql).toContain('unique (user_id, ticker)');
     expect(sql).toContain('primary key (user_id, month)');
+  });
+});
+
+describe('the order of the queue', () => {
+  it('adds one nullable column, safely, and leaves policies and grants alone', () => {
+    const nine = readFileSync(resolve(__dirname, '../supabase/migrations/0009_buy_next_position.sql'), 'utf8').replace(/--.*$/gm, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    expect(nine).toBe("alter table public.buy_next add column if not exists position integer null; notify pgrst, 'reload schema';");
+  });
+
+  const queue = [{ id: 'a', position: null }, { id: 'b', position: 2 }, { id: 'c', position: 1 }, { id: 'd', position: null }];
+  const ids = (rows: { id: string }[]) => rows.map((r) => r.id).join('');
+
+  it('lists placed rows first, then the others as they were loaded; without the column nothing moves', () => {
+    expect(ids(byPosition(queue))).toBe('cbad');
+    expect(ids(byPosition([{ id: 'x' }, { id: 'y' }] as { id: string; position?: number }[]))).toBe('xy');
+    expect(placed(queue, ['d', 'a', 'b', 'c']).map((r) => [r.id, r.position])).toEqual([['d', 1], ['a', 2], ['b', 3], ['c', 4]]);
+  });
+
+  // records each write; the ids in `refuse` fail while it is the first pass
+  const fake = (refuse: string[] = []) => {
+    const writes: [string, object][] = [];
+    const client = {
+      from: () => ({ update: (value: object) => ({ eq: async (_: string, id: string) => { writes.push([id, value]); return { error: refuse.includes(id) ? { code: 'x' } : null }; } }) }),
+    } as unknown as Pick<SupabaseClient, 'from'>;
+    return { client, writes };
+  };
+
+  it('writes only the place, only of the rows that moved', async () => {
+    const before = [{ id: 'a', position: 1 }, { id: 'b', position: 2 }, { id: 'c', position: 3 }];
+    const { client, writes } = fake();
+    expect(await saveOrder(client, 'buy_next', before, placed(before, ['b', 'a', 'c']))).toBe(true);
+    expect(writes).toEqual([['b', { position: 1 }], ['a', { position: 2 }]]);
+  });
+
+  it('puts the old places back when a write fails', async () => {
+    const before = [{ id: 'a', position: 1 }, { id: 'b', position: null }];
+    const { client, writes } = fake(['b']);
+    expect(await saveOrder(client, 'buy_next', before, placed(before, ['b', 'a']))).toBe(false);
+    expect(writes.slice(2)).toEqual([['a', { position: 1 }], ['b', { position: null }]]);
   });
 });
 

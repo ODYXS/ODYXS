@@ -1,13 +1,36 @@
-/* Buy Next queue, "Where should my next money go?" and the My Plan quick actions. One surface per card, hairlines between rows. Tokens only. */
+/* Buy Next queue, the split of the next amount and the head of This Month's Plan. One surface per card, hairlines between rows. Tokens only. */
 
 .bn-list,.nm-lines{margin:0;padding:0;list-style:none}
 .bn-list>li{border-top:var(--bw) solid var(--hair)}
 .bn-list>li:first-child{border-top:0}
-.bn-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:var(--sp-3);padding-block:var(--sp-3)}
+.bn-row{display:flex;align-items:center;gap:var(--sp-3);padding-block:var(--sp-3);cursor:pointer}
+/* the queue: handle, rank, the idea, its amount, the arrows, the details button */
+.bn-grip{position:relative;flex:none;display:grid;place-items:center;width:24px;height:44px;color:var(--muted);cursor:grab;touch-action:none;user-select:none}
+.bn-grip::before{content:"";position:absolute;inset:0 -10px}
+.bn-grip .ic{width:var(--ic-md);height:var(--ic-md)}
+.bn-rank{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 var(--bw) var(--hair);font-size:.86rem;font-weight:var(--w-semibold)}
+.bn-list>li:first-child .bn-rank{background:color-mix(in oklab,var(--accent) 20%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--accent) 75%,transparent)}
+html.rh .bn-next{flex:none;color:var(--ink);box-shadow:inset 0 0 0 var(--bw) color-mix(in oklab,var(--accent) 75%,transparent);white-space:nowrap}
+.bn-list>li.dragging{opacity:.55}
+.bn-list>li.dragging .bn-grip{cursor:grabbing}
+.bn-list>li.drop-above{box-shadow:inset 0 2px 0 var(--accent)}
+.bn-list>li.drop-below{box-shadow:inset 0 -2px 0 var(--accent)}
+.bn-move{flex:none;display:flex}
+.bn-arrow{display:grid;place-items:center;width:32px;height:40px;padding:0;border:0;border-radius:var(--r-pill);background:none;color:var(--muted);cursor:pointer}
+.bn-arrow .ic{width:var(--ic-md);height:var(--ic-md)}
+.bn-arrow.up .ic{transform:rotate(180deg)}
+.bn-arrow[aria-disabled="true"]{opacity:.35;cursor:default}
+@media (hover:hover){
+  .bn-arrow:hover:not([aria-disabled="true"]){color:var(--ink);background:color-mix(in oklab,var(--accent) 14%,transparent)}
+}
+@media (hover:hover) and (min-width:700px){   /* phones always show the arrows */
+  .bn-move{opacity:0}
+  .bn-list>li:is(:hover,:focus-within) .bn-move{opacity:1}
+}
 .bn-list>li:first-child>.bn-row{padding-top:0}
-.bn-who{min-width:0;display:grid;gap:2px}
+.bn-who{flex:1;min-width:0;display:grid;gap:2px}
 .bn-who p{margin:0;min-width:0}
-.bn-id{display:flex;align-items:baseline;gap:var(--sp-2)}
+.bn-id{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-2)}
 .bn-id .tick-link{flex:none}
 .bn-lead{color:var(--muted);font-size:.9rem;min-height:1.4em}
 .bn-amount{font-weight:var(--w-semibold);white-space:nowrap}
@@ -29,7 +52,14 @@
 .bn-answer{overflow-wrap:anywhere}
 .bn-verdict{font-weight:var(--w-medium)}
 @media (min-width:700px){.bn-sides{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-5)}}
-@media (max-width:699px){.bn-changes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:699px){
+  .bn-changes{grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* phones: the arrows take their own line under the row, full size */
+  .bn-row{flex-wrap:wrap;column-gap:var(--sp-2);row-gap:0}
+  .bn-row>.bn-move{order:1;flex-basis:100%;justify-content:flex-end}
+  .bn-arrow{width:44px;height:44px}
+  .bn-row .hold-more{width:44px;min-height:44px}
+}
 .bn-said:empty{display:none}
 .bn-said{margin:0}
 
@@ -37,16 +67,31 @@
 .dash .dash-card.bn-line{margin:0;flex-direction:row;align-items:center;justify-content:space-between;gap:var(--sp-3);padding-block:var(--sp-2)}
 .bn-line>span{min-width:0;overflow-wrap:anywhere}
 
-/* the split of the next contribution: the field, then the answer beside it (under it on a phone) */
-.nm{display:grid;gap:var(--sp-4)}
+/* the split of the next amount: title and field, a bar of its parts, then one line a part */
+.nm{display:grid;gap:var(--sp-3)}
 .nm p{margin:0}
-.nm-lines li{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:var(--sp-1) var(--sp-3);padding-block:var(--sp-3);border-top:var(--bw) solid var(--hair)}
-.nm-lines li:first-child{padding-top:0;border-top:0}
-.nm-lines li>b{font-weight:var(--w-semibold);overflow-wrap:anywhere}
-.nm-lines p span{display:block;color:var(--muted);font-size:.86rem;line-height:1.45}
-@media (min-width:700px){.nm{grid-template-columns:240px minmax(0,1fr);gap:var(--sp-6)}}
+.nm-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2) var(--sp-4)}
+.nm-title{margin:0;font-size:1.05rem;font-weight:var(--w-semibold);overflow-wrap:anywhere}
+.nm-top .dash-field{flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
+.nm-top .dash-field>label{padding-left:0}
+.nm-top .dash-field input{width:9rem}
+.nm-top .dash-err{flex-basis:100%}
+.nm-bar{display:flex;gap:2px;height:12px;border-radius:var(--r-pill);overflow:hidden}
+.nm-bar i{flex-basis:0;min-width:4px}
+.nm .buffer{--part:color-mix(in oklab,var(--ink) 38%,var(--solid))}
+.nm .core{--part:var(--accent)}
+.nm .conviction{--part:color-mix(in oklab,var(--gain) 55%,var(--solid))}
+.nm-bar i{background:var(--part)}
+.nm-lines li{padding-left:var(--sp-3);border-left:var(--bw-strong) solid var(--part);margin-top:var(--sp-2);overflow-wrap:anywhere}
+.nm-lines li:first-child{margin-top:var(--sp-3)}
+.nm-lines b{font-weight:var(--w-semibold)}
+.nm .nm-why{color:var(--muted);font-size:.86rem;line-height:1.45}
 
-/* My Plan quick actions: this month's progress and its two buttons, on one line when they fit */
-.bn-month{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2) var(--sp-4);padding-top:var(--sp-3);border-top:var(--bw) solid var(--hair)}
-.bn-month>p{margin:0}
-.bn-month>p:empty{display:none}
+/* This Month's Plan head: title and this month's progress, then the quick actions, on one line when they fit */
+.bn-month{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2) var(--sp-4)}
+.bn-title{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);min-width:0}
+.bn-pill{margin:0;padding:2px var(--sp-3);border-radius:var(--r-pill);box-shadow:inset 0 0 0 var(--bw) var(--hair);font-size:.86rem;font-weight:var(--w-semibold)}
+.bn-pill.done{box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--gain) 70%,transparent)}
+.bn-pill:empty{display:none}
+html.rh .bn-acts .pill{gap:var(--sp-1)}
+@media (max-width:699px){html.rh .bn-month .bn-acts .pill,html.rh .pm-setup .pm-toggle.pill{min-height:44px}}

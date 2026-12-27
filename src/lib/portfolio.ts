@@ -34,7 +34,15 @@ export type WatchlistItem = {
 export type NewWatchlistItem = Pick<WatchlistItem, 'ticker' | 'region'>;
 
 // matches the buy_next table; amount and currency are both set or both null
-export type BuyNextItem = { id: string; ticker: string; region: Region; amount: number | null; currency: string | null; created_at: string };
+export type BuyNextItem = {
+  id: string;
+  ticker: string;
+  region: Region;
+  amount: number | null;
+  currency: string | null;
+  created_at: string;
+  position?: number | null; // place in the queue; the key is absent until migration 0009_buy_next_position has run
+};
 export type BuyNextInput = { ticker: string; amount: number | null; currency: string | null };
 
 // raw form values: numbers may arrive as strings
@@ -143,6 +151,20 @@ export const validateBuyNext = (input: BuyNextInput): Validation<Omit<BuyNextIte
   if (amount !== null && !isCurrencyCode(currency)) errors.currency = 'Choose the currency of the amount.';
   if (typeof checked === 'string' || Object.keys(errors).length > 0) return { ok: false, errors };
   return { ok: true, value: { ...checked, amount, currency: amount === null ? null : currency } };
+};
+
+type Placed = { id: string; position?: number | null };
+
+// the queue as the user placed it; a row with no place (or a database without the column) comes after, in the order it was loaded (oldest first)
+export const byPosition = <T extends { position?: number | null }>(rows: T[]): T[] => {
+  const at = (r: T) => r.position ?? Number.MAX_SAFE_INTEGER;
+  return [...rows].sort((a, b) => at(a) - at(b));
+};
+
+// the rows in the order of `ids`, numbered from 1; a row that is not named goes to the end
+export const placed = <T extends Placed>(rows: T[], ids: string[]): T[] => {
+  const at = (r: T) => (ids.includes(r.id) ? ids.indexOf(r.id) : ids.length);
+  return [...rows].sort((a, b) => at(a) - at(b)).map((r, i) => ({ ...r, position: i + 1 }));
 };
 
 export type StaleReason = 'no-quote' | 'no-rate' | 'currency-mismatch';

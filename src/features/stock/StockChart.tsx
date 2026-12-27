@@ -1,5 +1,6 @@
 // The price chart of the Stock Deep-Dive: one line drawn in real pixels, a dashed line at the target price, a dotted one at the previous close (1D).
-// Scrub with the mouse, a finger (vertical moves still scroll) or the arrow keys: the parent shows the figures of the active point above the chart.
+// Scrub with the mouse, a finger (vertical moves still scroll) or the arrow keys: a crosshair with a small tooltip marks the point, and the parent
+// shows its figures above the chart.
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { curvePath, nearestIndex, niceTicks, stepIndex } from '../../components/charts/chartMath';
@@ -18,6 +19,7 @@ type StockChartProps = {
   tone: Tone; // the direction over the range
   label: string; // names the slider
   valueText: string; // the active point in words
+  tip: { price: string; when: string }; // the active point, for the tooltip
   active: number | null;
   onActive: (index: number | null) => void;
   dim: boolean; // another range is loading
@@ -27,7 +29,7 @@ const TOP = 14;
 const BOTTOM = 26;
 const LEFT = 2;
 
-export const StockChart = ({ points, range, timeZone, previousClose, target, tone, label, valueText, active, onActive, dim }: StockChartProps) => {
+export const StockChart = ({ points, range, timeZone, previousClose, target, tone, label, valueText, tip, active, onActive, dim }: StockChartProps) => {
   const uid = useId().replace(/:/g, '');
   const plot = useRef<HTMLDivElement>(null);
   const [{ w, h }, setSize] = useState({ w: 0, h: 0 });
@@ -131,9 +133,21 @@ export const StockChart = ({ points, range, timeZone, previousClose, target, ton
               <text x={LEFT + 4} y={y(r.at) - 5 < TOP ? y(r.at) + 13 : y(r.at) - 5}>{r.text}</text>
             </g>
           ))}
-          {active !== null && <line className="st-cursor" x1={x(at)} x2={x(at)} y1={TOP} y2={TOP + plotH} />}
+          {active !== null && (
+            <>
+              <line className="st-cursor" x1={x(at)} x2={x(at)} y1={TOP} y2={TOP + plotH} />
+              <line className="st-cursor" x1={LEFT} x2={LEFT + plotW} y1={y(points[at].c)} y2={y(points[at].c)} />
+            </>
+          )}
           <circle className="st-dot" cx={x(at)} cy={y(points[at].c)} r={active === null ? 3.5 : 5} />
         </svg>
+      )}
+      {/* shifted left by its own share of the width, so it never leaves the chart; in the half away from the point */}
+      {w > 0 && active !== null && (
+        <div className="st-tip" aria-hidden="true" data-low={y(points[at].c) < h / 2 || undefined} style={{ left: x(at), transform: `translateX(${(-x(at) / w) * 100}%)` }}>
+          <b>{tip.price}</b>
+          <span>{tip.when}</span>
+        </div>
       )}
     </div>
   );

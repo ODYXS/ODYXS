@@ -1,6 +1,8 @@
-// My Plan: the Buy Next queue. One calm row per idea (ticker, planned amount, the change that matters most); opening it shows what the purchase would
-// change, worked out here at once, then the optional AI check and the two ways out: bought, or dropped.
-import { useMemo, useState } from 'react';
+// My Plan: the Buy Next queue, in the order the user plans to buy. One calm row per idea (rank, ticker, planned amount, the change that matters most);
+// opening it shows what the purchase would change, worked out here at once, then the optional AI check and the two ways out: bought, or dropped.
+// Once migration 0009 has run, a row moves by its drag handle (only the handle drags, so the page still scrolls by touch) or by its two arrows.
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { MouseEvent, PointerEvent } from 'react';
 import { Icon } from '../../components/icons';
 import { Pill } from '../../components/Pill';
 import type { BuyNextItem, PortfolioRow } from '../../lib/portfolio';
@@ -42,6 +44,55 @@ export const BuyNextCard = ({ model, rows, kinds, evo, ready }: BuyNextCardProps
   const say = (text: string, bad = false) => setSaid({ text, bad });
   const markBought = useMarkBought(say);
 
+  // the column is there only once rows read back carry it
+  const sortable = items.length > 1 && items.every((i) => i.position !== undefined);
+  const list = useRef<HTMLOListElement>(null);
+  const [drag, setDrag] = useState<{ id: string; to: number } | null>(null); // to: the place it would take
+  const saving = useRef(false);
+  const moving = useRef<{ id: string; step: number } | null>(null); // the arrow that was pressed
+
+  // React moves the row in the page, which drops the focus: give it back to the same arrow
+  useLayoutEffect(() => {
+    const m = moving.current;
+    const at = document.activeElement;
+    if (m && (at === document.body || list.current?.contains(at))) list.current?.querySelector<HTMLElement>(`[data-id="${m.id}"] [data-step="${m.step}"]`)?.focus({ preventScroll: true });
+  }, [items]);
+
+  const move = async (item: BuyNextItem, to: number) => {
+    const ids = items.map((i) => i.id);
+    const from = ids.indexOf(item.id);
+    if (saving.current || to === from || to < 0 || to >= ids.length) return;
+    ids.splice(to, 0, ...ids.splice(from, 1));
+    saving.current = true;
+    say(`${item.ticker} is now number ${to + 1} of ${ids.length}.`);
+    const result = await buyNext.reorder(ids);
+    saving.current = false;
+    if (!result.ok) say(`${result.message} The old order is back.`, true);
+  };
+
+  // where the pointer is among the other rows
+  const placeAt = (y: number, id: string) =>
+    [...(list.current?.children ?? [])].filter((li) => {
+      const box = li.getBoundingClientRect();
+      return (li as HTMLElement).dataset.id !== id && box.top + box.height / 2 < y;
+    }).length;
+  // shortcut: no auto-scroll while dragging, add it if queues grow past a screen (the arrows cover it today)
+  const grip = (item: BuyNextItem, index: number) => ({
+    onPointerDown: (e: PointerEvent<HTMLSpanElement>) => {
+      if (e.button) return;
+      e.preventDefault(); // no text selection while dragging
+      e.currentTarget.setPointerCapture(e.pointerId);
+      moving.current = null;
+      setDrag({ id: item.id, to: index });
+    },
+    onPointerMove: (e: PointerEvent) => { if (drag) setDrag({ id: item.id, to: placeAt(e.clientY, item.id) }); },
+    onPointerUp: (e: PointerEvent) => {
+      if (drag) void move(item, placeAt(e.clientY, item.id));
+      setDrag(null);
+    },
+    onPointerCancel: () => setDrag(null),
+  });
+
   const portfolio = useMemo<SimPortfolio>(
     () => ({
       holdings: rows.map(({ position: p, valuation: v }) => ({ ticker: p.ticker, value: v.stale ? null : v.marketValue, region: p.region, currency: p.currency, kind: kinds[p.ticker.toUpperCase()] ?? null })),
@@ -54,11 +105,12 @@ export const BuyNextCard = ({ model, rows, kinds, evo, ready }: BuyNextCardProps
   );
 
   const drop = async (item: BuyNextItem) => {
+    moving.current = null;
     const result = await buyNext.remove(item.id);
     say(result.ok ? `${item.ticker} dropped from your queue.` : result.message, !result.ok);
   };
 
-  const row = (item: BuyNextItem) => {
+  const row = (item: BuyNextItem, index: number) => {
     const { ticker, region } = item;
     const amount = plannedAmount(item, input.monthly, currency, convert);
     const kind = quotes[ticker]?.type ?? kinds[ticker] ?? null;
@@ -68,14 +120,29 @@ export const BuyNextCard = ({ model, rows, kinds, evo, ready }: BuyNextCardProps
     const lead = changes && leadChange(changes);
     const on = open === ticker;
     const id = `bn-${item.id}`;
+    const from = drag ? items.findIndex((i) => i.id === drag.id) : -1;
+    const mark = !drag ? undefined : drag.id === item.id ? 'dragging' : drag.to === index && drag.to !== from ? (drag.to < from ? 'drop-above' : 'drop-below') : undefined;
+    const arrow = (step: -1 | 1, word: 'up' | 'down', end: boolean) => (
+      <button type="button" className={`bn-arrow ${word}`} data-step={step} aria-label={`Move ${ticker} ${word}`} aria-disabled={end || undefined}
+        onClick={() => { moving.current = { id: item.id, step }; void move(item, index + step); }}>
+        <Icon name="chevronDown" />
+      </button>
+    );
+    // the whole row opens its details; its own buttons keep their own job
+    const toggle = (e: MouseEvent) => {
+      if (!(e.target as Element).closest('button, .bn-grip')) setOpen(on ? null : ticker);
+    };
     return (
-      <li key={item.id}>
-        <div className="bn-row">
+      <li key={item.id} data-id={item.id} className={mark}>
+        <div className="bn-row" onClick={toggle}>
+          {sortable && <span className="bn-grip" aria-hidden="true" title="Drag to reorder" {...grip(item, index)}><Icon name="grip" /></span>}
+          <span className="bn-rank" aria-hidden="true">{index + 1}</span>
           <div className="bn-who">
-            <p className="bn-id"><TickerLink ticker={ticker} /><span className="wl-name">{names[ticker]}</span></p>
+            <p className="bn-id"><TickerLink ticker={ticker} />{index === 0 && <span className="dash-badge bn-next">Next up</span>}<span className="wl-name">{names[ticker]}</span></p>
             <p className="bn-lead">{lead ? <>{lead.label} <FromTo change={lead} /></> : amount === null ? 'No amount planned' : <i className="dash-bone" role="status" aria-label="Working out the change" />}</p>
           </div>
           <b className="bn-amount">{amount === null ? NA : format(amount)}</b>
+          {sortable && <div className="bn-move">{arrow(-1, 'up', index === 0)}{arrow(1, 'down', index === items.length - 1)}</div>}
           <button type="button" className={`hold-more${on ? ' open' : ''}`} aria-expanded={on} aria-controls={id} aria-label={`Details of ${ticker}`} onClick={() => setOpen(on ? null : ticker)}><Icon name="chevronRight" /></button>
         </div>
         <div id={id} className="bn-more" hidden={!on}>
@@ -116,7 +183,7 @@ export const BuyNextCard = ({ model, rows, kinds, evo, ready }: BuyNextCardProps
       {status === 'unavailable' && <p className="dash-empty-line">{NOT_AVAILABLE}</p>}
       {status === 'error' && <p className="dash-err" role="alert">Could not load your queue. Reload the page to try again.</p>}
       {status === 'ready' && items.length === 0 && !adding && <p className="dash-empty-line">See what a purchase would change before you make it.</p>}
-      {status === 'ready' && items.length > 0 && <ul className="bn-list">{items.map(row)}</ul>}
+      {status === 'ready' && items.length > 0 && <ol className="bn-list" ref={list}>{items.map(row)}</ol>}
       <p className={`bn-said ${said?.bad ? 'dash-err' : 'dash-muted'}`} role="status">{said?.text}</p>
     </section>
   );

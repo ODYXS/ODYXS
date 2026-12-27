@@ -1,8 +1,9 @@
-// The "My Plan" tab: the three-step directive first, then the figures behind it, editable at any time. State lives in usePlanModel.
-// Up to 640px the figures wait in a bottom sheet behind "Edit my numbers", so the answer comes first. ?focus= (dashboard/cockpitMath.ts) lights up
-// one step, e.g. the monthly rule when the reader comes from a Risk check alert. Under the answer: this month's log, Buy Next, the next contribution.
+// The "My Plan" tab: This Month's Plan (progress and actions, the split of the next amount, one line of trajectory), then Buy Next, then the user's
+// setup, folded into one line once a plan is saved (on phones it then opens as a bottom sheet). State lives in usePlanModel.
+// ?focus= (dashboard/cockpitMath.ts) lights up one part: priority = the head, rule = the split, path = the trajectory.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent } from 'react';
+import { Icon } from '../../components/icons';
 import { Pill } from '../../components/Pill';
 import { Select } from '../../components/Select';
 import { StickySummary } from '../../components/StickySummary';
@@ -21,12 +22,10 @@ import { Dialog } from '../dashboard/Dialog';
 import { holdingKinds } from '../dashboard/ideas';
 import { RadioGroup } from '../dashboard/RadioGroup';
 import { portfolioRisk } from '../dashboard/riskMath';
-import type { Kind } from '../dashboard/riskMath';
-import { Trace } from '../dashboard/Trace';
 import { useRecommendations } from '../dashboard/useRecommendations';
 import { NOT_AVAILABLE } from './planData';
 import type { PlanForm } from './planForm';
-import { DISCLAIMER, RATES, riskWarning } from './planMath';
+import { CORE_PCT, DISCLAIMER, RATES, riskWarning } from './planMath';
 import type { PlanModel } from './usePlanModel';
 
 type PlanTabProps = { model: PlanModel; rows: PortfolioRow[]; quotes: Record<string, Quote>; evo: Evolution; focus: PlanStep | null };
@@ -35,21 +34,6 @@ const MONTH_OPTIONS = Array.from({ length: 12 }, (_, i) => ({ value: String(i + 
 const MODES = [{ value: 'direct', label: 'I know it' }, { value: 'income', label: 'Work it out' }] as const;
 const GOAL_OPTIONS = [{ value: 'wealth', label: 'Wealth' }, { value: 'purchase', label: 'Purchase' }, { value: 'runway', label: 'Student runway' }] as const;
 const RISK_OPTIONS = [{ value: 'cautious', label: 'Cautious' }, { value: 'balanced', label: 'Balanced' }, { value: 'growth', label: 'Growth' }] as const;
-
-// the chosen comfort against the score of the Risk check, computed the way RiskCard does it
-const RiskFit = ({ comfort, rows, kinds, evo, ready }: { comfort: PlanForm['risk']; rows: PortfolioRow[]; kinds: Record<string, Kind>; evo: Evolution; ready: boolean }) => {
-  const { currency } = useCurrency();
-  const { series } = evo;
-  const risk = useMemo(
-    () => portfolioRisk({ rows, displayCurrency: currency, history: series ? { points: series.points, status: 'ready' } : undefined, kinds }),
-    [rows, currency, series, kinds],
-  );
-  if (!ready || risk.score === null || risk.level === 'unknown') return null;
-  const warning = riskWarning(comfort, risk.level, risk.score);
-  return warning
-    ? <p className="pl-warn" role="status">{warning}</p>
-    : <p className="dash-muted pl-line">Your comfort level fits your Risk check: {risk.level}, {risk.score} out of 100.</p>;
-};
 
 type FieldProps = { id: string; label: string; value: string; error?: string; hint?: string; inputMode?: 'decimal' | 'numeric'; placeholder?: string; onChange: (v: string) => void };
 
@@ -84,13 +68,13 @@ const PlanForm = ({ model, unpriced }: FormProps) => {
           <legend className="sr">Your figures, in {currency}</legend>
           <div className="dash-form-row">
             <div className="dash-field">
-              <span className="dash-lab">Invested portfolio</span>
+              <span className="dash-lab">Portfolio value</span>
               <p className="pl-figure">{loading ? '...' : money(input.invested)}</p>
               <p className="dash-note-sm pl-hint">
                 From your holdings at live prices{unpriced > 0 && !loading ? `; ${unpriced} without a price ${unpriced === 1 ? 'is' : 'are'} left out` : ''}.
               </p>
             </div>
-            <Field id="pl-cash" label={`Cash and savings (${symbol})`} value={form.cash} error={errors.cash} placeholder="0" onChange={(cash) => set({ cash })} />
+            <Field id="pl-cash" label={`Cash (${symbol})`} value={form.cash} error={errors.cash} placeholder="0" onChange={(cash) => set({ cash })} />
           </div>
 
           <div className="dash-field">
@@ -134,44 +118,74 @@ const PlanForm = ({ model, unpriced }: FormProps) => {
 };
 
 export const PlanTab = ({ model, rows, quotes, evo, focus }: PlanTabProps) => {
-  const { text, status, loading, currency, input, result } = model;
+  const { text, status, loading, currency, input, result, configured, money } = model;
   const unpriced = rows.filter((r) => r.valuation.stale).length;
   const screen = useRecommendations('all'); // for the type of each holding, as in the Risk check
   const kinds = useMemo(() => holdingKinds(screen.data?.items ?? null, quotes, rows), [screen.data, quotes, rows]);
   const scored = !loading && screen.status !== 'loading' && !(evo.status === 'loading' && !evo.series); // everything behind the risk score is in
-  const phone = usePhone();
-  const [editing, setEditing] = useState<HTMLElement | null>(null); // phones: the button that opened the sheet
-  const lit = useRef<HTMLLIElement>(null);
+  // the score of the Risk check, computed the way RiskCard does it
+  const risk = useMemo(
+    () => portfolioRisk({ rows, displayCurrency: currency, history: evo.series ? { points: evo.series.points, status: 'ready' } : undefined, kinds }),
+    [rows, currency, evo.series, kinds],
+  );
+  const score = scored && risk.level !== 'unknown' ? risk.score : null;
+  const warning = score === null ? null : riskWarning(input.risk, risk.level, score);
 
-  // the step an address points at takes the keyboard and the screen, once it is there
+  const phone = usePhone();
+  const [editing, setEditing] = useState<HTMLElement | null>(null); // the button that opened the setup
+  const [jump, setJump] = useState(0); // "Edit plan" was pressed: go to the setup
+  const setup = useRef<HTMLElement>(null);
+  const lit = useRef<HTMLElement | null>(null);
+  const sheet = phone && configured;
+  const open = !configured || editing !== null;
+
+  // the part an address points at takes the keyboard and the screen, once it is there
   useEffect(() => {
     if (!focus || loading) return;
     lit.current?.focus({ preventScroll: true });
     lit.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
   }, [focus, loading]);
 
-  // saved: the sheet has nothing left to say, the new answer is under it
-  useEffect(() => { if (result?.ok) setEditing(null); }, [result]);
+  useEffect(() => {
+    if (!jump) return;
+    setup.current?.focus({ preventScroll: true });
+    setup.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [jump]);
 
-  const step = (id: PlanStep, title: string, body: ReactNode) => (
-    <li id={`plan-${id}`} {...(id === focus && { ref: lit, tabIndex: -1, className: 'lit' })}>
-      <h3 className="dash-k">{title}</h3>
-      {body}
-    </li>
-  );
+  // saved: the form has nothing left to say, the new answer is above it
+  useEffect(() => {
+    if (!result?.ok) return;
+    if (!(sheet && editing)) setup.current?.focus({ preventScroll: true }); // the Save button is about to go
+    setEditing(null);
+  }, [result]);
+
+  const editPlan = (opener: HTMLElement) => {
+    setEditing(opener);
+    if (!sheet) setJump((n) => n + 1);
+  };
+
+  const part = (id: PlanStep, className: string) => ({
+    id: `plan-${id}`,
+    className: id === focus ? `${className} lit` : className,
+    ...(id === focus && { tabIndex: -1, ref: (el: HTMLElement | null) => { lit.current = el; } }),
+  });
+
+  const corePct = CORE_PCT[input.risk];
+  const nameOf = (options: readonly { value: string; label: string }[], value: string) => options.find((o) => o.value === value)?.label ?? value;
+  const { years, end, buffer } = model.directive;
 
   return (
     <>
-      <section className="glass-card lg dash-card" aria-labelledby="plan-title" aria-busy={loading}>
-        <div>
-          <div className="dash-title">
-            <h2 id="plan-title" className="dash-h">Your directive</h2>
-            <Trace title="Your trajectory">
-              <p>Assumed returns a year on invested money: low {RATES.low}%, base {RATES.base}%, high {RATES.high}%. Cash is counted at 0%.</p>
-              <p className="po-note">Fees, taxes and inflation are not included. These are assumptions, not a forecast, and you can lose money.</p>
-            </Trace>
-          </div>
-          <p className="dash-note-sm">{DISCLAIMER}</p>
+      <section className="glass-card lg dash-card pm" aria-labelledby="plan-title" aria-busy={loading}>
+        <div {...part('priority', 'pm-head')}>
+          <MonthActions monthly={input.monthly} ready={!loading} title={<h2 id="plan-title" className="dash-h">This Month&rsquo;s Plan</h2>}>
+            {!loading && (
+              <Pill size="compact" variant="ghost" aria-haspopup={sheet ? 'dialog' : undefined} onClick={(e) => editPlan(e.currentTarget as HTMLElement)}>
+                <Icon name="tools" className="ic-sm" /><span>Edit plan</span>
+              </Pill>
+            )}
+          </MonthActions>
+          {!loading && buffer.state !== 'complete' && <p className="pl-line">{text.priority}</p>}
         </div>
         {status === 'unavailable' && <p className="dash-note" role="status">Saving is {NOT_AVAILABLE.toLowerCase().replace('.', '')}. Your plan works until you leave this page.</p>}
         {status === 'error' && <p className="dash-err" role="alert">Your saved plan could not be loaded, so saving is off to keep it safe. Reload the page to try again.</p>}
@@ -184,34 +198,57 @@ export const PlanTab = ({ model, rows, quotes, evo, focus }: PlanTabProps) => {
           </div>
         ) : (
           <>
-            <ol className="pl-steps">
-              {step('priority', 'Step 1: priority now', <p>{text.priority}</p>)}
-              {step('rule', 'Step 2: monthly investing rule', <p>{text.rule}</p>)}
-              {step('path', 'Step 3: trajectory', <><p>{text.path}</p>{text.goal && <p><b>{text.goal}</b></p>}</>)}
-            </ol>
-            {rows.length > 0 && <RiskFit comfort={input.risk} rows={rows} kinds={kinds} evo={evo} ready={scored} />}
-          </>
-        )}
-        {!loading && <MonthActions monthly={input.monthly} />}
-        {phone && (
-          <>
-            {result?.ok && <p className="dash-muted pl-line" role="status">{result.message}</p>}
-            <Pill variant="primary" onClick={(e) => setEditing(e.currentTarget as HTMLElement)}>Edit my numbers</Pill>
+            <div {...part('rule', 'pm-split')}>
+              <NextMoneyCard model={model} rows={rows} kinds={kinds} />
+            </div>
+            <details {...part('path', 'pm-traj')} open={focus === 'path' || undefined}>
+              <summary>
+                <span>{input.monthly > 0 ? <>{years}-year base projection: <b>about {money(end.base)}</b></> : 'No projection yet: enter a monthly amount'}</span>
+                {score !== null && <span>Risk check: <b>{score}/100</b></span>}
+                <span>Risk comfort: <b>{nameOf(RISK_OPTIONS, input.risk)}</b></span>
+                <span className="pm-more">Details<Icon name="chevronRight" className="ic-sm" /></span>
+              </summary>
+              <div className="pm-details">
+                <p>{text.path}</p>
+                {text.goal && <p><b>{text.goal}</b></p>}
+                {buffer.state === 'complete' && <p>{text.priority}</p>}
+                <p>{text.rule}</p>
+                {score !== null && !warning && <p>Your comfort level fits your Risk check: {risk.level}, {score} out of 100.</p>}
+                <p className="dash-note-sm">Assumed returns a year on invested money: low {RATES.low}%, base {RATES.base}%, high {RATES.high}%. Cash is counted at 0%. Fees, taxes and inflation are not included. These are assumptions, not a forecast, and you can lose money.</p>
+                <p className="dash-note-sm">{DISCLAIMER}</p>
+              </div>
+            </details>
+            {warning && <p className="pl-warn" role="status">{warning}</p>}
           </>
         )}
       </section>
 
       <BuyNextCard model={model} rows={rows} kinds={kinds} evo={evo} ready={scored} />
-      <NextMoneyCard model={model} rows={rows} kinds={kinds} />
 
-      {!phone && (
-        <section className="glass-card lg dash-card pl-inputs" aria-labelledby="plan-in-title">
-          <h2 id="plan-in-title" className="dash-h">Your situation</h2>
-          <PlanForm model={model} unpriced={unpriced} />
+      {!loading && (
+        <section ref={setup} tabIndex={-1} className="glass-card lg dash-card pl-inputs" aria-labelledby="plan-in-title">
+          {configured ? (
+            <div className="pm-setup">
+              <div>
+                <h2 id="plan-in-title" className="dash-k">My setup</h2>
+                <p>
+                  {money(input.monthly)}/mo &middot; {corePct}/{100 - corePct} split &middot; {nameOf(GOAL_OPTIONS, input.goal)} &middot; {input.bufferMonths} mo buffer
+                  {model.unsaved && ' (not saved yet)'}
+                </p>
+                {result?.ok && <p className="dash-muted" role="status">{result.message}</p>}
+              </div>
+              <Pill size="compact" className="pm-toggle" aria-expanded={editing !== null} aria-haspopup={sheet ? 'dialog' : undefined} onClick={(e) => setEditing(editing ? null : (e.currentTarget as HTMLElement))}>
+                <span>Edit</span><Icon name="chevronDown" className="ic-sm" />
+              </Pill>
+            </div>
+          ) : (
+            <h2 id="plan-in-title" className="dash-h">Your situation</h2>
+          )}
+          {open && !sheet && <div className={configured ? 'pm-form' : undefined}><PlanForm model={model} unpriced={unpriced} /></div>}
         </section>
       )}
-      {phone && editing && (
-        <Dialog titleId="plan-in-title" title="Edit my numbers" opener={editing} busy={model.pending} onClose={() => setEditing(null)}>
+      {sheet && editing && (
+        <Dialog titleId="plan-sheet-title" title="Edit my numbers" opener={editing} busy={model.pending} onClose={() => setEditing(null)}>
           <StickySummary label="Your next move" main={loading ? 'Loading...' : text.short} sub={loading ? '' : text.shortEnd} />
           <PlanForm model={model} unpriced={unpriced} />
         </Dialog>

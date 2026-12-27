@@ -1,4 +1,4 @@
-/* Overview extras: the monthly recap and the look-through line (the money calendar uses the entries of earnings.css). Tokens only; nothing animates. */
+/* Overview extras: the monthly recap, the look-through line and the money calendar ("Your next dates"). Tokens only; nothing animates at rest. */
 
 .wrap{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:var(--sp-3) var(--sp-4)}
 .wrap dt{color:var(--muted);font-size:.82rem}
@@ -8,3 +8,37 @@
 
 .expo{display:flex;align-items:flex-start;gap:var(--sp-1)}
 .expo p{margin:0;font-size:.95rem;line-height:1.5}
+
+/* "Your next dates": one 44px line per date; the header button folds the card down to the next one */
+.dash .dash-card.cal{gap:0;padding-block:var(--sp-3)}
+.cal-h{margin:0}
+.cal-fold{display:flex;align-items:center;gap:var(--sp-2);width:100%;min-height:44px;padding:0;border:0;border-radius:var(--r-sm);background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.cal-fold .dash-h{flex:none}
+.cal-peek{display:flex;align-items:baseline;gap:var(--sp-2);min-width:0;color:var(--muted);font-size:.9rem;font-weight:var(--w-regular)}
+.cal-peek-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-peek .cal-in{min-width:0}
+.cal-fold>.ic{margin-inline-start:auto}
+.cal-fold[aria-expanded="true"]>.ic,.cal-more[aria-expanded="true"] .ic{transform:rotate(180deg)}
+
+.cal-list{margin:0;padding:0;list-style:none;container-type:inline-size}
+.cal-row{display:grid;grid-template-columns:3.75rem minmax(0,1fr) auto;align-items:center;gap:var(--sp-2);min-height:44px;border-top:var(--bw) solid var(--hair)}
+.cal-date{justify-self:start;padding:var(--sp-1) var(--sp-2);border-radius:var(--r-sm);background:color-mix(in oklab,var(--ink) 7%,transparent);font-size:.78rem;font-weight:var(--w-medium);line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cal-main{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);min-width:0}
+.cal-title{display:flex;align-items:center;gap:var(--sp-2);min-width:0;max-width:100%}
+.cal-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95rem;font-weight:var(--w-semibold);line-height:1.25}
+.cal .tick-link.cal-tick{position:relative;flex:none;padding:0 var(--sp-2);border-radius:var(--r-pill);box-shadow:inset 0 0 0 var(--bw) var(--hair);color:var(--muted);font-size:.72rem;line-height:18px;letter-spacing:.04em}
+.cal-tick::after{content:"";position:absolute;inset:-13px -4px}   /* 44px high target round an 18px chip */
+.cal-meta{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:.8rem;line-height:1.25;font-variant-numeric:tabular-nums}
+.cal-in{justify-self:end;min-width:4.25rem;text-align:right;font-size:.85rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* narrow cards: the name takes the first line, the ticker chip and the figures the second, inside the same 44px */
+@container (max-width:479.98px){
+  .cal-main{flex-wrap:wrap;justify-content:flex-start;gap:0 var(--sp-2)}
+  .cal-title{display:contents}
+  .cal-name{flex:0 0 100%}
+  .cal .tick-link.cal-tick{order:1}
+  .cal-meta{order:2;flex:1 1 0;min-width:0}
+  .cal-row .cal-in{min-width:0}
+}
+
+.cal-foot{display:flex;justify-content:center;padding-top:var(--sp-1);border-top:var(--bw) solid var(--hair)}
+@media (max-width:767.98px),(pointer:coarse){.dash .cal .cal-more{min-height:44px}}

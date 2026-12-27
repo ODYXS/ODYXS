@@ -1,4 +1,5 @@
-// "Where should my next €X go?": one amount in, a split towards the plan out, without selling anything. The rule is planContribution (buyNextMath.ts).
+// "Next €X split", inside This Month's Plan: one amount in, a split towards the plan out, without selling anything. The rule is
+// planContribution (buyNextMath.ts): the shares shown are its real ones, a safety buffer part included, never a fixed 70/30.
 import { useState } from 'react';
 import { CURRENCIES } from '../../lib/currency';
 import { parseNumber } from '../../lib/compound';
@@ -16,7 +17,7 @@ import { TickerLink } from '../stock/TickerLink';
 import { MoneyField } from './MoneyField';
 
 const BUCKET: Record<ContributionLine['bucket'], { name: string; none: string }> = {
-  buffer: { name: 'Safety buffer', none: 'your savings account' },
+  buffer: { name: 'Safety buffer', none: 'keep it as cash' },
   core: { name: 'Broad funds', none: 'none held or queued yet' },
   conviction: { name: 'Individual stocks', none: 'none held or queued yet' },
 };
@@ -40,30 +41,38 @@ export const NextMoneyCard = ({ model: { input, directive, loading }, rows, kind
   );
   const left = [...plan.unpriced, ...plan.unknownKind];
   const symbol = CURRENCIES.find((c) => c.code === currency)?.symbol ?? currency;
+  const next = buyNext.items[0]?.ticker; // rank 1 of the queue: tagged only where the split really names it
+  const total = plan.lines.reduce((s, l) => s + l.amount, 0);
+  // whole percents that add up to 100: each is the step between two rounded running totals
+  const upTo = (n: number) => Math.round((plan.lines.slice(0, n).reduce((s, l) => s + l.amount, 0) / total) * 100);
 
   return (
-    <section className="glass-card lg dash-card" aria-labelledby="nm-title">
-      <h2 id="nm-title" className="dash-h">Where should my next {amount > 0 ? format(amount) : 'money'} go?</h2>
-      <div className="nm">
-        <MoneyField id="nm-amount" label={`Amount to put in (${symbol})`} value={text} placeholder="0" error={bad ? 'Enter an amount above 0.' : null} onChange={(t) => setTyped({ currency, text: t })} />
-        <div aria-live="polite">
-          {loading ? <i className="dash-bone" role="status" aria-label="Loading your plan" />
-            : plan.lines.length === 0 ? !bad && <p className="dash-empty-line">Enter an amount to see a split.</p>
-            : (
-              <>
-                <ul className="nm-lines">
-                  {plan.lines.map((l) => (
-                    <li key={l.bucket}>
-                      <b>{format(l.amount)}</b>
-                      <p>{BUCKET[l.bucket].name}: {l.ticker ? <>for example <TickerLink ticker={l.ticker} /></> : BUCKET[l.bucket].none}<span>{l.reason}</span></p>
-                    </li>
-                  ))}
-                </ul>
-                <p className="dash-note-sm">Moves you towards your plan without selling anything. Informational, not advice.{left.length > 0 && ` Not counted (no price or unknown type): ${left.join(', ')}.`}</p>
-              </>
-            )}
-        </div>
+    <div className="nm">
+      <div className="nm-top">
+        <h3 className="nm-title">Next {amount > 0 ? format(amount) : 'money'} split</h3>
+        <MoneyField id="nm-amount" label={`Next amount (${symbol})`} value={text} placeholder="0" error={bad ? 'Enter an amount above 0.' : null} onChange={(t) => setTyped({ currency, text: t })} />
       </div>
-    </section>
+      <div aria-live="polite">
+        {loading ? <i className="dash-bone" role="status" aria-label="Loading your plan" />
+          : plan.lines.length === 0 ? !bad && <p className="dash-empty-line">Enter an amount to see a split.</p>
+          : (
+            <>
+              <div className="nm-bar" aria-hidden="true">{plan.lines.map((l) => <i key={l.bucket} className={l.bucket} style={{ flexGrow: l.amount / total }} />)}</div>
+              <ul className="nm-lines">
+                {plan.lines.map((l, i) => (
+                  <li key={l.bucket} className={l.bucket}>
+                    <p>
+                      <b>{format(l.amount)}</b> ({upTo(i + 1) - upTo(i)}%) <span aria-hidden="true">&rarr;</span><span className="sr"> to </span> {BUCKET[l.bucket].name}
+                      {l.ticker ? <>: for example <TickerLink ticker={l.ticker} />{l.ticker === next && <> <span className="dash-badge bn-next">Next up</span></>}</> : `: ${BUCKET[l.bucket].none}`}
+                    </p>
+                    <p className="nm-why">{l.reason}</p>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+      </div>
+      <p className="dash-note-sm">Moves you towards your plan without selling anything. Informational, not advice.{left.length > 0 && ` Not counted (no price or unknown type): ${left.join(', ')}.`}</p>
+    </div>
   );
 };

@@ -82,7 +82,8 @@ export const Toolbar = ({ member }: { member: boolean }) => {
         <div ref={dock} className="tb-dock" data-state={open ? 'open' : shown ? 'leaving' : undefined}
           onBlur={(e) => { if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) closeOverlay(); }}
           onAnimationEnd={(e) => { if (!open && e.animationName.startsWith('dock-')) setKept(false); }}>
-          {shown && <div id="tb-tools" className="tb-tools dock-tray" role="group" aria-label="Tools"><Tools member={member} pop={pop} onPop={setPop} onQuick={quick} /></div>}
+          {shown && <i className="tb-surf lg" aria-hidden="true" />}
+          {shown && <div id="tb-tools" className="tb-tools dock-tray lg" role="group" aria-label="Tools"><Tools member={member} pop={pop} onPop={setPop} onQuick={quick} /></div>}
           <button ref={toggle} type="button" className="tb-toggle bub tip-r" aria-label="Tools" aria-expanded={open} aria-controls={shown ? 'tb-tools' : undefined} onClick={() => (open ? closeOverlay() : openOverlay('tools'))}>
             <Icon name={open ? 'close' : 'tools'} />
             <span className="bub-tip" aria-hidden="true">Tools</span>
