@@ -1,0 +1,24 @@
+/* The account button and its sheet (features/account), inside the shared Dialog (a bottom sheet on phones). Hairlines between parts, tokens only. */
+html.rh .acct-btn{flex:none;min-width:44px;height:44px;padding:0;gap:var(--sp-2)}
+.acct-av{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:color-mix(in oklab,var(--accent) 20%,var(--glass));box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--accent) 75%,transparent);font-size:.86rem;font-weight:var(--w-semibold);line-height:1}
+@media (max-width:899px){.acct-t{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}   /* the kit makes a pill's children relative */
+@media (min-width:900px){html.rh .acct-btn:has(.acct-t){padding-inline:var(--sp-3)}}
+
+.acct{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
+.acct-who{display:flex;align-items:center;gap:var(--sp-3);min-width:0}
+.acct-who .acct-av{width:44px;height:44px;font-size:1.1rem}
+.acct-who p{flex:1;min-width:0;margin:0;display:grid;line-height:1.35}
+.acct-who b{font-weight:var(--w-semibold);overflow-wrap:anywhere;color:var(--ink)}
+.acct-who p span{font-size:.86rem}
+.acct-sec{display:grid;gap:var(--sp-3);padding-top:var(--sp-4);border-top:var(--bw) solid var(--hair)}
+.acct-sec h3{margin:0}
+.acct-nav{gap:0;padding-top:var(--sp-2)}
+.acct-nav a{display:flex;align-items:center;justify-content:space-between;min-height:44px;color:var(--ink);font-weight:var(--w-medium);text-decoration:none}
+.acct-nav a .ic{color:var(--muted)}
+.acct-nav a[aria-current]{color:var(--accent)}
+@media (min-width:768px){.acct-nav{display:none}}   /* the top bar has the same links */
+.acct-io{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.acct-row{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);min-height:44px}
+.acct .cc-sw::after{content:"";position:absolute;inset:-8px 0}   /* a 44px target */
+.acct .cc-sw:disabled{opacity:.5;cursor:not-allowed}
+.acct-link{padding:0;border:0;background:none;color:var(--ink);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}

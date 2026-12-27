@@ -5,7 +5,7 @@
 // What was bought is entered as shares or as the amount invested (entryMath.ts); "Fill market price" takes the live price or that day's close.
 // Fees exist only once migration 0007 has run (`extras`); without it the field says so and nothing new is sent.
 // The market and the currency follow the ticker (addPositionMath.ts); the US / EU switch is only an override. The note ("Why I bought this") exists
-// once migration 0008 has run. When adding, one live line says what the purchase would change (WhatIfLine.tsx).
+// once migration 0008 has run. When adding, one live line above Save says what the purchase would change (WhatIfLine.tsx).
 // Adding also offers "Import CSV or paste" (portfolio-io/ImportDialog.tsx).
 // The ticker field suggests matches while typing (TickerCombobox); a picked suggestion leads the preview line with the company name.
 import { useEffect, useRef, useState } from 'react';
@@ -298,11 +298,11 @@ export const PositionDialog = ({ position, prefill, opener, extras, onSubmit, on
               <input {...aria('pos-note', errors.note)} type="text" value={note} maxLength={NOTE_MAX} readOnly={pending || checking} autoComplete="off" placeholder="One line to read again later" onChange={(e) => setNote(e.target.value)} />
             </Field>
           )}
-          {live && buying > 0 && Number.isFinite(buying) && <WhatIfLine ticker={symbol} region={region} kind={kind?.ticker === symbol ? kind.type : null} shares={buying} price={live.price} currency={live.currency} />}
           {message && <p className="dash-err" role="alert">{message}</p>}
           {!position && <button type="button" className="io-link" disabled={pending || checking} onClick={() => setImporting(true)}>Import CSV or paste</button>}
           <p className="dash-hint" role="status">{checking && <><Spin />Checking the market</>}</p>
           <div className="dash-actions">
+            {live && buying > 0 && Number.isFinite(buying) && <WhatIfLine ticker={symbol} region={region} kind={kind?.ticker === symbol ? kind.type : null} shares={buying} price={live.price} currency={live.currency} />}
             <Pill onClick={onClose} disabled={pending}>Cancel</Pill>
             <Pill variant="primary" type="submit" disabled={pending || checking}>{pending ? 'Saving...' : checking ? 'Checking...' : 'Save'}</Pill>
           </div>

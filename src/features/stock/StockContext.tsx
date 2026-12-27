@@ -13,7 +13,8 @@ import { formatBuyDate, groupPositions } from '../dashboard/positionGroups';
 import { SignedPct } from '../dashboard/Signed';
 import { useBrief } from '../newsletter/useBrief';
 import { usePortfolio } from '../portfolio/PortfolioContext';
-import { askPath, parsePrice, targetState } from './stockMath';
+import { openQuickJump } from '../search/quickJumpStore';
+import { askQuestion, parsePrice, targetState } from './stockMath';
 
 const NA = <span className="dash-na">&mdash;<span className="sr"> not available</span></span>;
 
@@ -145,7 +146,8 @@ export const StockContext = ({ ticker, item, currency, price }: { ticker: string
       <Holding ticker={ticker} />
       {extras8 && item && currency && <Target key={item.id} item={item} currency={currency} price={price} />}
       <InBrief ticker={ticker} />
-      <div className="st-sec"><Pill size="compact" className="st-ask" to={askPath(ticker)}>Ask AI about {ticker}</Pill></div>
+      {/* the bar opens over the sheet with the question typed in; the reader sends it */}
+      <div className="st-sec"><Pill size="compact" className="st-ask" aria-haspopup="dialog" onClick={(e) => openQuickJump(e.currentTarget as HTMLElement, askQuestion(ticker))}>Ask AI about {ticker}</Pill></div>
     </>
   );
 };

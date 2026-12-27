@@ -19,7 +19,7 @@ export const INGEST_TOKEN_MIN = 32;
 export const HEADLINE_WORDS = 9;
 const MAX_LINKS = 40;
 const LABEL_MAX = 30;
-const WINDOW_S = WINDOW_HOURS * 3600;
+export const KEPT_HOURS = 96; // holidays: the newest brief stays readable this long, shown under its own date
 const MEMORY_MS = 30_000; // how long an isolate trusts its last read
 const PUBLISHED_MS = 90_000; // longer right after a publish: KV may answer with the old value for up to 60 s
 
@@ -171,13 +171,13 @@ const remember = (row: BriefRow) => {
   memory = { brief: briefFromRow(row), until: Date.now() + PUBLISHED_MS };
 };
 
-const isFresh = (b: Brief | null): b is Brief => !!b && Date.parse(b.generatedAt) >= Date.now() - WINDOW_S * 1000;
+const within = (b: Brief | null, hours: number): b is Brief => !!b && Date.parse(b.generatedAt) >= Date.now() - hours * 3_600_000;
 
 // select=* so a database without the `formatted` column (migration 0008) answers too
 const fromSupabase = async (env: Env): Promise<Brief | null> => {
   const cfg = supabaseConfig(env);
   if (!cfg) return null;
-  const since = encodeURIComponent(new Date(Date.now() - WINDOW_S * 1000).toISOString());
+  const since = encodeURIComponent(new Date(Date.now() - KEPT_HOURS * 3_600_000).toISOString());
   const res = await callSupabase(`${cfg.url}/rest/v1/grok_briefs?select=*&created_at=gte.${since}&order=created_at.desc&limit=1`, { headers: { apikey: cfg.key, Accept: 'application/json' } });
   if (!res || res.status !== 200) {
     await res?.body?.cancel().catch(() => {});
@@ -195,15 +195,16 @@ const fromKv = async (env: Env): Promise<Brief | null> => {
   }
 };
 
-// The bot's newest brief of the last 24 h, wherever it was stored, or null (none, not set up, or storage trouble). Never calls the AI.
-export const latestBotBrief = async (env: Env): Promise<Brief | null> => {
+// The bot's newest brief of the last 24 h (or of `hours`, up to KEPT_HOURS), wherever it was stored, or null (none, not set up, or storage
+// trouble). Never calls the AI. One read covers both ages: the newest of the last 96 h is also the newest of the last 24 h.
+export const latestBotBrief = async (env: Env, hours: number = WINDOW_HOURS): Promise<Brief | null> => {
   if (!memory || memory.until <= Date.now()) {
     const before = memory;
-    const found = (await Promise.all([fromSupabase(env), fromKv(env)])).filter(isFresh).sort((a, b) => b.generatedAt.localeCompare(a.generatedAt));
+    const found = (await Promise.all([fromSupabase(env), fromKv(env)])).filter((b) => within(b, KEPT_HOURS)).sort((a, b) => b.generatedAt.localeCompare(a.generatedAt));
     if (memory === before) memory = { brief: found[0] ?? null, until: Date.now() + MEMORY_MS }; // else a publish came in meanwhile: it wins
   }
   const brief = memory?.brief ?? null;
-  return isFresh(brief) ? brief : null;
+  return within(brief, hours) ? brief : null;
 };
 
 // Stores the row with the owner's own token. Returns what visitors will get, or why it was not stored.
@@ -231,10 +232,10 @@ export const saveToSupabase = async (cfg: SupabaseConfig, jwt: string, row: Brie
   return briefFromRow(kept) ?? 'failed';
 };
 
-// The bot's own door has no user, so no row in Supabase: its brief lives in KV for 24 h. false = not stored.
+// The bot's own door has no user, so no row in Supabase: its brief lives in KV for 96 h. false = not stored.
 export const saveToKv = async (kv: KVNamespace, row: BriefRow): Promise<boolean> => {
   try {
-    await kv.put(BOT_BRIEF_KEY, JSON.stringify(row), { expirationTtl: WINDOW_S });
+    await kv.put(BOT_BRIEF_KEY, JSON.stringify(row), { expirationTtl: KEPT_HOURS * 3600 });
   } catch {
     return false;
   }

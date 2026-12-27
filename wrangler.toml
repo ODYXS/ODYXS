@@ -1,6 +1,7 @@
 # Cloudflare Workers config for ODYXS (`npx wrangler deploy`, which is what a Git-connected Workers build runs after `npm run build`).
-# The assets layer serves the files in dist. functions/entry.ts answers /api/* and every path that matches no file: index.html with 200 for
-# the pages listed in src/lib/pages.ts (so /dashboard works on a direct visit or refresh), and with 404 for anything else.
+# The assets layer serves the files in dist. functions/entry.ts answers /api/*, / and every path that matches no file: index.html with 200 for
+# the pages listed in src/lib/pages.ts (so /dashboard works on a direct visit or refresh), and with 404 for anything else, each with its own
+# title and sharing tags.
 name = "financial-hub"
 main = "functions/entry.ts"
 compatibility_date = "2026-11-24"
@@ -12,7 +13,8 @@ keep_vars = true
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "none"
-run_worker_first = ["/api/*"]
+# "/" matches index.html, so it is named here to get its canonical URL; "/" alone is an exact match, other files skip the Worker.
+run_worker_first = ["/", "/api/*"]
 
 # TODO: create the namespace (`wrangler kv namespace create MARKET_CACHE`) and paste its id.
 # [[kv_namespaces]]

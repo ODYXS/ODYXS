@@ -1,24 +1,20 @@
 // Brief tab view, made to be read in two minutes: the takeaways under one attribution pill, the stories that touch the user's tickers
-// (signed in), the stories by theme with their sources, the raw list folded under them, then the Ask AI answers and one short line. A quiet
-// day is one calm card. A 'direct' brief is the bot's Markdown. Refresh and Ask AI go up into the page header (NewsletterView).
+// (signed in), the stories by theme with their sources, the raw list folded under them and one short line. A quiet day is one calm card.
+// A 'direct' brief is the bot's Markdown. A brief older than 24 h says its date. Refresh goes up into the page header (NewsletterView).
 // Feed, bot and AI text is rendered as text nodes only. The loading skeletons have fixed heights so nothing jumps.
-import { useContext, useMemo, useRef } from 'react';
+import { useContext, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Pill } from '../../components/Pill';
 import type { Brief, BriefStory } from '../../lib/apiTypes';
 import { safeHttpUrl } from '../dashboard/dashboardMath';
 import { TickerLink } from '../stock/TickerLink';
-import { AskInfo, AskPreview } from './AskPreview';
 import { BriefMarkdown } from './BriefMarkdown';
 import { attribution, bottomLine, clockTime, GROUPS, matchStories } from './briefMath';
 import type { Holding, Match } from './briefMath';
-import { ExpandingSearch } from './ExpandingSearch';
-import { reducedMotion } from './morph';
 import { absoluteTime, relativeTime } from './newsletterMath';
 import { HeaderSlot } from './NewsletterView';
-import { useAsk } from './useAsk';
 import type { FeedStatus } from './useBrief';
 
 // the signed-in user's tickers; absent for a visitor
@@ -71,7 +67,7 @@ const MineStrip = ({ mine, matches }: { mine: Mine; matches: Match[] }) => (
     {mine.status === 'loading' ? <i className="dash-bone" role="status" aria-label="Loading your tickers" />
       : mine.status === 'error' ? <p className="dash-empty-line">Your tickers could not be loaded.</p>
       : mine.holdings.length === 0 ? <p className="dash-empty-line">Add positions or watchlist tickers on the <Link to="/dashboard" viewTransition>dashboard</Link> to see what concerns you.</p>
-      : matches.length === 0 ? <p className="dash-empty-line">None of today&apos;s stories mentions your tickers.</p>
+      : matches.length === 0 ? <p className="dash-empty-line">None of these stories mentions your tickers.</p>
       : (
         <ul className="bf-matches">
           {matches.map(({ story, index, tickers }) => (
@@ -116,43 +112,31 @@ export const BriefView = ({ status, data, onRefresh, mine, owner, earnings, last
   const ready = status === 'ready' && data !== null;
   const direct = ready && data.mode === 'direct';
   const quiet = ready && !direct && stories.length === 0;
+  const old = ready && now - Date.parse(data.generatedAt) > 24 * 3_600_000; // the server's holiday fallback: never passed off as today's
   const matches = useMemo(() => matchStories(data?.stories ?? [], mine?.holdings ?? []), [data, mine]);
-  const ai = useAsk(mine?.holdings.map((h) => h.ticker) ?? []);
-  const asked = useSearchParams()[0].get('ask') ?? '';
-  const answers = useRef<HTMLElement>(null);
   const slot = useContext(HeaderSlot);
   const updated = data ? clockTime(data.generatedAt) : '';
   // a quiet ODYXS brief is itself the last one; the news feed fallback is not
   const last = data?.mode === 'editorial' ? data.generatedAt : lastBriefAt;
 
-  // the answer cards sit below the stories: bring them into view once a question is taken
-  const onAsk = (question: string) => {
-    const sent = ai.ask(question);
-    if (sent) requestAnimationFrame(() => answers.current?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }));
-    return sent;
-  };
-
   const actions = (
-    <>
-      <Pill variant="ghost" size="compact" className="nl-icon" aria-label="Refresh" disabled={status === 'loading'} onClick={onRefresh}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6" /></svg>
-      </Pill>
-      <AskInfo />
-      <ExpandingSearch className="nl-ask" onAsk={onAsk} prefill={asked} />
-    </>
+    <Pill variant="ghost" size="compact" className="nl-icon" aria-label="Refresh" disabled={status === 'loading'} onClick={onRefresh}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6" /></svg>
+    </Pill>
   );
 
   return (
     <div className="bf">
       {slot === undefined ? <div className="nl-actions">{actions}</div> : slot && createPortal(actions, slot)}
       <section className="glass-card lg dash-card" aria-labelledby="bf-sum-title">
-        <h2 id="bf-sum-title" className={quiet ? 'dash-h' : 'sr'}>{quiet ? 'A quiet day' : 'Today\u2019s brief'}</h2>
+        <h2 id="bf-sum-title" className={quiet ? 'dash-h' : 'sr'}>{quiet ? 'A quiet day' : old ? 'Latest brief' : 'Today\u2019s brief'}</h2>
         {(ready || owner) && (
           <div className="bf-top">
             {ready && (
               <p className="bf-by">
                 <span className={direct ? 'bf-pill is-plain' : 'bf-pill'}>{attribution(data)}</span>
-                {updated && <span className="dash-muted">Updated <time dateTime={data.generatedAt}>{updated}</time></span>}
+                {old ? <span className="dash-muted">From <time dateTime={data.generatedAt}>{absoluteTime(data.generatedAt)}</time>, not from the last 24 hours</span>
+                  : updated && <span className="dash-muted">Updated <time dateTime={data.generatedAt}>{updated}</time></span>}
               </p>
             )}
             {owner}
@@ -201,12 +185,6 @@ export const BriefView = ({ status, data, onRefresh, mine, owner, earnings, last
         </section>
       )}
 
-      {/* mounted only after loading (or once something was asked), so it is never pushed down by the stories */}
-      {(status !== 'loading' || ai.openId !== null) && (
-        <section ref={answers} className="glass-card lg dash-card bf-ask" aria-label="Ask AI answers">
-          <AskPreview entries={ai.entries} openId={ai.openId} onToggle={ai.toggle} onRetry={ai.retry} />
-        </section>
-      )}
       <p className="dash-muted bf-end">{bottomLine(ready ? data.mode : undefined)}</p>
     </div>
   );

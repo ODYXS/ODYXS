@@ -1,7 +1,7 @@
 // Dialog on the kit's .share-ov / .share-box, rendered in a portal: focus moves in, Tab stays inside, Escape and a click on the scrim close it,
 // and focus goes back to the button that opened it (or to <main> if that button is gone, e.g. after a delete).
 // onEscape, when given, answers Escape instead of onClose (a step inside the dialog that Escape steps back from).
-// Up to 640px it is a bottom sheet (theme/dashboard.css): it slides up, its header drags it down to close, a long form scrolls under the header
+// Under 768px it is a bottom sheet (theme/dashboard.css): it slides up, its header drags it down to close, a long form scrolls under the header
 // and the action row (.dash-actions) stays at the bottom, above the on-screen keyboard. Reduced motion: it appears and goes at once.
 import { useEffect, useRef } from 'react';
 import type { PointerEvent, ReactNode } from 'react';

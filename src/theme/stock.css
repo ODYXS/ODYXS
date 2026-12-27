@@ -106,7 +106,7 @@ html.rh .st-actions .pill[aria-pressed="true"]{--pill-sh:inset 0 0 0 var(--bw-st
 .st-whole h2{padding:0;color:var(--ink)}
 
 @media (max-width:640px){
-  .st-panel{width:100%;padding-inline:var(--sp-4);gap:var(--sp-4);border-radius:0;box-shadow:none}
+  .st-panel{width:100%;padding-inline:var(--sp-4);gap:var(--sp-4)}
   .st-bar-top{justify-content:flex-start;margin:0 calc(var(--sp-4) * -1);padding:var(--sp-1) var(--sp-2);background:var(--solid);border-bottom:var(--bw) solid var(--hair)}
   .st-back{display:inline-flex}
   .st-close{display:none}
@@ -118,3 +118,12 @@ html.rh .st-actions .pill[aria-pressed="true"]{--pill-sh:inset 0 0 0 var(--bw-st
   .st-metrics{column-gap:var(--sp-4)}
   .st-figs{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* phones: the panel is a bottom sheet, the page still shows above it (a tap there closes it) */
+@media (max-width:767.98px){
+  .st-ov{align-items:flex-end}
+  .st-panel{width:100%;height:calc(100% - 2 * var(--sp-6));border-radius:var(--r-xl) var(--r-xl) 0 0;box-shadow:inset 0 var(--bw) 0 var(--edge),var(--shadow-3);animation-name:st-sheet-out}
+  .st-ov[data-open] .st-panel{animation-name:st-sheet-in}
+}
+@keyframes st-sheet-in{from{transform:translateY(100%)}}
+@keyframes st-sheet-out{to{transform:translateY(100%)}}

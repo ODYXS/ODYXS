@@ -1,6 +1,10 @@
-// What the quick jump lists and in which order, and its keys. Pure.
+// What the Ask AI and search bar lists and in which order, what counts as a question, and its keys. Pure.
 import type { SearchResult } from '../../lib/apiTypes';
 import { comboKey } from '../dashboard/comboKeys';
+import { cleanQuestion } from '../newsletter/askAi';
+import { filterSuggestions, SUGGESTIONS } from '../newsletter/askSuggestions';
+import type { Suggestion } from '../newsletter/askSuggestions';
+import { askQuestion } from '../stock/stockMath';
 
 export type SectionId = 'overview' | 'holdings' | 'plan' | 'watchlist' | 'brief' | 'earnings' | 'savings';
 
@@ -14,7 +18,18 @@ export const SECTIONS: { id: SectionId; label: string }[] = [
   { id: 'savings', label: 'Savings' },
 ];
 
-export type JumpItem = { key: string; title: string; name: string; meta: string; ticker?: string; section?: SectionId };
+// signed out these dashboard tabs only lead to the sign-in wall
+const MEMBER_ONLY: readonly SectionId[] = ['holdings', 'plan', 'watchlist'];
+const SUGGESTED = 3; // starter questions shown before anything is typed
+
+// a row does one thing: `ask` sends that question, `act` acts on the ticker, a bare ticker opens its Deep-Dive, a section goes there
+export type JumpItem = { key: string; title: string; name: string; meta: string; ticker?: string; section?: SectionId; act?: 'queue' | 'add'; ask?: string };
+
+// a sentence to answer rather than a ticker, company or page to find; such text is never sent to the stock search
+export const isQuestion = (raw: string): boolean => {
+  const q = raw.trim();
+  return q.endsWith('?') || /^(what|why|how|when|which|who|where|is|are|was|should|can|could|does|do|did|will|would|explain|compare|tell|summari[sz]e|pourquoi|comment|quel|quelle|combien|est-ce)\s/i.test(q) || q.split(/\s+/).length >= 6;
+};
 
 // the dev pages keep their own dashboard and brief
 export const sectionPath = (id: SectionId, pathname: string): string => {
@@ -34,26 +49,56 @@ const score = (item: JumpItem, q: string): number | null => {
   return title.includes(q) || name.includes(q) ? 3 : null;
 };
 
-export type JumpInput = { query: string; held: string[]; watched: string[]; names: Record<string, string>; found: SearchResult[] };
+export type JumpInput = {
+  query: string; held: string[]; watched: string[]; names: Record<string, string>; found: SearchResult[];
+  member: boolean; // signed in: the member tabs, Add position and Buy Next
+  canQueue: boolean; // the Buy Next list has loaded
+  searching: boolean; // the stock search has not answered this query yet
+};
 
-// at rest: holdings, watchlist, sections. Typing: the best local match first (holdings before watchlist before sections), then the stock search.
-export const jumpItems = ({ query, held, watched, names, found }: JumpInput): JumpItem[] => {
+const suggested = (s: Suggestion): JumpItem => ({ key: `q-${s.id}`, title: s.title, name: '', meta: 'Ask AI', ask: s.title });
+
+// the four things to do with the best ticker; signed out, only the two that need no account
+const actions = (item: JumpItem & { ticker: string }, member: boolean, canQueue: boolean): JumpItem[] => {
+  const { ticker } = item;
+  const row = (id: string, title: string, rest: Partial<JumpItem> = {}): JumpItem => ({ key: `${id}-${ticker}`, title, name: '', meta: '', ticker, ...rest });
+  return [
+    { ...item, title: `Open ${ticker} Deep-Dive` },
+    ...(member && canQueue ? [row('queue', `Queue ${ticker} in Buy Next`, { act: 'queue' })] : []),
+    ...(member ? [row('add', `+ Add ${ticker} position`, { act: 'add' })] : []),
+    row('ask', `Ask AI about ${ticker}`, { ask: askQuestion(ticker) }),
+  ];
+};
+
+// At rest: holdings, watchlist, sections, starter questions. Typing: the best local match first (holdings before watchlist before sections),
+// then the stock search; the first ticker gets its actions. A question puts "Ask AI" first, so Enter asks it; anything else keeps it last.
+export const jumpItems = ({ query, held, watched, names, found, member, canQueue, searching }: JumpInput): JumpItem[] => {
   const q = query.trim().toLowerCase();
   const tickers = [...new Set(held)];
   const stock = (ticker: string, meta: string): JumpItem => ({ key: `t-${ticker}`, title: ticker, name: names[ticker] ?? '', meta, ticker });
   const local: JumpItem[] = [
     ...tickers.map((t) => stock(t, 'Holding')),
     ...[...new Set(watched)].filter((t) => !tickers.includes(t)).map((t) => stock(t, 'Watchlist')),
-    ...SECTIONS.map((s) => ({ key: `s-${s.id}`, title: s.label, name: '', meta: 'Section', section: s.id })),
+    ...SECTIONS.filter((s) => member || !MEMBER_ONLY.includes(s.id)).map((s) => ({ key: `s-${s.id}`, title: s.label, name: '', meta: 'Section', section: s.id })),
   ];
-  if (q === '') return local;
+  if (q === '') return [...local, ...SUGGESTIONS.slice(0, SUGGESTED).map(suggested)];
   const matches = local.flatMap((item) => {
     const n = score(item, q);
     return n === null ? [] : [{ item, n }];
   }).sort((a, b) => a.n - b.n).map((m) => m.item);
   const listed = new Set(matches.map((m) => m.ticker));
-  const extra = found.filter((r) => !listed.has(r.symbol)).map((r) => ({ key: `t-${r.symbol}`, title: r.symbol, name: r.name, meta: `${r.exchange} · ${r.type}`, ticker: r.symbol }));
-  return [...matches, ...extra];
+  const extra: JumpItem[] = found.filter((r) => !listed.has(r.symbol)).map((r) => ({ key: `t-${r.symbol}`, title: r.symbol, name: r.name, meta: `${r.exchange} · ${r.type}`, ticker: r.symbol }));
+  const exact = (item: JumpItem) => item.title.toLowerCase() === q; // the symbol typed in full beats a page that only contains it
+  const rows = [...extra.filter(exact), ...matches, ...extra.filter((item) => !exact(item))];
+  const at = rows.findIndex((r) => r.ticker);
+  if (at >= 0) rows.splice(at, 1, ...actions(rows[at] as JumpItem & { ticker: string }, member, canQueue));
+  if (q.length >= 3) rows.push(...filterSuggestions(SUGGESTIONS, q).map(suggested));
+  const question = cleanQuestion(query);
+  if (!question) return rows;
+  const free: JumpItem = { key: 'ask', title: 'Ask AI', name: question, meta: 'Enter', ask: question };
+  if (isQuestion(query)) return [free, ...rows];
+  // while the search is still out, a lone "Ask AI" row would take the Enter meant for a ticker
+  return searching && rows.length === 0 ? rows : [...rows, free];
 };
 
 // arrows move and wrap, Enter picks; the first row is highlighted to begin with. Escape and Tab belong to the dialog.

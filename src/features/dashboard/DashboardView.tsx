@@ -1,16 +1,12 @@
 // The dashboard screen. The data comes from usePortfolio (the real one, or the dev page's in-memory one), so nothing here talks to Supabase.
-// Display currency and hidden amounts come from CurrencyProvider. A compact cockpit bar (title, how fresh the prices are, currency, hide amounts,
-// add) over four tabs; the tab is in the address (?tab=), so it can be linked, and the last one is remembered when the visitor allows it.
-// Up to 640px the bottom dock (components/Dock.tsx) replaces the tab bar, the top bar carries the eye, and a small switch leads to the watchlist.
+// Display currency and hidden amounts come from CurrencyProvider. The controls for them, and for adding and
+// refreshing, are in the floating toolbar (features/dock). Here: four tabs; the tab is in the address (?tab=), so it can be linked, and the last one is remembered when the visitor allows it.
+// On phones the bottom dock (components/Dock.tsx) replaces the tab bar, and a small switch leads to the watchlist.
 import { useEffect, useMemo, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Icon } from '../../components/icons';
 import { LiquidTabs } from '../../components/LiquidTabs';
 import { Pill } from '../../components/Pill';
-import { PrivacyEye } from '../../components/PrivacyEye';
-import { Select } from '../../components/Select';
-import { CURRENCIES } from '../../lib/currency';
 import { summarise } from '../../lib/portfolio';
 import { dashTab, readPrefs, useRemember } from '../../lib/prefs';
 import type { DashTab } from '../../lib/prefs';
@@ -23,7 +19,7 @@ import { NextMoveCard } from '../plan/NextMoveCard';
 import { PlanTab } from '../plan/PlanTab';
 import { usePlanModel } from '../plan/usePlanModel';
 import { useLivePrices, usePortfolio } from '../portfolio/PortfolioContext';
-import { dailyPulse, planFocus, priceStatus } from './cockpitMath';
+import { dailyPulse, planFocus } from './cockpitMath';
 import { useCurrency } from './data/CurrencyContext';
 import { useEvolution } from './data/usePortfolioHistory';
 import { EvolutionCard } from './EvolutionCard';
@@ -46,12 +42,10 @@ const TABS = [
 // phones: the dock's Holdings item holds both
 const LISTS = [{ value: 'holdings', label: 'Holdings' }, { value: 'watchlist', label: 'Watchlist' }] as const;
 
-const CURRENCY_OPTIONS = CURRENCIES.map((c) => ({ value: c.code, label: `${c.symbol} ${c.code}` }));
-
 export const DashboardView = () => {
-  const { positions, watchlist, plan: stored, extras, quotes, quotesStatus, lastUpdated, refresh } = usePortfolio();
+  const { positions, watchlist, plan: stored, extras, quotes, quotesStatus, lastUpdated } = usePortfolio();
   useLivePrices();
-  const { currency, setCurrency, rates, format } = useCurrency();
+  const { currency, rates, format } = useCurrency();
   const positionDialog = usePositionDialog();
   // with no rates only same-currency positions are valued; the rest are counted as excluded
   const summary = useMemo(() => summarise(positions.items, quotes, rates ?? {}, currency), [positions.items, quotes, rates, currency]);
@@ -74,7 +68,6 @@ export const DashboardView = () => {
   const [cashOpener, setCashOpener] = useState<HTMLElement | null>(null); // the button that opened the cash dialog
   const add = (e: MouseEvent) => positionDialog.open({ opener: e.currentTarget as HTMLElement });
   const now = new Date(); // read on every render: the quotes poll renders at least once a minute
-  const price = priceStatus(quotes, quotesStatus, now);
   const nothing = positions.status === 'ready' && positions.items.length === 0;
   const noMoney = nothing && stored.status !== 'loading' && !(stored.plan.cash > 0);
 
@@ -86,23 +79,7 @@ export const DashboardView = () => {
 
   return (
     <div className="dash dash-view">
-      <section className="glass-card lg dash-card dash-cockpit" aria-labelledby="dash-title">
-        <h1 id="dash-title" className="dash-cockpit-h">Your portfolio</h1>
-        {(price || positions.status === 'error') && (
-          <button type="button" className="live" data-state={price?.state} title={price?.at ? `Newest prices: ${new Date(price.at).toLocaleString()}` : undefined} onClick={refresh}>
-            <i aria-hidden="true" />
-            <span>{price?.label ?? 'Not updated'}</span>
-            <span className="sr">, refresh</span>
-            <Icon name="refresh" />
-          </button>
-        )}
-        <div className="dash-cockpit-tools">
-          <Select label="Display currency" value={currency} options={CURRENCY_OPTIONS} onValueChange={setCurrency} />
-          <PrivacyEye className="eye-cockpit" />
-          <Pill variant="primary" size="compact" onClick={add}><Icon name="plus" /><span>Add<span className="sr-phone"> position</span></span></Pill>
-        </div>
-      </section>
-
+      <h1 className="sr">Your portfolio</h1>
       <LiquidTabs
         kind="tab"
         label="Portfolio sections"

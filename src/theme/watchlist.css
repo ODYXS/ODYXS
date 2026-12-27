@@ -23,7 +23,7 @@ html.st-lock body{position:fixed;inset-inline:0}
 .wl-open b{flex:none;font-weight:var(--w-semibold)}
 .wl-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:.9rem}
 .wl-tag{flex:none;color:var(--muted);font-size:.78rem;white-space:nowrap}
-.wl-target{padding:2px var(--sp-2);border-radius:var(--r-pill);box-shadow:inset 0 0 0 var(--bw) color-mix(in oklab,var(--accent) 55%,transparent);color:var(--ink);font-size:.78rem;font-weight:var(--w-medium);white-space:nowrap}
+.wl-target{padding:2px var(--sp-2);border-radius:var(--r-pill);box-shadow:inset 0 0 0 var(--bw) var(--hair);color:var(--ink);font-size:.78rem;font-weight:var(--w-medium);white-space:nowrap}
 .wl-spark{display:block}
 .wl-fig{display:flex;align-items:baseline;justify-content:flex-end;gap:var(--sp-2);white-space:nowrap}
 .wl-fig b{font-weight:var(--w-semibold)}
@@ -65,7 +65,8 @@ html.rh .rec-intro{margin:0}
 .rec-fig span{color:var(--muted);font-size:.82rem}
 .rec-btn{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:var(--r-pill);background:none;color:var(--muted);cursor:pointer}
 .rec-btn svg{width:var(--ic-md);height:var(--ic-md);fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-.rec-btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.rec-btn svg{transform:translateY(.5px)}   /* a chevron sits toward its point */
+.rec-btn[aria-expanded="true"] svg{transform:translateY(-.5px) rotate(180deg)}
 .rec-btn:focus-visible{outline:var(--bw-strong) solid color-mix(in oklab,var(--ink) 75%,transparent)}
 @media (hover:hover){.rec-btn:hover{color:var(--ink);background:color-mix(in oklab,var(--accent) 10%,transparent)}}
 .rec-row .dash-rec-more{margin-top:0}

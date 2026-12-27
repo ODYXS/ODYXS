@@ -1,6 +1,6 @@
-// Ask AI pure logic: the client-side suggestion filter and the wrap-around highlight index.
+// Ask AI pure logic: the client-side suggestion filter.
 import { describe, expect, it } from 'vitest';
-import { filterSuggestions, SUGGESTIONS, wrapIndex } from '../src/features/newsletter/askSuggestions';
+import { filterSuggestions, SUGGESTIONS } from '../src/features/newsletter/askSuggestions';
 
 describe('filterSuggestions', () => {
   it('lists everything for an empty or blank query', () => {
@@ -19,23 +19,5 @@ describe('filterSuggestions', () => {
   });
   it('returns nothing for free text that matches no suggestion', () => {
     expect(filterSuggestions(SUGGESTIONS, 'zzzz')).toEqual([]);
-  });
-});
-
-describe('wrapIndex', () => {
-  it('moves down and wraps to the first', () => {
-    expect(wrapIndex(0, 1, 3)).toBe(1);
-    expect(wrapIndex(2, 1, 3)).toBe(0);
-  });
-  it('moves up and wraps to the last', () => {
-    expect(wrapIndex(2, -1, 3)).toBe(1);
-    expect(wrapIndex(0, -1, 3)).toBe(2);
-  });
-  it('starts from nothing highlighted: down is the first, up is the last', () => {
-    expect(wrapIndex(-1, 1, 4)).toBe(0);
-    expect(wrapIndex(-1, -1, 4)).toBe(3);
-  });
-  it('has no index in an empty list', () => {
-    expect(wrapIndex(-1, 1, 0)).toBe(-1);
   });
 });

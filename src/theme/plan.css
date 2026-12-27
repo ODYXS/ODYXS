@@ -14,7 +14,7 @@
   .pl-steps li+li{padding-left:var(--sp-5);border-left:var(--bw) solid var(--hair)}
   .pl-steps li:first-child>p{font-size:inherit}
 }
-.pl-warn{margin:0;padding:var(--row-pad);border-radius:var(--r-in);background:var(--loss-bg);color:var(--ink);box-shadow:inset 0 0 0 var(--bw) var(--loss)}
+.pl-warn{margin:0;padding-left:var(--sp-3);border-left:var(--bw-strong) solid var(--loss);color:var(--ink)}
 .pl-line{margin:0}
 .pl-skel{display:grid;gap:var(--sp-3);min-height:calc(var(--sp-6) * 4)}
 

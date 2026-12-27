@@ -1,4 +1,4 @@
-/* Popover (components/Popover.tsx): a non-modal liquid glass panel under its trigger, and the 22px "i" trigger that sits next to a label.
+/* Popover (components/Popover.tsx): a non-modal liquid glass panel under its trigger, and the 32px "i" trigger that sits next to a label.
    Tokens only. The panel enters from 5px toward its trigger at .97 scale on the spring and leaves in 140ms; one CSS transition each way, so a
    reopen during the leave reverses from where it is. Reduced motion drops the transform and keeps a short fade. Nothing runs at rest. */
 
@@ -16,13 +16,14 @@
 .po-title{font-size:1rem;font-weight:var(--w-semibold);letter-spacing:-.01em}
 .po-note{color:var(--muted);font-size:.8rem}
 
-/* the trigger: a 22px circle; the ::after widens the hit area to 32px, and the negative block margin keeps the label row one label line high */
-.po-help{position:relative;flex:none;display:inline-grid;place-items:center;width:22px;height:22px;margin-block:-4px;padding:0;border:0;border-radius:var(--r-pill);
+/* the trigger: a 32px circle; the ::after widens the hit area to 44px, and the negative block margin keeps the label row about one line high */
+.po-help{position:relative;z-index:var(--z-low);flex:none;display:inline-grid;place-items:center;width:32px;height:32px;margin-block:-8px;padding:0;border:0;border-radius:var(--r-pill);
   color:var(--muted);cursor:pointer;background-color:transparent;
   box-shadow:inset 0 0 0 var(--bw) color-mix(in oklab,var(--muted) 45%,transparent);
   transition:transform var(--dur-2) var(--spring),background-color var(--dur-1) var(--ease),box-shadow var(--dur-1) var(--ease)}
-.po-help::after{content:"";position:absolute;inset:-5px}
-html.rh .po-help svg[viewBox="0 0 24 24"]{width:var(--ic-sm);height:var(--ic-sm);fill:none;stroke:currentColor;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}   /* a small sign: the stroke makes up for the size */
+.po-help::after{content:"";position:absolute;inset:-6px}
+.dash-lab-row .po-help::after{inset:-10px -6px -2px}   /* after a field label the 44px reach upward: the input starts 8px under the row */
+html.rh .po-help svg[viewBox="0 0 24 24"]{width:var(--ic-md);height:var(--ic-md);fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .po-help[aria-expanded="true"]{box-shadow:inset 0 0 0 var(--bw-strong) color-mix(in oklab,var(--accent) 70%,transparent)}
 @media (hover:hover){
   .po-help:hover{transform:translateY(-1px) scale(1.08);color:var(--ink);background-color:var(--glass-hi);

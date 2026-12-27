@@ -7,7 +7,7 @@ import type { Brief, EarningsEvent } from '../src/lib/apiTypes';
 import { BriefMarkdown } from '../src/features/newsletter/BriefMarkdown';
 import { BriefView } from '../src/features/newsletter/BriefView';
 import { attribution, bottomLine } from '../src/features/newsletter/briefMath';
-import { hourPill, nextReports } from '../src/features/newsletter/newsletterMath';
+import { nextReports } from '../src/features/newsletter/newsletterMath';
 import { publishBrief } from '../src/features/newsletter/publishBrief';
 import { NextEarnings } from '../src/features/newsletter/QuietDay';
 
@@ -97,6 +97,26 @@ describe('mode labels', () => {
   });
 });
 
+describe('brief page', () => {
+  const story = { id: 's', group: 'macro' as const, headline: 'Fed holds', what: 'No change.', why: 'Rates matter.', tickers: ['NVDA'], sources: [{ name: 'Reuters', url: 'https://reuters.test/a' }] };
+
+  it('has its source and ticker chips on the story card and no Ask AI', () => {
+    const html = view(brief({ takeaways: ['One.'], stories: [story] }));
+    expect(html).toMatch(/<a class="bf-chip" href="https:\/\/reuters\.test\/a"[^>]*>Reuters/);
+    expect(html).toContain('NVDA');
+    expect(html).not.toMatch(/Ask AI|AI-generated/);
+    expect(html).toContain('Updated <time');
+  });
+
+  it('says the date of a brief older than 24 h instead of passing it off as today\u2019s', () => {
+    const html = view(brief({ generatedAt: '2026-12-24T10:00:00Z', takeaways: ['One.'], stories: [story] }));
+    expect(html).toContain('not from the last 24 hours');
+    expect(html).toContain('dateTime="2026-12-24T10:00:00Z"');
+    expect(html).toContain('Latest brief');
+    expect(html).not.toMatch(/Updated <time|Today/);
+  });
+});
+
 describe('quiet day', () => {
   const event = (symbol: string, date: string): EarningsEvent => ({ symbol, date, epsEstimate: null });
 
@@ -120,6 +140,9 @@ describe('quiet day', () => {
     const events = [event('MSFT', '2027-01-20'), event('AAPL', '2026-12-30'), event('AAPL', '2027-03-30'), event('OLD', '2026-12-01')];
     expect(nextReports(events, '2026-12-26').map((e) => `${e.symbol} ${e.date}`)).toEqual(['AAPL 2026-12-30', 'MSFT 2027-01-20']);
     expect(renderToStaticMarkup(<MemoryRouter><NextEarnings status="ready" events={[]} /></MemoryRouter>)).toContain('None of your US tickers');
-    expect([hourPill('bmo'), hourPill('amc'), hourPill(undefined)]).toEqual(['Before open', 'After close', 'Time not set']);
+    const pills = renderToStaticMarkup(<MemoryRouter><NextEarnings status="ready" events={[{ ...event('AAPL', '2099-01-05'), hour: 'bmo' }, event('MSFT', '2099-01-06')]} /></MemoryRouter>);
+    expect(pills).toContain('>BMO<');
+    expect(pills).toContain('>TBD<');
+    expect(pills).not.toContain('Time not set');
   });
 });

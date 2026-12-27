@@ -1,6 +1,6 @@
 // The quick jump (Ctrl+K) sits over every page. The Stock Deep-Dive (?stock=) and the Add position dialog are mounted once over every real page; the dev pages have their own over their in-memory data.
 // AuthProvider, CurrencyProvider, PortfolioProvider (the user's data, one state for every page), a data router (RouterProvider: the only router that runs `<Link viewTransition>`) and the routes inside the Layout: / (Discover), /dashboard (behind RequireAuth), /savings,
-// /brief (alias /newsletter) and /legal (public), a branded 404 for any other path, plus /design, /dev/dashboard, /dev/newsletter and /dev/login in dev only.
+// /brief (alias /newsletter) and /legal (public), a branded 404 for any other path, plus /design, /dev/dashboard, /dev/newsletter and /dev/login in dev only, as is the alignment overlay (?grid=1).
 import { useLayoutEffect } from 'react';
 import { createBrowserRouter, createRoutesFromElements, Outlet, Route, RouterProvider, useLocation } from 'react-router-dom';
 import { AuthProvider } from '../features/auth/AuthProvider';
@@ -21,6 +21,7 @@ import { QuickJump } from '../features/search/QuickJump';
 import { StockSheet } from '../features/stock/StockSheet';
 import { DesignPage } from './DesignPage';
 import { NotFound, PageError } from './ErrorPages';
+import { GridOverlay } from './GridOverlay';
 import { Layout } from './Layout';
 import { usePageMeta } from './usePageMeta';
 import '../theme/transitions.css';
@@ -41,6 +42,7 @@ const Root = () => {
       <ScrollToTop />
       <Layout />
       <QuickJump />
+      {import.meta.env.DEV && <GridOverlay />}
     </>
   );
 };

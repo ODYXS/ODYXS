@@ -1,12 +1,15 @@
-// Page frame: skip link, top bar, the cookie consent, the routed page, the footer and the phone dock, over the fluted room (wide screens) or a
+// Page frame: skip link, top bar, the cookie consent, the routed page, the footer and the floating toolbar, over the fluted room (wide screens) or a
 // plain glow (phones).
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { Dock, isDashboard } from '../components/Dock';
 import { Footer } from '../components/Footer';
 import { TopBar } from '../components/TopBar';
-import { AuthControl } from '../features/auth/AuthControl';
+import { AccountControl } from '../features/account/AccountControl';
+import { useAuth } from '../features/auth/useAuth';
 import { CookieConsent } from '../features/cookies/CookieConsent';
+import { toolbarOn } from '../features/dock/dockMath';
+import { useOverlayRules } from '../features/dock/overlayStore';
+import { Toolbar } from '../features/dock/Toolbar';
 import { usePortfolio } from '../features/portfolio/PortfolioContext';
 import { useHashScroll } from './useHashScroll';
 import { useSwitchFeel } from './useSwitchFeel';
@@ -17,8 +20,10 @@ export const Layout = () => {
   useSwitchFeel();
   useHashScroll();
   const { pathname } = useLocation();
-  // the dev pages stand in for a signed-in visitor
-  const member = usePortfolio().signedIn || (import.meta.env.DEV && ['/dev/dashboard', '/dev/newsletter'].includes(pathname));
+  useOverlayRules(pathname);
+  const known = useAuth().status !== 'loading'; // until then the signed-out toolbar would flash
+  // the dev pages stand in for a signed-in visitor; /dev/dashboard mounts its own toolbar, over its own data
+  const member = usePortfolio().signedIn || (import.meta.env.DEV && pathname === '/dev/newsletter');
   // after two frames the Night / Day thumb may animate (theme/shell.css places it without a transition until then)
   useEffect(() => {
     const id = requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('ready')));
@@ -41,13 +46,13 @@ export const Layout = () => {
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
-      <TopBar signIn={<AuthControl />} amounts={member && isDashboard(pathname)} />
+      <TopBar account={<AccountControl />} />
       <CookieConsent />
       <main id="main" tabIndex={-1}>
         <Outlet />
       </main>
       <Footer />
-      {member && <Dock />}
+      {known && toolbarOn(pathname, import.meta.env.DEV) && pathname !== '/dev/dashboard' && <Toolbar member={member} />}
     </>
   );
 };

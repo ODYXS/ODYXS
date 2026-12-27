@@ -1,7 +1,8 @@
-// Whether the quick jump is open, so the top bar and the menu sheet can open the one host mounted in App. opener gets the focus back.
+// Whether the Ask AI and search bar is open, so the toolbar, the account sheet and the stock sheet can open the one host mounted in App.
+// opener gets the focus back; prefill is a question typed in for the reader (never sent for them).
 import { useSyncExternalStore } from 'react';
 
-type State = { opener: HTMLElement | null } | null;
+type State = { opener: HTMLElement | null; prefill?: string } | null;
 
 let state: State = null;
 const listeners = new Set<() => void>();
@@ -14,8 +15,14 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l);
 };
 
-export const openQuickJump = (opener: HTMLElement | null) => set({ opener });
+export const openQuickJump = (opener: HTMLElement | null, prefill?: string) => set({ opener, prefill });
 export const closeQuickJump = () => set(null);
+// closed by the reader with Escape, the close button or the shortcut: the focus goes back (an outside press keeps it where it landed)
+export const dismissQuickJump = () => {
+  const opener = state?.opener;
+  set(null);
+  (opener?.isConnected ? opener : document.getElementById('main'))?.focus({ preventScroll: true });
+};
 export const useQuickJump = () => useSyncExternalStore(subscribe, () => state, () => null);
 
 export const isMac = (): boolean => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);

@@ -1,76 +1,57 @@
-// Ask AI state for the Daily Brief: three answer cards (one open at a time) and one request in flight. A new request aborts the previous
-// one, whose card goes back to idle, and a late answer from an older request is ignored. Aborted on unmount. Nothing is stored.
+// Ask AI state for the search bar: one question and its answer, one request in flight. A new request aborts the previous one and a late
+// answer from an older one is ignored. Aborted on unmount. Nothing is stored.
 import { useEffect, useRef, useState } from 'react';
-import { askBody, askErrorMessage, cleanQuestion, parseAskResponse, placeQuestion, STARTERS } from './askAi';
-import type { AskEntry } from './askAi';
+import { askBody, askErrorMessage, cleanQuestion, parseAskResponse } from './askAi';
+import type { AskContext, AskEntry } from './askAi';
 
 const TIMEOUT_MS = 25000; // the server's worst case is about 18.5 s (snapshot, Gemini, Groq), so this only catches a dead connection
 
-// tickers: the signed-in user's symbols, nothing else about the portfolio; empty for a visitor
-export const useAsk = (tickers: readonly string[]) => {
-  const [entries, setEntries] = useState<AskEntry[]>(() => [...STARTERS]);
-  const [openId, setOpenId] = useState<string | null>(null);
+export const useAsk = () => {
+  const [entry, setEntry] = useState<AskEntry | null>(null);
   const inflight = useRef<AbortController | null>(null);
-  const seq = useRef(0);
-  const symbols = useRef(tickers);
-  symbols.current = tickers;
+  const sent = useRef<{ question: string; context: AskContext } | null>(null); // for Try again
 
   useEffect(() => () => inflight.current?.abort(), []);
 
-  const patch = (id: string, next: Partial<AskEntry>) => setEntries((list) => list.map((e) => (e.id === id ? { ...e, ...next } : e)));
-
-  const run = (id: string, question: string) => {
+  const run = (question: string, context: AskContext) => {
     inflight.current?.abort();
     const ctrl = new AbortController();
     inflight.current = ctrl;
-    const fresh = { status: 'loading' as const, answer: undefined, provider: undefined, disclaimer: undefined, error: undefined };
-    setEntries((list) => list.map((e) => (e.id === id ? { ...e, ...fresh } : e.status === 'loading' ? { ...e, status: 'idle' } : e)));
-    setOpenId(id);
+    sent.current = { question, context };
+    setEntry({ question, status: 'loading' });
     const settle = (next: Partial<AskEntry>) => {
-      if (inflight.current !== ctrl) return; // a newer request owns the state now
+      if (inflight.current !== ctrl) return; // a newer request, or none, owns the state now
       inflight.current = null;
-      patch(id, next);
+      setEntry({ question, status: 'ready', ...next });
     };
     fetch('/api/ask', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: askBody(question, symbols.current),
+      body: askBody(question, context),
       signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(TIMEOUT_MS)]),
     })
       .then(async (res) => {
         const ok = res.ok ? parseAskResponse(await res.json().catch(() => null)) : null;
-        settle(ok ? { status: 'ready', ...ok } : { status: 'error', error: askErrorMessage(res.ok ? 0 : res.status) });
+        settle(ok ? { answer: ok.answer, provider: ok.provider } : { status: 'error', error: askErrorMessage(res.ok ? 0 : res.status) });
       })
       .catch(() => {
         if (!ctrl.signal.aborted) settle({ status: 'error', error: askErrorMessage(0) });
       });
   };
 
-  // Returns false when the question is too short or too long to send.
-  const ask = (raw: string): boolean => {
+  // a question too short or too long is not sent
+  const ask = (raw: string, context: AskContext) => {
     const question = cleanQuestion(raw);
-    if (!question) return false;
-    seq.current += 1;
-    const placed = placeQuestion(entries, question, `q${seq.current}`);
-    const card = placed.entries.find((e) => e.id === placed.id);
-    setEntries(placed.entries);
-    if (card?.status === 'ready' || card?.status === 'loading') setOpenId(placed.id);
-    else run(placed.id, question);
-    return true;
+    if (question) run(question, context);
   };
 
-  // Opening a card that has no answer yet asks its question; an error card keeps its message until Try again.
-  const toggle = (id: string, open: boolean) => {
-    if (!open) return setOpenId((cur) => (cur === id ? null : cur));
-    const card = entries.find((e) => e.id === id);
-    if (card?.status === 'idle') run(id, card.question);
-    else setOpenId(id);
+  const retry = () => sent.current && run(sent.current.question, sent.current.context);
+
+  const reset = () => {
+    inflight.current?.abort();
+    inflight.current = null;
+    setEntry(null);
   };
 
-  const retry = (id: string) => {
-    const card = entries.find((e) => e.id === id);
-    if (card) run(id, card.question);
-  };
-
-  return { entries, openId, ask, toggle, retry };
+  return { entry, ask, retry, reset };
 };

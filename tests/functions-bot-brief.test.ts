@@ -1,6 +1,6 @@
 // Proves the two-stage brief: who may publish (owner session or ingest token), what the formatter may put on the page (links and figures of the
 // pasted text only, no orders), the plain fallback, storage with and without the `formatted` column, and that GET prefers the bot's brief without
-// calling an AI and falls back to RSS. Every fetch is stubbed. Run: npx vitest run tests/functions-bot-brief.test.ts
+// calling an AI, falls back to RSS, and to an older bot brief when RSS has no story. Every fetch is stubbed. Run: npx vitest run tests/functions-bot-brief.test.ts
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onRequestGet, onRequestPost, PUBLISH_MAX_BODY_BYTES } from '../functions/api/brief';
 import worker from '../functions/entry';
@@ -41,7 +41,7 @@ const down: Reply = () => new Response('', { status: 429 });
 const FEED = `<rss><channel><item><title>Fed cuts interest rates</title><link>https://pub.test/1</link><pubDate>${new Date(NOW - 3_600_000).toUTCString()}</pubDate></item></channel></rss>`;
 
 type Call = { url: string; method: string; headers: Record<string, string>; body: any };
-type Mocks = { user?: Reply; insert?: (row: any) => Response; rows?: () => Response; gemini?: Reply; groq?: Reply };
+type Mocks = { user?: Reply; insert?: (row: any) => Response; rows?: () => Response; gemini?: Reply; groq?: Reply; feed?: Reply };
 // Supabase Auth, the PostgREST insert and select (backed by one small table), both AI providers, and the RSS feeds.
 const stub = (m: Mocks = {}) => {
   const calls: Call[] = [];
@@ -58,14 +58,16 @@ const stub = (m: Mocks = {}) => {
     }
     if (url.includes('generativelanguage')) return (m.gemini ?? gemini(answer()))();
     if (url.includes('groq')) return (m.groq ?? down)();
-    return new Response(FEED);
+    return m.feed ? m.feed() : new Response(FEED);
   }));
   const count = (part: string) => calls.filter((c) => c.url.includes(part)).length;
   return { calls, table, ai: () => count('generativelanguage') + count('api.groq.com'), inserts: () => calls.filter((c) => c.method === 'POST' && c.url.includes('grok_briefs')), feeds: () => calls.filter((c) => !/supabase|generativelanguage|groq\.com/.test(c.url)).length };
 };
 const fakeKv = () => {
   const data = new Map<string, string>();
-  return { data, kv: { get: async (k: string) => JSON.parse(data.get(k) ?? 'null'), put: async (k: string, v: string) => void data.set(k, v) } as unknown as KVNamespace };
+  const ttl = new Map<string, number>();
+  const put = async (k: string, v: string, o?: { expirationTtl?: number }) => { data.set(k, v); ttl.set(k, o?.expirationTtl ?? 0); };
+  return { data, ttl, kv: { get: async (k: string) => JSON.parse(data.get(k) ?? 'null'), put } as unknown as KVNamespace };
 };
 
 type Ctx = Parameters<typeof onRequestPost>[0];
@@ -195,16 +197,17 @@ describe('publishing as the bot', () => {
     expect(s.calls).toHaveLength(0);
   });
 
-  it('stores in KV for 24 h, never in Supabase, and is 503 without KV or when KV fails', async () => {
-    const { kv, data } = fakeKv();
+  it('stores in KV for 96 h, never in Supabase, and is 503 without KV or when KV fails', async () => {
+    const { kv, data, ttl } = fakeKv();
     const s = stub();
     const env = { ...ENV, MARKET_CACHE: kv, BRIEF_INGEST_TOKEN: TOKEN };
     const { status, body } = await post({ text: TEXT }, { env, token: TOKEN });
     expect([status, body.mode, s.inserts().length]).toEqual([200, 'editorial', 0]);
     expect(data.has(BOT_BRIEF_KEY)).toBe(true);
+    expect(ttl.get(BOT_BRIEF_KEY)).toBe(96 * 3600);
     clearBotBriefMemory();
     expect(await read(env)).toEqual(body.brief);
-    vi.setSystemTime(NOW + 25 * 3_600_000);
+    vi.setSystemTime(NOW + 97 * 3_600_000);
     clearBotBriefMemory();
     expect((await read(env)).mode).not.toBe('editorial');
 
@@ -279,6 +282,40 @@ describe('what the formatter may publish', () => {
   it('writes a JSON paste, or an old row without its text, as a readable list', () => {
     const items = [{ title: 'Fed holds', summary: 'No change.', url: 'https://a.test/' }];
     for (const raw_text of ['[{"title":"Fed holds"}]', null]) expect(briefFromRow({ created_at: '2026-12-26T09:00:00Z', raw_text, items })?.direct).toBe('- **Fed holds**: No change. [Source](https://a.test/)');
+  });
+});
+
+describe('GET when the bot brief is older than 24 h', () => {
+  const hoursOld = (h: number) => () => Response.json([{ created_at: new Date(NOW - h * 3_600_000).toISOString(), raw_text: 'From before the holiday', items: [] }]);
+  const emptyFeed: Reply = () => new Response('<rss><channel></channel></rss>');
+  const deadFeed: Reply = () => new Response('', { status: 500 });
+
+  it('serves it under its own date when the RSS brief has no story or fails, without any AI call', async () => {
+    for (const feed of [emptyFeed, deadFeed]) {
+      clearMemoryCache();
+      clearBotBriefMemory();
+      const s = stub({ rows: hoursOld(50), feed });
+      expect(await read()).toMatchObject({ mode: 'direct', direct: 'From before the holiday', generatedAt: new Date(NOW - 50 * 3_600_000).toISOString() });
+      expect(s.ai()).toBe(0);
+      const reads = s.calls.filter((c) => c.url.includes('grok_briefs'));
+      expect(reads).toHaveLength(1);
+      expect(reads[0]!.url).toContain(`created_at=gte.${encodeURIComponent(new Date(NOW - 96 * 3_600_000).toISOString())}`);
+    }
+  });
+
+  it('keeps the RSS brief first when it has stories', async () => {
+    stub({ rows: hoursOld(30), gemini: down });
+    expect((await read()).mode).toBe('rules');
+  });
+
+  it('stops at 96 h: then the empty feed brief, or 502 when every source failed', async () => {
+    stub({ rows: hoursOld(97), feed: emptyFeed });
+    expect(await read()).toMatchObject({ mode: 'rules', stories: [] });
+    clearMemoryCache();
+    clearBotBriefMemory();
+    stub({ rows: hoursOld(97), feed: deadFeed });
+    const res = (await onRequestGet({ request: new Request(`${ORIGIN}/api/brief`), env: ENV } as unknown as Ctx)) as Response;
+    expect(res.status).toBe(502);
   });
 });
 

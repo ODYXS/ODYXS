@@ -1,7 +1,7 @@
 // Pure helpers for the Earnings list: one row per company per day, which rows are on screen (pages of 25 in the long "All upcoming" list, everything in "My tickers"),
-// the optional "only with an estimate" filter, and which tickers need a company name for them. Nothing here touches the DOM or the network.
+// the optional "only with an estimate" filter, which tickers need a company name for them, and the day header and time pill texts. Nothing here touches the DOM or the network.
 import type { EarningsEvent } from '../../lib/apiTypes';
-import { groupByDate, quarterLabel } from './newsletterMath';
+import { formatDay, groupByDate, hourLabel, quarterLabel } from './newsletterMath';
 import type { EarningsScope } from './useEarnings';
 
 export const PAGE_SIZE = 25; // one /api/names call per page, and /api/names takes at most 25 symbols
@@ -33,6 +33,20 @@ export const quartersLabel = (parts: readonly EarningsEvent[]): string | null =>
   const known = parts.filter((p) => quarterLabel(p) !== null);
   if (known.length === 0) return null;
   return known.every((p) => p.year === known[0]!.year) ? `${known.map((p) => `Q${p.quarter}`).join(' & ')} ${known[0]!.year}` : known.map((p) => quarterLabel(p)).join(' & ');
+};
+
+// "Mon \u00b7 28 Dec"; today and tomorrow take the weekday's place ("Today \u00b7 28 Dec")
+export const dayHeader = (date: string, today: string): string => {
+  const text = formatDay(date, today);
+  if (text === 'Date unknown') return text;
+  return text.includes('\u00b7') ? text.replace(/\u00b7 \S+ /, '\u00b7 ') : text.replace(' ', ' \u00b7 ');
+};
+
+// The time pill of a row (BMO / AMC / DMH / TBD) and the words behind it; a merged row drops the quarters with no time when another has one.
+export const timePill = (parts: readonly EarningsEvent[]): { text: string; label: string } => {
+  const known = [...new Set(parts.flatMap((p) => (p.hour ? [p.hour] : [])))];
+  if (known.length === 0) return { text: 'TBD', label: 'Time to be decided' };
+  return { text: known.map((h) => h.toUpperCase()).join(' / '), label: known.map(hourLabel).join(' / ') };
 };
 
 // Rows in the order the page lists them (by day, then ticker). `pages` is how many pages were revealed; "mine" is short and shows all.

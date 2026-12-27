@@ -8,6 +8,9 @@ import { chunk, normaliseSymbols } from './useLiveQuotes';
 
 const CHUNK = 25; // the server's limit per call
 
+// Companies Yahoo's search no longer returns (delisted, moved) but that calendars still list. Used only when the server's answer has no name.
+const FALLBACK_NAMES: Partial<Record<string, string>> = { MODV: 'ModivCare Inc.' };
+
 const known = new Map<string, string>();
 const sectorsKnown = new Map<string, string>();
 const countriesKnown = new Map<string, string>(); // two-letter codes from /api/profiles
@@ -44,7 +47,7 @@ export const readAnswer = (res: Partial<NamesResponse> | null | undefined, asked
   const sectors: Record<string, string> = {};
   const failed = new Set((Array.isArray(res?.errors) ? res.errors : []).map((e) => String(e?.symbol).toUpperCase()));
   for (const s of asked) {
-    const name = text(res?.names, s);
+    const name = text(res?.names, s) ?? FALLBACK_NAMES[s];
     const sector = text(res?.sectors, s);
     if (name) names[s] = name;
     if (sector) sectors[s] = sector;

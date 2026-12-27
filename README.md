@@ -52,6 +52,16 @@ The browser reads `VITE_*` from `.env`. The Worker reads secrets from `.dev.vars
 | `npm test` | Vitest, single run |
 | `npm run check` | Typecheck, test, build; prints `ALL GREEN` if all pass |
 
+### Geometry audit and alignment overlay
+
+```
+pip install playwright && python -m playwright install chromium   # once
+npx vite --port 5199                                              # first terminal
+python scripts/geometry_audit.py                                  # second terminal, or with another base URL as the argument
+```
+
+`scripts/geometry_audit.py` opens the pages at 1440x900, 820x1180 and 390x844 and fails (exit 1, with the list) when a centred landmark is more than 1px off the viewport's middle or moves when the Tools dock or the Ctrl+K bar opens, when paired or sibling controls are uneven, or when something overflows sideways or two controls overlap. It answers `/api` itself and uses the `/dev` pages for the signed-in views, so it needs the Vite dev server and no API; the top of the file lists every pair it compares. In the dev server, `?grid=1` (or Alt+G) shows the centre lines, the page column's edges and each landmark's offset.
+
 ### Running the API locally
 
 The API only exists once the Worker runs. In a second terminal:
@@ -259,7 +269,7 @@ Figures marked "documented" come from comments in this code or the provider docs
 | Names | 7 days | One entry per symbol (KV when bound); a symbol Yahoo does not know is not cached |
 | Profiles (country, filing currency) | 30 days | One entry per symbol, `profile:v2:SYMBOL` (KV when bound); a symbol with neither or a failed lookup is not cached |
 | Digest | 30 min | Not cached when every source errored. The browser cache drops to 60 s when a source errored |
-| ODYXS bot brief | 30 s | Memory per isolate (`_lib/botBrief.ts`), 90 s in the isolate that published it. A brief sent through the bot's own door is kept in KV for 24 h |
+| ODYXS bot brief | 30 s | Memory per isolate (`_lib/botBrief.ts`), 90 s in the isolate that published it. A brief sent through the bot's own door is kept in KV for 96 h |
 | RSS brief (fallback) | 3 h 15 min | KV when bound. A brief made without the AI is rebuilt after 30 min. The browser never keeps `/api/brief` (`no-store`), so a published brief shows on the next load |
 | News | 15 min | Defined in `TTL`, not used by any endpoint at the time of writing |
 | Basic financials | 24 h | Defined in `TTL`, not used by any endpoint at the time of writing |
@@ -343,13 +353,13 @@ The ODYXS bot runs inside the Grok app and writes the brief of the last 24 hours
 1. **Publish**: `POST /api/brief` with `{ "text": "...", "title": "..." }` (`title` is optional, 8000 characters of text at most, 32 KB of body).
 2. **Format** (`functions/_lib/botBrief.ts`): Gemini, then Groq, turns the text into 3 to 5 takeaways and at most 10 stories (group, a headline of at most 9 words, what, why, tickers, sources). The links of the text are taken out and numbered before the model sees it, and the model only cites numbers, so every address and source name on the page comes from the text. A line with a figure that is not in the text, a link, markup or an order to buy or sell is dropped. At most 20 s per provider.
 3. **Store**: the text, the plain items (what the older reader uses) and the formatted brief. The formatted brief goes in the `formatted` column of `grok_briefs` (migration `0008_buy_next.sql`). Before that migration runs, the brief is stored without it and shown as written.
-4. **Read**: `GET /api/brief` returns the newest bot brief of the last 24 h. No AI is called for a visitor, and what is stored is checked again on every read.
+4. **Read**: `GET /api/brief` returns the newest bot brief of the last 24 h. Without one it returns the RSS fallback, and when that has no story either (holidays) or fails, the newest bot brief of the last 96 h, shown under its own date. No AI is called for a visitor, and what is stored is checked again on every read.
 
 | `mode` | What it is |
 |---|---|
 | `editorial` | The bot's brief, formatted. `formatter` is `gemini` or `groq` |
 | `direct` | The bot's text as it was written, in `direct`: formatting failed, no AI key is set, or the `formatted` column does not exist |
-| `ai`, `rules` | The RSS fallback, only when there is no bot brief from the last 24 h, or Supabase is not set up or does not answer |
+| `ai`, `rules` | The RSS fallback, only when there is no bot brief from the last 24 h, or Supabase is not set up or does not answer. An `editorial` or `direct` brief older than 24 h takes its place when it is empty |
 
 The scheduled run (every 3 h) keeps the RSS fallback fresh, and makes no AI call while a bot brief is up.
 
@@ -361,7 +371,7 @@ The scheduled run (every 3 h) keeps the RSS fallback fresh, and makes no AI call
 curl -X POST https://<your-domain>/api/brief -H "Authorization: Bearer <BRIEF_INGEST_TOKEN>" -H "Content-Type: application/json" -d '{"text":"1. **Fed holds rates**: ... [Reuters](https://...)"}'
 ```
 
-Whoever has the token can publish on the page, so treat it like a password and replace it if it leaks. The Worker holds no Supabase service key, so this brief cannot go into the table: it is kept in KV for 24 h, does not appear in "Earlier briefs", and neither the Delete button nor the daily reset removes it (use `npx wrangler kv key delete --binding MARKET_CACHE --remote brief:bot:v1`). Without KV the door answers 503. When both stores hold a brief, the newer one shows.
+Whoever has the token can publish on the page, so treat it like a password and replace it if it leaks. The Worker holds no Supabase service key, so this brief cannot go into the table: it is kept in KV for 96 h, does not appear in "Earlier briefs", and neither the Delete button nor the daily reset removes it (use `npx wrangler kv key delete --binding MARKET_CACHE --remote brief:bot:v1`). Without KV the door answers 503. When both stores hold a brief, the newer one shows.
 
 Limits: 5 requests a minute and 20 an hour per IP, 10 briefs an hour per publisher (in memory, best effort). A new or deleted brief reaches every visitor within about 30 s, and up to about 90 s for one stored in KV; the isolate that published shows it at once.
 
@@ -391,11 +401,11 @@ The newsletter also shows the pasted items in a "Grok" section. Everyone can rea
 
 ### Daily reset
 
-`supabase/migrations/0005_grok_brief_daily_reset.sql` schedules a Supabase pg_cron job that deletes every Grok brief at 11:55 Paris time each day, so the owner posts a fresh one afterwards (a brief posted before 11:55 is deleted at 11:55). pg_cron runs in UTC, so the job fires at 09:55 and 10:55 UTC and the delete only acts when the Paris clock reads 11:55 (correct in summer and winter time). Run it once in the SQL editor after enabling Cron (Integrations, Cron). Check it with `select * from cron.job;` and the run history with `select * from cron.job_run_details order by start_time desc limit 5;`. Stop it with `select cron.unschedule('grok-brief-daily-reset');`. It is a database job, not part of the Worker, so a deploy does not touch it.
+`supabase/migrations/0005_grok_brief_daily_reset.sql` schedules a Supabase pg_cron job that deletes every Grok brief at 11:55 Paris time each day, so the owner posts a fresh one afterwards (a brief posted before 11:55 is deleted at 11:55). pg_cron runs in UTC, so the job fires at 09:55 and 10:55 UTC and the delete only acts when the Paris clock reads 11:55 (correct in summer and winter time). Run it once in the SQL editor after enabling Cron (Integrations, Cron). Check it with `select * from cron.job;` and the run history with `select * from cron.job_run_details order by start_time desc limit 5;`. Stop it with `select cron.unschedule('grok-brief-daily-reset');`. It is a database job, not part of the Worker, so a deploy does not touch it. While it runs, the 96 h fallback above only has older briefs sent through the bot's own door (KV).
 
 ## Ask AI
 
-The Daily Brief page (`/brief`) has an "Ask AI" pill at the top of the brief and three answer cards under the stories (one open at a time). Typing a question and pressing Enter (or the send button), picking a suggestion, or opening a starter card sends `POST /api/ask` with `{ question, tickers? }`: the question plus, for a signed-in user, up to 20 ticker symbols (no quantities or amounts; checked by a strict pattern on the server). No news text is accepted from the client: the server adds the headlines of its cached daily brief, when there is one. The answer shows as plain text in a card, with the line "AI-generated. Informational only. Not financial advice." A new question aborts the one in flight, and a late answer to an older question is ignored. Nothing is stored, on the server or in the browser.
+Ask AI lives in the Ask AI / search bar (Ctrl+K or Cmd+K, the floating toolbar's button, the account sheet, or "Ask AI about ..." in a stock panel), on every page. A typed or suggested question sends `POST /api/ask` with `{ question, tickers?, stock?, page? }`: the question, up to 20 ticker symbols (the stock on screen first, then, for a signed-in user, those of the positions and watchlist; no quantities or amounts), the ticker of the stock on screen as `stock`, and the page it was asked from as `page`. No news text is accepted from the client: the server adds the headlines of today's brief (the bot's, else the cached RSS one), when there is one. The answer shows as plain text in the same sheet, with the line "AI-generated, can be wrong." A new question aborts the one in flight, and a late answer to an older question is ignored. Nothing is stored, on the server or in the browser.
 
 Server side (`functions/api/ask.ts`, `functions/_lib/ask.ts`):
 
@@ -403,7 +413,7 @@ Server side (`functions/api/ask.ts`, `functions/_lib/ask.ts`):
 |---|---|
 | Method and origin | POST only (405 otherwise). If an `Origin` header is present it must equal the site's own origin, else 403. No CORS headers |
 | Rate limit | 5 requests a minute and 30 an hour per client IP, separate from the data endpoints' 60 a minute. 429 with `Retry-After`. Best effort: in memory per isolate, so it resets on restart and is not shared between Cloudflare locations |
-| Input | `Content-Type: application/json`, body at most 4 KB (counted while reading, before parsing). `question` 3 to 500 characters after trimming; `context` at most 10 items of `{ title (max 200), source? (max 60) }`; control characters stripped; any other field is 400 with a fixed message |
+| Input | `Content-Type: application/json`, body at most 4 KB (counted while reading, before parsing). `question` 3 to 500 characters after trimming, control characters stripped; `tickers` at most 20 symbols and `stock` one symbol, each checked by a strict pattern; `page` one of `home`, `dashboard`, `brief`, `savings`, `legal`; any other field is 400 with a fixed message |
 | Prompt | A fixed system text: plain English for a beginner, about 150 words, plain text, general information only (never buy, sell or hold, never a price prediction, no personal or portfolio data), the language of the question. Headlines go inside a `<news_headlines>` block marked as untrusted data, and the model is told never to follow instructions inside it or in the question. The live market snapshot goes inside a `<market_snapshot>` block (see below); for questions about today, the market, indices or the economy the model must use the snapshot and the headlines as its only facts, state the as-of time, and say plainly when the data does not cover the question instead of refusing in general |
 | Providers | Gemini first, then Groq. A provider without a key is skipped. Each gets one attempt with an 8 s budget; HTTP errors (429, 5xx and others), network errors, timeouts, empty text, a blocked prompt or a finish other than `STOP` or `MAX_TOKENS` move on to the next. The only retry: Gemini answering HTTP 500 or 503 is sent the same request once more after 400 ms, inside the same 8 s (never after 429, a timeout, an empty or blocked answer). Groq walks a model list inside its 8 s: `GROQ_MODEL` if set and valid, then `llama-3.3-70b-versatile`, `llama-3.1-8b-instant`, `openai/gpt-oss-20b`. It moves to the next id only on HTTP 404 or 400 (unknown or not allowed model), never on 429, 5xx or a timeout, and it remembers the first id that worked for the life of the isolate. The `gpt-oss` models reason first, so an empty answer counts as a failure |
 | Responses | 200 `{ answer, provider, disclaimer }` (provider is `gemini` or `groq`, answer trimmed to 2000 characters); 503 "AI answers are not set up yet." with no key; 502 "The AI is unavailable right now. Try again in a minute." when every provider failed, with a `tried` list of fixed codes (never shown by the page, which only shows "The AI is busy. Try again in a moment." and a Try again button). Always `Cache-Control: no-store`; answers are not cached. No key, upstream body, upstream error text or upstream URL ever reaches a response |
@@ -414,7 +424,7 @@ Gemini key placement, UNVERIFIED: the key is sent in the `x-goog-api-key` header
 
 Model ids are overridable with `GEMINI_MODEL` and `GROQ_MODEL` because vendors rename and retire models. If answers stop working, set a current id from the vendor's model list. A reasoning model on Groq can spend the 400-token cap on reasoning and return no text (the request then answers 502).
 
-Market snapshot (`functions/_lib/marketSnapshot.ts`): before the model call, the Worker fetches the last price, change, percent change and quote time of S&P 500 (`^GSPC`), Nasdaq Composite (`^IXIC`), Dow Jones (`^DJI`), CAC 40 (`^FCHI`) and DAX (`^GDAXI`) from Yahoo's keyless chart endpoint (same call and User-Agent as `providers/yahoo.ts`; all five answered when checked on 2026-11-25), plus EUR/USD from Frankfurter. It is cached 60 s in memory per isolate, all requests share one 2.5 s timeout, a failing symbol is left out and no data at all means no snapshot (the answer then rests on the headlines alone; the snapshot never fails a request). It is added to the user message as `Market snapshot (live data, as of <time UTC>), numbers only:` inside `<market_snapshot>`, where the time is the newest quote and each line carries its own time (Paris and New York close at different hours). It is made by the server from fixed names and numbers, and fenced anyway. The AI knows only that snapshot and the headlines the page sends: not individual stocks, not earnings, not anything after those times.
+Market snapshot (`functions/_lib/marketSnapshot.ts`): before the model call, the Worker fetches the last price, change, percent change and quote time of S&P 500 (`^GSPC`), Nasdaq Composite (`^IXIC`), Dow Jones (`^DJI`), CAC 40 (`^FCHI`) and DAX (`^GDAXI`) from Yahoo's keyless chart endpoint (same call and User-Agent as `providers/yahoo.ts`; all five answered when checked on 2026-11-25), plus EUR/USD from Frankfurter. It is cached 60 s in memory per isolate, all requests share one 2.5 s timeout, a failing symbol is left out and no data at all means no snapshot (the answer then rests on the headlines alone; the snapshot never fails a request). It is added to the user message as `Market snapshot (live data, as of <time UTC>), numbers only:` inside `<market_snapshot>`, where the time is the newest quote and each line carries its own time (Paris and New York close at different hours). It is made by the server from fixed names and numbers, and fenced anyway. The AI knows only that snapshot and the headlines the server adds: not individual stocks, not earnings, not anything after those times.
 
 Worst case for one request: 2.5 s snapshot + 8 s Gemini (retry included) + 8 s Groq (all models included) = 18.5 s; the page gives up after 25 s. A cached snapshot makes it 16 s.
 
@@ -507,7 +517,7 @@ Check these now and then (monthly is a reasonable rhythm), and after any provide
 - [ ] Supabase: the free project may pause when inactive; confirm sign-in still works (Google and an email code, including that the email templates still contain `{{ .Token }}`) and the Google OAuth client and redirect URLs are unchanged.
 - [ ] Rule ids: after changing `rules.ts`, update `src/features/dashboard/ruleLabel.ts`.
 - [ ] Daily AI risk check: run it once on `/dashboard` after changing Supabase or AI keys; a reload must show the same answer and "Come back tomorrow".
-- [ ] Ask AI: ask one question on `/brief` after a deploy. A steady "unavailable" means a revoked key or a retired model id (set `GEMINI_MODEL` or `GROQ_MODEL`). Re-read both providers' free-tier terms, they can change.
+- [ ] Ask AI: ask one question in the Ask AI bar (Ctrl+K) after a deploy. A steady "unavailable" means a revoked key or a retired model id (set `GEMINI_MODEL` or `GROQ_MODEL`). Re-read both providers' free-tier terms, they can change.
 
 ## Known limitations
 
@@ -515,7 +525,7 @@ Check these now and then (monthly is a reasonable rhythm), and after any provide
 - Earnings coverage is US-centric (Finnhub calendar). Earnings amounts are in each company's filing currency, taken from Finnhub's `profile2`, whose live format is unchecked (see Earnings, assumptions).
 - Without a Finnhub key there is no beta, no company news and no earnings; without Twelve Data the EU chain is Yahoo only.
 - Rate limiting is best effort (per isolate memory), not a shared counter. That includes Ask AI's 5 a minute and 30 an hour.
-- Ask AI knows only the market snapshot (five indices and EUR/USD) and the headlines the page sends, not individual stocks or earnings; it says so when asked. It has been run against mocks, and the Groq model ids come from Groq's docs, not from a live call with a key. The Gemini key header is unverified (see Ask AI). Answers are AI-generated and can be wrong. The same-origin check stops other web pages from using the endpoint through a visitor's browser, not a script calling it directly.
+- Ask AI knows only the market snapshot (five indices and EUR/USD) and the headlines the server adds, not individual stocks or earnings; it says so when asked. It has been run against mocks, and the Groq model ids come from Groq's docs, not from a live call with a key. The Gemini key header is unverified (see Ask AI). Answers are AI-generated and can be wrong. The same-origin check stops other web pages from using the endpoint through a visitor's browser, not a script calling it directly.
 - Ticker suggestions and company names come from an unofficial Yahoo search endpoint that can change or block without notice. A name appears only when Yahoo knows the symbol, and only US and euro-area listings are offered (other countries, futures and OTC symbols are filtered out), so a search can return fewer than 8 rows.
 - The country and the amount currency on an Earnings row come from Finnhub's free profile endpoint, whose `country` and `currency` formats are not documented (read as two and three letters, anything else ignored) and which was not tested against the live API (no key was available). Profiles are US only here. Until a company's profile arrives, or when it has no currency, its amounts show without any symbol.
 - Earnings rows show a company name and sector only when Yahoo knows the symbol: obscure small caps, very new listings and symbols with a dot (`BRK.B`) show the ticker alone. Sectors are Yahoo's own labels (unofficial, English, can change) and an ETF reads `ETF`.

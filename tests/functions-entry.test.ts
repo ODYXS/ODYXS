@@ -1,7 +1,9 @@
 // Proves the Worker entry: /api/* goes to the right handler, unknown API paths 404, a method a route does not list is 405 with Allow,
-// a page path gets the app shell with 200, an unknown path gets it with 404.
+// a page path gets the app shell with 200, an unknown path gets it with 404, each with its own head tags.
 import { describe, expect, it, vi } from 'vitest';
 import { ROUTES, route } from '../functions/entry';
+import { NOT_FOUND_META, PAGE_META, SITE_URL } from '../src/lib/pages';
+import indexHtml from '../index.html?raw';
 
 const assets = () => ({ fetch: vi.fn(async () => new Response('<html></html>', { status: 200 })) });
 const get = (path: string, init?: RequestInit) => new Request(`https://example.test${path}`, init);
@@ -95,6 +97,70 @@ describe('worker entry', () => {
     }
     // the shell is requested without the visitor's conditional headers, so it can never come back as an empty 304
     for (const [req] of env.ASSETS.fetch.mock.calls) if (new URL(req.url).pathname === '/') expect(req.headers.has('If-None-Match')).toBe(false);
+  });
+
+  // the real index.html, served the way the assets layer does
+  const site = () => ({
+    fetch: vi.fn(async (request: Request) =>
+      new URL(request.url).pathname === '/'
+        ? new Response(request.method === 'HEAD' ? null : indexHtml, { headers: { 'Content-Type': 'text/html', ETag: '"abc"', 'Content-Length': '9', 'Last-Modified': 'Sat, 26 Dec 2026 10:00:00 GMT', 'X-Frame-Options': 'DENY' } })
+        : new Response('', { status: 404 })),
+  });
+  const tags = (html: string) => ({
+    title: [...html.matchAll(/<title>(.*?)<\/title>/g)].map((m) => m[1]),
+    canonical: [...html.matchAll(/<link rel="canonical" href="(.*?)"/g)].map((m) => m[1]),
+    robots: html.includes('<meta name="robots" content="noindex" />'),
+    meta: Object.fromEntries([...html.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]*)"/g)].map((m) => [m[1], m[2]])),
+  });
+  const text = (title: string, description: string) => ({ description, 'og:title': title, 'og:description': description, 'twitter:title': title, 'twitter:description': description });
+
+  it.each([['/', '/'], ['/dashboard', '/dashboard'], ['/Dashboard/', '/dashboard'], ['/savings', '/savings'], ['/brief', '/brief'], ['/newsletter', '/brief'], ['/legal?x=1', '/legal']])(
+    'writes the head of %s into the raw HTML',
+    async (path, key) => {
+      const res = await route(get(path), { ASSETS: site() });
+      const { title, description } = PAGE_META[key];
+      const found = tags(await res.text());
+      expect(res.status).toBe(200);
+      expect(found.title).toEqual([title]);
+      expect(found.canonical).toEqual([`${SITE_URL}${key}`]);
+      expect(found.meta).toMatchObject({ ...text(title, description), 'og:url': `${SITE_URL}${key}`, 'og:image': `${SITE_URL}/og-image.png` });
+      expect(found.robots).toBe(false);
+    },
+  );
+
+  it('writes the 404 head with noindex, no canonical and nothing from the path', async () => {
+    const res = await route(get('/zzz"><script>$&'), { ASSETS: site() });
+    const html = await res.text();
+    const found = tags(html);
+    expect(res.status).toBe(404);
+    expect(found.title).toEqual([NOT_FOUND_META.title]);
+    expect(found.meta).toMatchObject(text(NOT_FOUND_META.title, NOT_FOUND_META.description));
+    expect(found.canonical).toEqual([]);
+    expect(found.robots).toBe(true);
+    expect(html).not.toContain('zzz');
+  });
+
+  it('drops the file validators, keeps the other headers, and answers HEAD with no body', async () => {
+    for (const [path, status] of [['/', 200], ['/savings', 200], ['/nope', 404]] as const) {
+      for (const method of ['GET', 'HEAD']) {
+        const env = { ASSETS: site() };
+        const res = await route(get(path, { method, headers: { 'If-None-Match': '"abc"', 'Accept-Encoding': 'br' } }), env);
+        expect([path, method, res.status]).toEqual([path, method, status]);
+        for (const name of ['ETag', 'Content-Length', 'Last-Modified']) expect(res.headers.has(name)).toBe(false);
+        expect(res.headers.get('X-Frame-Options')).toBe('DENY');
+        expect((await res.text()).length > 0).toBe(method === 'GET');
+        for (const [req] of env.ASSETS.fetch.mock.calls) {
+          if (new URL(req.url).pathname === '/') expect([req.method, [...req.headers.keys()]]).toEqual([method, []]);
+        }
+      }
+    }
+  });
+
+  it('passes a failed shell fetch through unchanged', async () => {
+    const failed = new Response('down', { status: 500, headers: { ETag: '"e"' } });
+    for (const path of ['/', '/dashboard']) {
+      expect(await route(get(path), { ASSETS: { fetch: async () => failed } })).toBe(failed);
+    }
   });
 
   it('passes a file the assets layer has through unchanged', async () => {

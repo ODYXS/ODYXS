@@ -1,4 +1,4 @@
-// Optional display choices kept in this browser as one item (localStorage 'fh-prefs'): last dashboard tab, chart ranges, hidden amounts, closed recap.
+// Optional display choices kept in this browser as one item (localStorage 'fh-prefs'): last dashboard tab, chart ranges, hidden amounts (now, and at every start), closed recap.
 // Read and written only while the visitor allows preference storage; declining removes the item (consentStore). The display currency has its
 // own item (useSettings). Whatever is read back is checked field by field.
 import { useEffect } from 'react';
@@ -12,13 +12,14 @@ const RANGES: readonly HistoryRange[] = ['1m', '3m', '6m', '1y', '5y'];
 export const STOCK_RANGES = ['1d', '1w', '1m', '3m', '1y', '5y'] as const;
 export type StockRange = (typeof STOCK_RANGES)[number];
 
-export type Prefs = { tab: DashTab; range: HistoryRange; stockRange: StockRange; hidden: boolean; wrapSeen: string }; // wrapSeen: the month (YYYY-MM-01) whose recap was closed
+export type Prefs = { tab: DashTab; range: HistoryRange; stockRange: StockRange; hidden: boolean; startHidden: boolean; wrapSeen: string }; // wrapSeen: the month (YYYY-MM-01) whose recap was closed
 
 const CHECK: { [K in keyof Prefs]: (v: unknown) => boolean } = {
   tab: (v) => DASH_TABS.includes(v as DashTab),
   range: (v) => RANGES.includes(v as HistoryRange),
   stockRange: (v) => STOCK_RANGES.includes(v as StockRange),
   hidden: (v) => typeof v === 'boolean',
+  startHidden: (v) => typeof v === 'boolean',
   wrapSeen: (v) => typeof v === 'string' && /^\d{4}-\d{2}-01$/.test(v),
 };
 
@@ -59,6 +60,9 @@ export const useRemember = <K extends keyof Prefs>(key: K, value: Prefs[K]) => {
     if (allowed) savePref(key, value);
   }, [allowed, key, value]);
 };
+
+// amounts at the start of a visit: hidden when they were left hidden, or always when that is the visitor's default
+export const startsHidden = (p: Partial<Prefs>): boolean => p.startHidden === true || p.hidden === true;
 
 // the tab to show: the one in the address, else the remembered one, else Overview
 export const dashTab = (param: string | null, saved?: DashTab): DashTab => DASH_TABS.find((t) => t === param) ?? saved ?? 'overview';

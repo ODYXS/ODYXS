@@ -1,13 +1,13 @@
-// Pure helpers for Ask AI on the Daily Brief page: question cleaning, the POST body (question and ticker symbols only), the fixed error
-// messages, the response check, answer paragraphs and the three answer cards. No DOM and no network here; useAsk.ts does the fetch.
+// Pure helpers for Ask AI: question cleaning, what goes in the POST body (the question, ticker symbols and the page, never a figure of the
+// portfolio), the fixed error messages, the response check and answer paragraphs. No DOM and no network here; useAsk.ts does the fetch.
 import type { AskProvider, AskResponse } from '../../lib/apiTypes';
+import { pageKey } from '../../lib/pages';
 
 // Same limits as functions/_lib/ask.ts: the server refuses anything outside them.
 export const QUESTION_MIN = 3;
 export const QUESTION_MAX = 500;
 export const TICKERS_MAX = 20;
 const TICKER = /^[A-Z0-9]{1,8}(?:[.-][A-Z]{1,3})?$/;
-export const ASK_SLOTS = 3; // the answer row is laid out for three cards
 
 export const PROVIDER_LABEL: Record<AskProvider, string> = { gemini: 'Google Gemini', groq: 'Groq' };
 
@@ -19,10 +19,23 @@ export const cleanQuestion = (raw: string): string | null => {
   return q.length >= QUESTION_MIN && q.length <= QUESTION_MAX ? q : null;
 };
 
+export type AskPage = 'home' | 'dashboard' | 'brief' | 'savings' | 'legal';
+const PAGES: Record<string, AskPage> = { '/': 'home', '/dashboard': 'dashboard', '/dev/dashboard': 'dashboard', '/brief': 'brief', '/dev/newsletter': 'brief', '/savings': 'savings', '/legal': 'legal' };
+
+export type AskContext = { tickers: string[]; stock: string | null; page: AskPage | null };
+type Listed = readonly { ticker: string }[];
+
+// All that leaves the portfolio is the ticker of each row: quantities, prices and cash are never read here. The open stock goes first.
+export const askContext = (positions: Listed, watchlist: Listed, stock: string | null, pathname: string): AskContext => ({
+  tickers: [...new Set([...(stock ? [stock] : []), ...[...positions, ...watchlist].map((row) => row.ticker.toUpperCase())])],
+  stock,
+  page: PAGES[pageKey(pathname)] ?? null,
+});
+
 // JSON body for POST /api/ask. Symbols the server would refuse are left out, so one odd watchlist entry cannot block the question.
-export const askBody = (question: string, tickers: readonly string[]): string => {
+export const askBody = (question: string, { tickers, stock, page }: AskContext): string => {
   const symbols = tickers.filter((t) => TICKER.test(t)).slice(0, TICKERS_MAX);
-  return JSON.stringify(symbols.length ? { question, tickers: symbols } : { question });
+  return JSON.stringify({ question, ...(symbols.length ? { tickers: symbols } : {}), ...(stock && TICKER.test(stock) ? { stock } : {}), ...(page ? { page } : {}) });
 };
 
 // Fixed, friendly text per HTTP status. The server's own message is never shown.
@@ -45,32 +58,4 @@ export const parseAskResponse = (raw: unknown): AskResponse | null => {
 // Plain-text answer -> paragraphs, one per line, blank lines dropped. Rendered as text nodes, never as HTML.
 export const paragraphs = (answer: string): string[] => answer.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
-export type AskStatus = 'idle' | 'loading' | 'ready' | 'error';
-export type AskEntry = {
-  id: string;
-  title: string; // card heading (the question itself for typed questions)
-  question: string; // what is sent
-  status: AskStatus;
-  answer?: string;
-  provider?: AskProvider;
-  disclaimer?: string;
-  error?: string;
-};
-
-// Starter topics: questions only, answered by the AI when a card is opened.
-export const STARTERS: readonly AskEntry[] = [
-  { id: 'mood', title: 'Market mood today', question: 'In plain words, what is the overall market mood in today\u2019s brief?', status: 'idle' },
-  { id: 'oecd', title: 'What the OECD does', question: 'What does the OECD do, and why do its economic reports matter to markets?', status: 'idle' },
-  { id: 'earnings', title: 'Earnings, explained', question: 'What are company earnings, and why can an earnings report move a share price?', status: 'idle' },
-];
-
-export const describeEntry = (e: AskEntry): string =>
-  e.status === 'loading' ? 'Thinking' : e.status === 'ready' && e.provider ? `Answered by ${PROVIDER_LABEL[e.provider]}` : e.status === 'error' ? 'No answer yet' : 'Open for an AI answer';
-
-// Card for a question: the existing one when the same question is already listed (case-insensitive), else a new card in front,
-// keeping at most ASK_SLOTS cards.
-export const placeQuestion = (entries: readonly AskEntry[], question: string, newId: string): { entries: AskEntry[]; id: string } => {
-  const same = entries.find((e) => e.question.toLowerCase() === question.toLowerCase());
-  if (same) return { entries: [...entries], id: same.id };
-  return { entries: [{ id: newId, title: question, question, status: 'idle' } as AskEntry, ...entries].slice(0, ASK_SLOTS), id: newId };
-};
+export type AskEntry = { question: string; status: 'loading' | 'ready' | 'error'; answer?: string; provider?: AskProvider; error?: string };

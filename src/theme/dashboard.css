@@ -1,51 +1,20 @@
-/* ODYXS dashboard: page grid, cockpit bar, the four figures, positions, dialogs (bottom sheets on phones), forms, composition.
+/* ODYXS dashboard: page grid, the four figures, positions, dialogs (bottom sheets on phones), forms, composition.
    Tokens only (no new colours or sizes from outside the kit scale). Phone first: every grid child has min-width:0, tables show from 700px,
    nothing scrolls sideways at 360px. Hover only under (hover:hover). Nothing runs at rest; the shell's reduced-motion rule covers the rest. */
 
 .dash{width:var(--page-w);margin-inline:auto;padding-bottom:var(--sp-6);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sec-gap);font-variant-numeric:tabular-nums}
 .dash>*,.dash-panel>*{min-width:0}
 
-/* cockpit bar, tabs and panels */
+/* tabs and panels */
 .dash-view{gap:var(--sp-4)}
 .dash-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sec-gap)}
 .dash-panel[hidden]{display:none}
-.dash .dash-card.dash-cockpit{flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--sp-3);padding-block:var(--sp-3);
-  position:relative;z-index:var(--z-lifted)}   /* the card is its own stacking context: the currency list must open over the cards below */
-.dash-card:has(.sel-anchor[data-open]){z-index:calc(var(--z-lifted) + 1)}   /* a currency or dev list open above the bar must clear it */
-.dash-cockpit-h{margin:0;font-family:var(--f-display);font-size:1.5rem;font-weight:var(--w-semibold);letter-spacing:-.02em}
-.dash-cockpit-tools{display:flex;align-items:center;gap:var(--sp-2);margin-left:auto}
-.dash-cockpit .sel{--field-h:40px;width:8rem}
-.dash-cockpit .sel-btn{font-size:.9rem}
-.dash-cockpit .sel-lab{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.dash-cockpit .sel-anchor{width:100%}
-html.rh .dash-cockpit .pill{min-height:40px}
-/* how fresh the prices are, and the refresh button in one: a dot (filled = live), the words, the icon */
-.live{position:relative;display:inline-flex;align-items:center;gap:var(--sp-2);min-height:32px;padding:0 var(--sp-3);border:0;border-radius:var(--r-pill);background:transparent;box-shadow:inset 0 0 0 var(--bw) var(--hair);
-  color:var(--ink);font:inherit;font-size:.82rem;font-weight:var(--w-medium);white-space:nowrap;cursor:pointer;transition:background-color var(--dur-1) var(--ease)}
-.live::after{content:"";position:absolute;inset:-4px}   /* a 40px target */
-.live i{width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--muted)}
-.live[data-state="live"] i{background:var(--accent);box-shadow:none}
-.live[data-state="error"] i{background:var(--loss);box-shadow:none}
-.live .ic{width:var(--ic-sm);height:var(--ic-sm);color:var(--muted)}
-@media (hover:hover){.live:hover{background:var(--glass-hi)}}
+.dash-card:has(.sel-anchor[data-open]){z-index:var(--z-lifted)}   /* the card is its own stacking context: its open list must clear the cards below */
 .dash .dash-lists{display:none}
-@media (max-width:640px){
+@media (max-width:767.98px){   /* the bottom dock has the tabs; Holdings and Watchlist share one of its items */
   .dash-view{gap:var(--sec-gap)}
-  /* the page name is in the dock: the bar is one slim row on the room, not a card */
-  html.rh .dash .dash-card.dash-cockpit{flex-wrap:nowrap;gap:var(--sp-2);padding:0;background:none;box-shadow:none}
-  .dash-cockpit::before,.dash-cockpit::after{content:none}
-  .dash-cockpit-h,.sr-phone{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  .eye-cockpit,.dash .dash-tabs{display:none}
+  .dash .dash-tabs{display:none}
   .dash .dash-lists{display:grid}
-  .dash-cockpit-tools{flex:1 1 auto;justify-content:flex-end;min-width:0}
-  .dash-cockpit .sel{flex:0 1 7.5rem;width:auto}   /* gives way first, but a code like CN¥ CNY still fits */
-  .live{gap:var(--sp-1);padding-inline:var(--sp-2)}
-  .dash-cockpit .sel-btn{gap:var(--sp-1);padding-inline:var(--sp-3) var(--sp-2);font-size:.86rem}
-  .dash-cockpit .pill{padding-inline:var(--sp-3)}
-}
-@media (max-width:400px){   /* room for the longest status ("Last close" and a time): Add is its plus, the name stays for screen readers */
-  .dash-cockpit .pill>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  html.rh .dash-cockpit .pill{width:40px;padding:0}
 }
 .dash-title{display:flex;align-items:center;gap:var(--sp-2);min-width:0}
 .evo-top .dash-radio{width:min(100%,320px)}
@@ -184,6 +153,8 @@ html.rh .dash-err{margin:0;color:var(--loss);font-size:.86rem;font-weight:var(--
 .dash-icon{width:40px;height:40px;flex:none;display:inline-grid;place-items:center;border:0;border-radius:var(--r-pill);cursor:pointer;color:var(--ink);background:transparent;
   transition:background-color var(--dur-1) var(--ease)}
 .dash-icon svg{width:var(--ic-md);height:var(--ic-md);fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+.dash-icon[data-edit] svg{transform:translate(.5px,-.5px)}   /* the pencil leans down and left */
+.hold-row .hold-more:not(.open) .ic,.bn-row .hold-more:not(.open) .ic{transform:translateX(.5px)}   /* a chevron sits toward its point */
 @media (hover:hover){.dash-icon:hover{background:var(--glass-hi)}}
 .dash-row-actions{display:inline-flex;gap:var(--sp-1)}
 
@@ -237,13 +208,14 @@ html.rh .dash-err{margin:0;color:var(--loss);font-size:.86rem;font-weight:var(--
 .dash-form-row>*{min-width:0}
 html.rh .dash-fill{align-self:flex-start;display:inline-flex;align-items:center;gap:var(--sp-2)}
 .dash-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--sp-2)}
+.dash-actions>.dash-whatif{flex:1 0 100%}   /* stays with Save, also when a phone sheet pins the row */
 /* dialogs. Wide: centred; a tall form on a short screen scrolls instead of being cut at the top. The header holds the grip on phones. */
 .dash-ov{align-items:safe center}
 .dash-ov .share-x{display:inline-grid;place-items:center;width:40px;height:40px;padding:0}
 .sheet-grip{display:none}
 /* phones: a bottom sheet. The overlay is the scroller (so a list that opens inside the form is never cut), the header and the action row stick to
    its edges, and --kb (Dialog.tsx) lifts it above the on-screen keyboard. Only transform and opacity move. */
-@media (max-width:640px){
+@media (max-width:767.98px){
   html:has(.dash-ov){overflow:hidden}
   .dash-ov{bottom:var(--kb,0px);flex-direction:column;align-items:stretch;justify-content:flex-start;padding:0;overscroll-behavior:contain}
   .dash-ov::before{content:"";flex:1 0 64px}   /* the room above the sheet; not a padding, which would hold the sticky header down */
@@ -255,7 +227,7 @@ html.rh .dash-fill{align-self:flex-start;display:inline-flex;align-items:center;
   .dash-ov .dash-actions .pill{flex:1 1 auto}
   .dash-ov .pl-sticky{top:72px;z-index:2}   /* under the sheet's own header */
 }
-@media (max-width:640px) and (prefers-reduced-motion:no-preference){
+@media (max-width:767.98px) and (prefers-reduced-motion:no-preference){
   .dash-ov{animation:sheet-fade var(--dur-2) var(--ease)}
   .dash-ov .share-box{animation:sheet-up var(--dur-3) var(--ease)}
 }
@@ -282,7 +254,7 @@ html.rh .dash-hint.bad{color:var(--loss);font-weight:var(--w-semibold)}
 @media (prefers-reduced-motion:no-preference){.dash-spin{animation:dash-spin var(--dur-4) linear infinite}}
 @keyframes dash-spin{to{transform:rotate(1turn)}}
 .dash-warn{display:flex;flex-direction:column;gap:var(--sp-4)}
-.dash-warn-box{display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--row-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow)}   /* nested in the dialog card: concentric */
+.dash-warn-box{display:flex;flex-direction:column;gap:var(--sp-2);padding-left:var(--sp-3);border-left:var(--bw-strong) solid var(--loss)}   /* inside the dialog card: a rule, not another box */
 .dash-warn-box p{margin:0;overflow-wrap:anywhere}
 .dash-warn-box .dash-hint{padding-left:0}
 .dash-warn-h{margin:0;font-size:var(--fs-h3);font-weight:var(--w-semibold);letter-spacing:-.01em}

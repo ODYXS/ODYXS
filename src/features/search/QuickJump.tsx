@@ -1,18 +1,27 @@
-// Ctrl+K / Cmd+K quick jump, mounted once in App: holdings, watchlist, sections and, from two characters, stock search, in one combobox.
-// A ticker opens the Stock Deep-Dive; a section goes there. While another dialog is open the shortcut is left to the browser.
-import { useEffect, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+// The one Ask AI and search bar, mounted once in App: Ctrl+K / Cmd+K, the toolbar button, the account sheet and the stock sheet open it.
+// Holdings, watchlist, pages and, from two characters, stock search, in one combobox; a ticker gets its actions; a question is answered in
+// the same sheet. Escape, the close button or a press outside closes it. While another dialog is open the shortcut is left to the browser.
+import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties, KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { Icon } from '../../components/icons';
+import { watchKeyboard } from '../../components/usePhone';
 import { useNames, seedName } from '../dashboard/data/useNames';
-import { SEARCH_MAX, useSymbolSearch } from '../dashboard/data/useSymbolSearch';
-import { Dialog } from '../dashboard/Dialog';
+import { useSymbolSearch } from '../dashboard/data/useSymbolSearch';
+import { usePositionDialog } from '../dashboard/usePositionDialog';
+import { askContext, QUESTION_MAX } from '../newsletter/askAi';
+import { AskInfo, AskPreview } from '../newsletter/AskPreview';
+import { useAsk } from '../newsletter/useAsk';
 import { usePortfolio } from '../portfolio/PortfolioContext';
 import { useStockSheet } from '../stock/useStockSheet';
 import '../../theme/dashboard.css';
 import '../../theme/search.css';
-import { closeQuickJump, openQuickJump, useQuickJump } from './quickJumpStore';
-import { isJumpKey, jumpItems, jumpKey, sectionPath } from './searchMath';
+import { closeQuickJump, dismissQuickJump, openQuickJump, useQuickJump } from './quickJumpStore';
+import { isJumpKey, isQuestion, jumpItems, jumpKey, sectionPath } from './searchMath';
 import type { JumpItem } from './searchMath';
+
+const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled)';
 
 // the Brief page keeps its tab in state, not in the address: press the tab once it is on screen
 const showTab = (id: string, tries = 60) => {
@@ -21,50 +30,119 @@ const showTab = (id: string, tries = 60) => {
   else if (tries > 0) requestAnimationFrame(() => showTab(id, tries - 1));
 };
 
-const Panel = ({ opener }: { opener: HTMLElement | null }) => {
-  const { positions, watchlist } = usePortfolio();
-  const { open } = useStockSheet();
+const Panel = ({ opener, prefill = '' }: { opener: HTMLElement | null; prefill?: string }) => {
+  const { signedIn, positions, watchlist, buyNext } = usePortfolio();
+  const { open, ticker: openStock } = useStockSheet();
+  const positionDialog = usePositionDialog();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(prefill);
   const [at, setAt] = useState(0);
+  const [said, setSaid] = useState(''); // what a Buy Next row did
+  const [keyboard, setKeyboard] = useState({ open: false, covered: 0 });
+  const panel = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const { entry, ask, retry, reset } = useAsk();
   const held = positions.items.map((p) => p.ticker);
   const watched = watchlist.items.map((w) => w.ticker);
   const names = useNames([...held, ...watched]);
-  const search = useSymbolSearch(query, true);
-  const items = jumpItems({ query, held, watched, names, found: search.results });
+  // a question is never sent to the stock search
+  const search = useSymbolSearch(isQuestion(query) ? '' : query, true);
+  const items = entry ? [] : jumpItems({ query, held, watched, names, found: search.results, member: signedIn, canQueue: buyNext.status === 'ready', searching: search.status === 'loading' });
   const active = Math.min(at, items.length - 1);
-  const status = search.status === 'loading' ? 'Searching' : search.status === 'error' ? 'Stock search is not available right now.' : items.length === 0 ? 'No match' : '';
+  const status = entry
+    ? entry.status === 'ready' ? 'Answer ready.' : entry.status === 'error' ? (entry.error ?? '') : 'Thinking about your question.'
+    : search.status === 'loading' ? 'Searching' : search.status === 'error' ? 'Stock search is not available right now.' : items.length === 0 ? 'No match' : '';
+
+  useEffect(() => {
+    input.current?.focus({ preventScroll: true });
+    return watchKeyboard((shown, covered) => setKeyboard({ open: shown, covered }));
+  }, []);
 
   useEffect(() => {
     document.getElementById(`qj-o${active}`)?.scrollIntoView({ block: 'nearest' });
   }, [active]);
 
+  // capture: these run before the stock sheet underneath, which leaves a key alone once it is taken
+  useEffect(() => {
+    const keys = (e: globalThis.KeyboardEvent) => {
+      const el = panel.current;
+      if (!el) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (!el.querySelector('.po-help[aria-expanded="true"]')) dismissQuickJump(); // the "i" panel closes first
+        return;
+      }
+      if (e.key !== 'Tab' || (e.target as Element).closest?.('.po')) return;
+      e.preventDefault();
+      const stops = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      const next = stops.indexOf(document.activeElement as HTMLElement) + (e.shiftKey ? -1 : 1);
+      stops[(next + stops.length) % stops.length]?.focus();
+    };
+    const away = (e: PointerEvent) => {
+      const t = e.target as Element;
+      if (panel.current?.contains(t) || t.closest('.tb-ask,.po')) return; // the toolbar button toggles by itself
+      if (t.classList.contains('st-ov')) e.preventDefault(); // one press closes the bar, not the stock sheet with it
+      closeQuickJump();
+    };
+    document.addEventListener('keydown', keys, true);
+    document.addEventListener('pointerdown', away, true);
+    return () => {
+      document.removeEventListener('keydown', keys, true);
+      document.removeEventListener('pointerdown', away, true);
+    };
+  }, []);
+
+  const queue = async (ticker: string) => {
+    setSaid(`Adding ${ticker} to Buy Next.`);
+    const result = await buyNext.add({ ticker, amount: null, currency: null });
+    setSaid(result.ok ? `${ticker} is in your Buy Next queue.` : (result.fieldErrors?.ticker ?? result.message));
+  };
+
   const go = (item: JumpItem) => {
-    closeQuickJump();
-    if (item.ticker) {
-      if (item.name) seedName(item.ticker, item.name);
-      return open(item.ticker, opener);
+    if (item.ask) {
+      setQuery(item.ask);
+      input.current?.focus({ preventScroll: true });
+      return ask(item.ask, askContext(positions.items, watchlist.items, item.ticker ?? openStock, pathname));
     }
+    if (item.ticker && item.name) seedName(item.ticker, item.name);
+    if (item.ticker && item.act === 'queue') return void queue(item.ticker);
+    closeQuickJump();
+    if (item.ticker && item.act === 'add') return positionDialog.open({ ticker: item.ticker, opener });
+    if (item.ticker) return open(item.ticker, opener);
     if (!item.section) return;
     navigate(sectionPath(item.section, pathname));
     if (item.section === 'brief' || item.section === 'earnings') showTab(`nl-tab-${item.section}`);
   };
 
   const keys = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing || e.key === 'Escape') return;
     const out = jumpKey(active, e.key, items.length);
     if (out.consume) e.preventDefault();
     if (out.pick !== null) go(items[out.pick]);
     else setAt(out.active);
   };
 
-  return (
-    <Dialog titleId="qj-title" title="Jump to" opener={opener} onClose={closeQuickJump}>
-      <div className="qj">
-        <input className="qj-in" data-autofocus type="text" role="combobox" aria-label="Search holdings, stocks and sections" aria-autocomplete="list" aria-expanded={items.length > 0}
-          aria-controls="qj-list" aria-activedescendant={active >= 0 ? `qj-o${active}` : undefined} value={query} maxLength={SEARCH_MAX} autoComplete="off" spellCheck={false}
-          placeholder="Ticker, company or page" onChange={(e) => { setQuery(e.target.value); setAt(0); }} onKeyDown={keys} />
-        <ul id="qj-list" className="qj-list" role="listbox" aria-label="Results">
+  const type = (value: string) => {
+    setQuery(value);
+    setAt(0);
+    setSaid('');
+    if (entry) reset();
+  };
+
+  return createPortal(
+    <div ref={panel} className="qj qj-panel dock-tray" role="dialog" aria-modal="true" aria-labelledby="qj-title" data-kb={keyboard.open || undefined} style={{ '--kb': `${keyboard.covered}px` } as CSSProperties}>
+      <h2 id="qj-title" className="sr">Ask AI or search</h2>
+      <div className="qj-bar">
+        <Icon name="search" />
+        <input ref={input} className="qj-in" type="text" role="combobox" aria-label="Ask a question, or search stocks and pages" aria-autocomplete="list" aria-expanded={items.length > 0}
+          aria-controls="qj-list" aria-activedescendant={active >= 0 ? `qj-o${active}` : undefined} value={query} maxLength={QUESTION_MAX} autoComplete="off" spellCheck={false}
+          enterKeyHint="go" placeholder="Ask, or type a ticker" onChange={(e) => type(e.target.value)} onKeyDown={keys} />
+        <button type="button" className="qj-x" aria-label="Close" onClick={dismissQuickJump}><Icon name="close" /></button>
+      </div>
+      <div className="qj-body">
+        {entry && <AskPreview entry={entry} onRetry={() => void retry()} />}
+        <ul id="qj-list" className="qj-list" role="listbox" aria-label="Results" hidden={!!entry}>
           {items.map((item, i) => (
             <li key={item.key} id={`qj-o${i}`} className="qj-opt" role="option" aria-selected={i === active} onMouseDown={(e) => e.preventDefault()}
               onPointerMove={(e) => e.pointerType === 'mouse' && i !== active && setAt(i)} onClick={() => go(item)}>
@@ -74,9 +152,12 @@ const Panel = ({ opener }: { opener: HTMLElement | null }) => {
             </li>
           ))}
         </ul>
-        <p className="qj-info" role="status">{status}</p>
+        <p className="qj-info" role="status">{said}</p>
+        <p className={entry ? 'sr' : 'qj-info'} role="status">{status}</p>
       </div>
-    </Dialog>
+      <p className="qj-foot">AI-generated, can be wrong.<AskInfo /></p>
+    </div>,
+    document.body,
   );
 };
 
@@ -93,12 +174,12 @@ export const QuickJump = () => {
       e.preventDefault();
       if (e.repeat) return;
       const focused = document.activeElement;
-      if (ours) closeQuickJump();
+      if (ours) dismissQuickJump();
       else openQuickJump(focused instanceof HTMLElement && focused !== document.body ? focused : null);
     };
     document.addEventListener('keydown', keys);
     return () => document.removeEventListener('keydown', keys);
   }, []);
 
-  return state && <Panel opener={state.opener} />;
+  return state && <Panel key={state.prefill ?? ''} opener={state.opener} prefill={state.prefill} />;
 };

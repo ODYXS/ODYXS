@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Quote } from '../src/lib/apiTypes';
 import { convert as fx, formatMoney } from '../src/lib/currency';
 import { STOCK_RANGES } from '../src/lib/prefs';
-import { askPath, axisLabels, chartSpan, parsePrice, pointLabel, rangePct, scrubAt, shownPrice, targetPill, targetState, tickText, volumeMultiple, withLatest, withoutDetail, zoneLabel } from '../src/features/stock/stockMath';
+import { askQuestion, axisLabels, chartSpan, parsePrice, pointLabel, rangePct, scrubAt, shownPrice, targetPill, targetState, tickText, volumeMultiple, withLatest, withoutDetail, zoneLabel } from '../src/features/stock/stockMath';
 import type { ChartPoint } from '../src/features/stock/stockMath';
 
 const convert = (amount: number, from: string, to = 'EUR') => fx(amount, from, to, { EUR: 1, USD: 1.25, JPY: 160 });
@@ -148,6 +148,7 @@ describe('withoutDetail', () => {
   });
 });
 
-it('askPath carries the question in ?ask=', () => {
-  expect(new URL(askPath('MC.PA'), 'http://x').searchParams.get('ask')).toMatch(/MC\.PA/);
+it('askQuestion names the ticker and fits the server limit', () => {
+  expect(askQuestion('MC.PA')).toMatch(/MC\.PA.*\?$/);
+  expect(askQuestion('MC.PA').length).toBeLessThanOrEqual(500);
 });

@@ -1,6 +1,6 @@
 /* ODYXS Discover page (/): compact headline, the three-step loop with a static preview in each card, one line of facts, and the identity
    block. Tokens only. Phone first: one column, >= 16px gutter, every grid child has min-width:0, nothing scrolls sideways at 360px.
-   768-1024px: two columns, the third step spanning both with its preview beside its text. From 1025px: three columns.
+   768-1024px: two columns, the third step centred under them at the same width. From 1025px: three columns.
    Hover only under (hover:hover). Nothing runs at rest; the shell's reduced-motion rule covers the rest. */
 
 .dc{width:var(--page-w);margin-inline:auto;padding-bottom:var(--sp-6);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sec-gap)}
@@ -16,7 +16,7 @@
 .dc .dc-card{width:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;grid-template-areas:"head" "pv" "act";align-items:stretch;
   gap:var(--sp-4);padding:var(--card-pad)}
 .dc-head{grid-area:head;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;align-content:start;gap:var(--sp-2) var(--sp-3)}
-.dc-num{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-weight:var(--w-semibold);background:var(--card);box-shadow:0 0 0 var(--bw) color-mix(in oklab,var(--accent) 75%,transparent)}
+.dc-num{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-weight:var(--w-semibold);background:var(--card);box-shadow:0 0 0 var(--bw) var(--hair)}
 .dc-head h2{margin:0;font-size:var(--fs-h3);line-height:1.25;font-weight:var(--w-semibold);letter-spacing:-.02em}
 .dc-head p{grid-column:1/-1;margin:0;color:var(--muted);font-size:.95rem;line-height:1.5}
 
@@ -40,8 +40,6 @@
 .dc-news li{display:grid}
 .dc-news b{font-weight:var(--w-semibold)}
 .dc-news span{color:var(--muted)}
-.dc-pv .dc-ask{padding:var(--sp-2) var(--sp-3);border-radius:var(--r-pill);box-shadow:0 0 0 var(--bw) var(--hair);color:var(--muted)}
-.dc-ask b{color:var(--ink);font-weight:var(--w-semibold);margin-right:var(--sp-1)}
 
 /* the main link is the card's stretched link: its ::after covers the whole card, so the card is the click target (no transform on the link,
    or the cover would shrink to it). The second link sits above the cover. The card shows the focus ring and lifts under a real hover. */
@@ -62,11 +60,11 @@
 
 @media (min-width:768px){
   .dc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .dc .dc-card:last-child{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr;grid-template-areas:"head pv" "act pv";column-gap:var(--sp-5)}
+  .dc .dc-card:last-child{grid-column:1/-1;justify-self:center;width:calc((100% - var(--sec-gap)) / 2)}
 }
 @media (min-width:1025px){
   .dc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .dc .dc-card:last-child{grid-column:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;grid-template-areas:"head" "pv" "act"}
+  .dc .dc-card:last-child{grid-column:auto;width:100%}
 }
 
 /* identity block: portrait on top (phones, 16:10) or on the left (700px and up, square), never collapsed, the full page column.

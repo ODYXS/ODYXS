@@ -1,4 +1,4 @@
-// POST /api/ask { question, tickers? } -> { answer, provider, disclaimer }. Same-origin only, strict per-IP limit, nothing cached or stored.
+// POST /api/ask { question, tickers?, stock?, page? } -> { answer, provider, disclaimer }. Same-origin only, strict per-IP limit, nothing cached or stored.
 // The answer is grounded in the headlines of today's brief (the ODYXS bot's, else the cached RSS one), read here: news text from the client is never accepted.
 // Every error carries a fixed message: never a key, an upstream body or an upstream URL.
 import type { Brief } from '../../src/lib/apiTypes';

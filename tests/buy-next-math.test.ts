@@ -25,7 +25,7 @@ describe('calendar', () => {
   const earnings = [
     { symbol: 'AAPL', date: '2027-02-04' }, { symbol: 'AAPL', date: '2027-05-04' }, { symbol: 'NVDA', date: '2027-01-31' },
     { symbol: 'TSLA', date: '2027-02-02' }, { symbol: 'MSFT', date: '2027-02-04' },
-  ];
+  ].map((e) => ({ ...e, epsEstimate: null }));
   const list = calendarEntries({ now, earnings, tickers: ['aapl', 'NVDA', 'MSFT'], contribution: 'due' });
   it('merges, sorts, keeps same-day entries, drops past and foreign ones', () => {
     expect(parisDay(now)).toBe('2027-02-01');

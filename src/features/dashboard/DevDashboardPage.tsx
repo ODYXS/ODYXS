@@ -2,6 +2,7 @@
 // ?nomigration (or ?nomigration=8) shows the page as before the migrations have run. Tree-shaken from production.
 import { useState } from 'react';
 import { Select } from '../../components/Select';
+import { Toolbar } from '../dock/Toolbar';
 import { DevPortfolioProvider } from '../portfolio/DevPortfolioProvider';
 import { DashboardView } from './DashboardView';
 
@@ -28,6 +29,7 @@ export const DevDashboardPage = () => {
         </section>
       </div>
       <DashboardView />
+      <Toolbar member />
     </DevPortfolioProvider>
   );
 };

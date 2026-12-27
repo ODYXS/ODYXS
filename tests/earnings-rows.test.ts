@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { EarningsEvent } from '../src/lib/apiTypes';
 import { countriesToAsk, missingSymbols, readAnswer, readCountries, readCurrencies } from '../src/features/dashboard/data/useNames';
 import { chunk } from '../src/features/dashboard/data/useLiveQuotes';
-import { PAGE_SIZE, countryName, filterEstimate, mergeSameDay, quartersLabel, rowSymbols, visibleEvents } from '../src/features/newsletter/earningsRows';
+import { PAGE_SIZE, countryName, dayHeader, filterEstimate, mergeSameDay, quartersLabel, rowSymbols, timePill, visibleEvents } from '../src/features/newsletter/earningsRows';
 import { groupByDate } from '../src/features/newsletter/newsletterMath';
 
 const ev = (symbol: string, date = '2026-11-30'): EarningsEvent => ({ symbol, date, epsEstimate: null });
@@ -31,6 +31,21 @@ describe('mergeSameDay', () => {
   it('writes the years when they differ, and nothing without a quarter', () => {
     expect(quartersLabel([q('A', 4, 1, '2026-11-30', 2025), q('A', 1, 1)])).toBe('Q4 2025 & Q1 2026');
     expect(quartersLabel([ev('A')])).toBeNull();
+  });
+});
+
+describe('day header and time pill', () => {
+  it('writes "Mon \u00b7 28 Dec", with Today and Tomorrow in place of the weekday', () => {
+    expect(dayHeader('2026-12-30', '2026-12-27')).toBe('Wed \u00b7 30 Dec');
+    expect(dayHeader('2026-12-28', '2026-12-28')).toBe('Today \u00b7 28 Dec');
+    expect(dayHeader('2026-12-28', '2026-12-27')).toBe('Tomorrow \u00b7 28 Dec');
+    expect(dayHeader('2026-02-30', '2026-12-27')).toBe('Date unknown');
+  });
+  it('says BMO, AMC or TBD, and keeps the known time of a merged row', () => {
+    expect(timePill([ev('A')])).toEqual({ text: 'TBD', label: 'Time to be decided' });
+    expect(timePill([{ ...ev('A'), hour: 'bmo' }])).toEqual({ text: 'BMO', label: 'Before market opens' });
+    expect(timePill([ev('A'), { ...ev('A'), hour: 'amc' }]).text).toBe('AMC');
+    expect(timePill([{ ...ev('A'), hour: 'bmo' }, { ...ev('A'), hour: 'amc' }]).text).toBe('BMO / AMC');
   });
 });
 
@@ -110,6 +125,14 @@ describe('readAnswer', () => {
     expect(a.names).toEqual({ AAPL: 'Apple' });
     expect(a.sectors).toEqual({});
     for (const bad of [null, undefined, {}, { names: null, errors: 'x' } as never]) expect(readAnswer(bad, ['AAPL'])).toMatchObject({ names: {}, sectors: {} });
+  });
+});
+
+describe('company name fallback', () => {
+  it('names MODV when the server has no name for it, and lets the server win when it does', () => {
+    expect(readAnswer({ names: {}, sectors: {}, errors: [], asOf: '' }, ['MODV', 'ZZZZ']).names).toEqual({ MODV: 'ModivCare Inc.' });
+    expect(readAnswer({ names: { MODV: 'ModivCare' } }, ['MODV']).names).toEqual({ MODV: 'ModivCare' });
+    expect(readAnswer({ names: {} }, ['AAPL']).names).toEqual({}); // not asked, not added
   });
 });
 

@@ -1,6 +1,7 @@
 // Worker entry for `wrangler deploy` (Cloudflare Workers with static assets). It runs for /api/* (run_worker_first in wrangler.toml) and for
 // any path that matches no static file. API paths map to the same onRequestGet / onRequestPost handler a Pages Function uses; each route lists
-// the methods it allows, any other method is 405 with an Allow header. Other paths get the app shell: 200 for a real page, 404 otherwise.
+// the methods it allows, any other method is 405 with an Allow header. Other paths get the app shell: 200 for a real page, 404 otherwise,
+// with that page's title, description, sharing tags and canonical URL already in the HTML (for readers that run no script).
 // The functions folder still works unchanged as Pages Functions; this file exports no onRequest*, so Pages adds no route for it.
 import * as ask from './api/ask';
 import * as brief from './api/brief';
@@ -21,7 +22,7 @@ import * as stock from './api/stock';
 import * as stressTest from './api/stress-test';
 import { latestBotBrief } from './_lib/botBrief';
 import { errorJson } from './_lib/http';
-import { PAGE_META, pageKey } from '../src/lib/pages';
+import { NOT_FOUND_META, PAGE_META, pageKey, SITE_URL } from '../src/lib/pages';
 import type { Env } from './_lib/types';
 
 type Handler = (context: { request: Request; env: Env }) => Response | Promise<Response>;
@@ -49,15 +50,38 @@ export const ROUTES: Record<string, Route | undefined> = {
   '/api/stock': read(stock.onRequestGet),
 };
 
-// The app shell is asked for as '/', because the assets layer redirects '/index.html' there.
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// Rewrites the head of index.html. Only text from pages.ts goes in: `key` comes from the request and is used only when it is a listed page.
+const withMeta = (html: string, key: string): string => {
+  const known = Object.hasOwn(PAGE_META, key);
+  const { title, description } = known ? PAGE_META[key] : NOT_FOUND_META;
+  const values: Record<string, string> = { description, 'og:title': title, 'og:description': description, 'twitter:title': title, 'twitter:description': description };
+  if (known) values['og:url'] = `${SITE_URL}${key}`;
+  const extra = known ? `<link rel="canonical" href="${escapeHtml(`${SITE_URL}${key}`)}" />` : '<meta name="robots" content="noindex" />';
+  return html
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`)
+    .replace(/(<meta (?:name|property)="([^"]+)" content=")[^"]*/g, (tag, start: string, name: string) => (Object.hasOwn(values, name) ? start + escapeHtml(values[name]) : tag))
+    .replace('</head>', () => `${extra}</head>`);
+};
+
+// The app shell is asked for as '/', because the assets layer redirects '/index.html' there. None of the visitor's headers go with it: a 304
+// would keep another version of the page, and the body has to arrive uncompressed to be rewritten.
 const page = async (request: Request, env: WorkerEnv, pathname: string): Promise<Response> => {
-  const shell = new URL('/', request.url);
-  if (Object.hasOwn(PAGE_META, pageKey(pathname))) return env.ASSETS.fetch(new Request(shell, request));
-  const file = await env.ASSETS.fetch(request);
-  if (file.status !== 404) return file;
-  // no conditional headers here: a 304 has no body to send with the 404
-  const { body, headers } = await env.ASSETS.fetch(new Request(shell, { method: request.method === 'HEAD' ? 'HEAD' : 'GET' }));
-  return new Response(body, { status: 404, headers });
+  const key = pageKey(pathname);
+  const known = Object.hasOwn(PAGE_META, key);
+  if (!known) {
+    const file = await env.ASSETS.fetch(request);
+    if (file.status !== 404) return file;
+  }
+  const head = request.method === 'HEAD';
+  const method = known ? request.method : head ? 'HEAD' : 'GET';
+  const shell = await env.ASSETS.fetch(new Request(new URL('/', request.url), { method }));
+  if (shell.status !== 200) return shell;
+  // these describe the file on disk, not the rewritten page
+  const headers = new Headers(shell.headers);
+  for (const name of ['ETag', 'Content-Length', 'Last-Modified']) headers.delete(name);
+  return new Response(head ? null : withMeta(await shell.text(), key), { status: known ? 200 : 404, headers });
 };
 
 export const route = async (request: Request, env: WorkerEnv): Promise<Response> => {

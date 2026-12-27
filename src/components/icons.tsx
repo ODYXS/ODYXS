@@ -14,14 +14,16 @@ const PATHS = {
   holdings: <><path d="M12 3.5v8.5l6 6a8.5 8.5 0 1 1-6-14.5z" /><path d="M15.5 4.3a8.5 8.5 0 0 1 5 7.7h-5z" /></>,
   info: <path d="M12 11v7M12 6.5h.01" />,
   linkedin: <><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M8 11v5M8 8v.01M12 16v-5M12 13a2.5 2.5 0 0 1 5 0v3" /></>,
-  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   overview: <path d="M4 19V11M9.33 19V5M14.67 19v-6M20 19V8" />,
   pencil: <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />,
   plan: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><path d="M12 12h.01" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   refresh: <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4.5V9H15" />,
+  savings: <path d="M4 19c7-1 11-5 13-12M12.5 8.5 17 6.5l2.5 4.5" />,
+  tools: <><path d="M4 8h7M17 8h3M4 16h3M13 16h7" /><circle cx="14" cy="8" r="2.5" /><circle cx="10" cy="16" r="2.5" /></>,
   trash: <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />,
   search: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></>,
+  user: <><circle cx="12" cy="8.5" r="3.75" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

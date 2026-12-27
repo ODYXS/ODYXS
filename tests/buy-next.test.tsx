@@ -78,8 +78,11 @@ describe('stress test request', () => {
 
   it('takes at most 3 headlines that name the ticker', () => {
     const story = (id: number, tickers: string[]) => ({ id: String(id), group: 'tech', headline: `Head\n${id} ${'x'.repeat(300)}`, what: '', why: '', tickers, sources: [] });
-    const brief = { stories: [story(0, ['AAPL']), ...[1, 2, 3, 4].map((n) => story(n, ['nvda']))] } as unknown as Brief;
-    const heads = headlinesFor(brief, 'NVDA');
+    const now = Date.parse('2027-01-05T12:00:00Z');
+    const brief = { generatedAt: '2027-01-04T13:00:00Z', stories: [story(0, ['AAPL']), ...[1, 2, 3, 4].map((n) => story(n, ['nvda']))] } as unknown as Brief;
+    const heads = headlinesFor(brief, 'NVDA', now);
+    // an older brief (the server keeps one up to 96 h) is not today's news; neither is one without a date
+    for (const generatedAt of ['2027-01-04T11:00:00Z', '2027-01-01T13:00:00Z', '']) expect(headlinesFor({ ...brief, generatedAt }, 'NVDA', now), generatedAt).toEqual([]);
     expect(heads.map((h) => h.slice(0, 6))).toEqual(['Head 1', 'Head 2', 'Head 3']);
     expect(parseStressBody(stressBody(idea, { ...NONE, briefHeadlines: heads }))).not.toBeNull();
     expect(headlinesFor(null, 'NVDA')).toEqual([]);

@@ -1,4 +1,5 @@
-// Proves each public page has its own title and description naming ODYXS, and that sitemap.xml and robots.txt match the page list.
+// Proves each public page has its own title and description naming ODYXS, that index.html holds the tags the Worker rewrites, and that
+// sitemap.xml and robots.txt match the page list.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -18,6 +19,17 @@ describe('page metadata', () => {
   it('treats /newsletter as an old address of /brief', () => {
     expect(pageKey('/Newsletter/')).toBe('/brief');
     expect(PAGE_META).not.toHaveProperty('/newsletter');
+  });
+
+  it('keeps in index.html the home page text the Worker rewrites, and no canonical of its own', () => {
+    const html = file('index.html');
+    const { title, description } = PAGE_META['/'];
+    expect(html).toContain(`<title>${title}</title>`);
+    for (const tag of ['name="description"', 'property="og:description"', 'name="twitter:description"']) expect(html).toContain(`<meta ${tag} content="${description}" />`);
+    for (const tag of ['property="og:title"', 'name="twitter:title"']) expect(html).toContain(`<meta ${tag} content="${title}" />`);
+    expect(html).toContain(`<meta property="og:url" content="${SITE_URL}/" />`);
+    // one canonical per page: the Worker and usePageMeta add it
+    expect(html).not.toContain('rel="canonical"');
   });
 
   it('lists exactly the public pages in the sitemap', () => {

@@ -1,4 +1,4 @@
-// The Stock Deep-Dive view: a panel that slides over from the right, the whole screen on a phone. Header, chart, six market figures, then what the
+// The Stock Deep-Dive view: a panel that slides over from the right, a bottom sheet on a phone. Header, chart, six market figures, then what the
 // rest of the site knows about this stock (StockContext.tsx). Tab stays inside, Escape and the scrim close it, the page behind does not scroll,
 // and the focus goes back to whatever opened it.
 import { useEffect, useMemo, useRef, useState } from 'react';

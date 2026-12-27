@@ -1,4 +1,4 @@
-// The Daily Brief screen shell (/brief): one header row (title, and the slot where the Brief tab puts Refresh and Ask AI) plus the Brief and
+// The Daily Brief screen shell (/brief): one header row (title, and the slot where the Brief tab puts Refresh) plus the Brief and
 // Earnings tabs. The panels come in as nodes, so the real page and the dev page share this frame and only the selected tab's content (and its
 // fetch) is mounted.
 import { createContext, useState } from 'react';

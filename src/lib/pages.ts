@@ -1,5 +1,6 @@
 // The public pages with their title and description. One list for two readers: the browser (app/usePageMeta.ts) and the Worker
-// (functions/entry.ts answers 200 for these paths and 404 for any other). Keep this file free of DOM and Node types.
+// (functions/entry.ts answers 200 for these paths and 404 for any other, and writes these texts into the HTML). Keep this file free of DOM
+// and Node types.
 export const SITE_URL = 'https://financial-hub.zadigcolin76.workers.dev';
 
 export type PageMeta = { title: string; description: string };

@@ -1,4 +1,5 @@
-// Per-route <title>, description, Open Graph / Twitter text and canonical URL. index.html holds the defaults for readers that run no script.
+// Per-route <title>, description, Open Graph / Twitter text and canonical URL after in-app navigation. Readers that run no script get the same
+// from the Worker (functions/entry.ts), which rewrites the defaults in index.html.
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { NOT_FOUND_META, PAGE_META, pageKey, SITE_URL } from '../lib/pages';
@@ -14,9 +15,13 @@ export const usePageMeta = () => {
     document.title = title;
     for (const sel of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']) setContent(sel, description);
     for (const sel of ['meta[property="og:title"]', 'meta[name="twitter:title"]']) setContent(sel, title);
-    // an unknown address has no canonical URL
+    // drop what the Worker or the last page set: an unknown address has no canonical URL and is kept out of search results
     document.querySelector('link[rel="canonical"]')?.remove();
-    if (!known) return;
+    document.querySelector('meta[name="robots"]')?.remove();
+    if (!known) {
+      document.head.append(Object.assign(document.createElement('meta'), { name: 'robots', content: 'noindex' }));
+      return;
+    }
     const url = `${SITE_URL}${key}`;
     setContent('meta[property="og:url"]', url);
     document.head.append(Object.assign(document.createElement('link'), { rel: 'canonical', href: url }));

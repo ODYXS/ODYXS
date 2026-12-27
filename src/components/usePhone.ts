@@ -1,7 +1,7 @@
-// The phone shell (up to 640px, the same step as theme/shell.css) and the on-screen keyboard, read from the browser.
+// The phone shell (under 768px, the same step as theme/shell.css and the sheets of theme/dashboard.css) and the on-screen keyboard, read from the browser.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-const QUERY = '(max-width: 640px)';
+const QUERY = '(max-width: 767.98px)';
 const subscribe = (l: () => void) => {
   const m = matchMedia(QUERY);
   m.addEventListener('change', l);

@@ -63,10 +63,12 @@
 .sv-switch{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:var(--sp-1) var(--sp-3);padding-inline:var(--sp-3)}
 .sv-switch label{font-size:.9rem;font-weight:var(--w-semibold);cursor:pointer}
 .sv-switch .dash-note-sm{grid-column:2;margin:0}
-/* under the tiles: two small figures, then one or two plain sentences */
+/* under the tiles: one or two plain sentences, then the two small figures behind "Details" */
 .sv-pea{display:grid;gap:var(--sp-2);min-width:0}
 .sv-pea p{margin:0}
+.sv-pea .hold-more{justify-self:start}
 .sv-facts{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2) var(--sp-4);padding-inline:var(--sp-3)}
+.sv-facts[hidden]{display:none}
 .sv-facts>div{min-width:0}
 .sv-facts dt{color:var(--muted);font-size:.78rem}
 .sv-facts dd{margin:0;font-weight:var(--w-semibold);overflow-wrap:anywhere}

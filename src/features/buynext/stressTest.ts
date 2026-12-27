@@ -41,8 +41,9 @@ export const metricsOf = (detail: StockDetail | null, points: HistoryPoint[], to
   };
 };
 
-export const headlinesFor = (brief: Brief | null, ticker: string): string[] =>
-  (brief?.stories ?? [])
+// /api/brief can answer with a brief up to 96 h old (holidays): only one of the last 24 h counts as today's news
+export const headlinesFor = (brief: Brief | null, ticker: string, now = Date.now()): string[] =>
+  (brief && now - Date.parse(brief.generatedAt) <= DAY ? brief.stories : [])
     .filter((s) => s.tickers.some((t) => t.toUpperCase() === ticker))
     .map((s) => s.headline.replace(/[\p{Cc}\u2028\u2029]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, HEADLINE_MAX))
     .filter(Boolean)

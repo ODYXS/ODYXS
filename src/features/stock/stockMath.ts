@@ -172,6 +172,6 @@ export const withoutDetail = (symbol: string, answer: QuotesResponse | null): De
   };
 };
 
-// the Brief page reads ?ask= into its Ask field
-export const askPath = (ticker: string): string => `/brief?ask=${encodeURIComponent(`What is moving ${ticker}, and what should I keep an eye on?`)}`;
+// what "Ask AI about <ticker>" asks, in the sheet and in the search bar
+export const askQuestion = (ticker: string): string => `What is moving ${ticker}, and what should I keep an eye on?`;
 

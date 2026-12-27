@@ -1,5 +1,6 @@
 // GET /api/brief -> Brief (see src/lib/apiTypes.ts), public, no user data: the ODYXS bot's newest brief of the last 24 h, formatted when it was
-// published, so no visitor waits for an AI. Without one, the RSS brief: stored about 3 h, 502 only when every source failed and nothing is buffered.
+// published, so no visitor waits for an AI. Without one, the RSS brief: stored about 3 h. When that has no story or fails, the bot's newest brief of
+// the last 96 h, under its own date; 502 only when there is none of these.
 // POST /api/brief { text, title? } -> { ok, mode, brief }: publishes the bot's text. Two doors: the owner's Supabase session (stored in grok_briefs
 // with that same token, so row level security decides again) and, when BRIEF_INGEST_TOKEN is set, the bot itself (stored in KV).
 // Every error carries a fixed message: never a token, a key, an upstream body or an upstream URL.
@@ -8,7 +9,7 @@ import type { GrokPayload } from '../../src/features/newsletter/grokBrief';
 import { isOwner } from '../../src/features/newsletter/grokData';
 import type { Brief, PublishBriefResponse } from '../../src/lib/apiTypes';
 import { isPlainObject, onlyKeys } from '../_lib/ask';
-import { briefFromRow, formatRow, isIngestToken, latestBotBrief, saveToKv, saveToSupabase } from '../_lib/botBrief';
+import { briefFromRow, formatRow, isIngestToken, KEPT_HOURS, latestBotBrief, saveToKv, saveToSupabase } from '../_lib/botBrief';
 import { getBrief } from '../_lib/brief';
 import { errorJson, json } from '../_lib/http';
 import { crossOrigin, readJsonBody } from '../_lib/postBody';
@@ -24,7 +25,12 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   if (limited) return limited;
   try {
     // never kept by the browser: a brief that was just published or deleted must show on the next load
-    return json((await latestBotBrief(env)) ?? (await getBrief(env)), 0);
+    const bot = await latestBotBrief(env);
+    if (bot) return json(bot, 0);
+    const feed = await getBrief(env).catch(() => null);
+    // holidays: the bot's dated brief says more than an empty or failed feed
+    const brief = feed?.stories.length ? feed : ((await latestBotBrief(env, KEPT_HOURS)) ?? feed);
+    return brief ? json(brief, 0) : errorJson(502, 'brief unavailable');
   } catch {
     return errorJson(502, 'brief unavailable');
   }

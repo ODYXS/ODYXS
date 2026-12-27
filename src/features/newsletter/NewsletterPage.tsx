@@ -55,16 +55,16 @@ const BriefTab = () => {
 };
 
 const EarningsTab = () => {
-  const { signedIn, positions, watchlist } = usePortfolio();
+  const { signedIn, positions, watchlist, buyNext } = usePortfolio();
   const [pref, setPref] = useState<EarningsScope | null>(null); // null = not chosen yet: follow the default
   const [win, setWin] = useState<EarningsWindow>('two-weeks');
 
-  const { us } = useMemo(() => earningsTickers([...positions.items, ...watchlist.items].map((i) => i.ticker)), [positions.items, watchlist.items]);
+  const { us } = useMemo(() => earningsTickers([...positions.items, ...watchlist.items, ...buyNext.items].map((i) => i.ticker)), [positions.items, watchlist.items, buyNext.items]);
   const canFilterMine = signedIn && us.length > 0;
   const scope: EarningsScope = canFilterMine && pref !== 'market' ? 'mine' : 'market';
   const symbols = useMemo(() => us.slice(0, MAX_SYMBOLS), [us]);
   const { from, to } = useMemo(() => windowRange(win), [win]);
-  const ready = positions.status !== 'loading' && watchlist.status !== 'loading'; // know the tickers before the first request
+  const ready = [positions, watchlist, buyNext].every((l) => l.status !== 'loading'); // know the tickers before the first request
   const { status, data, retry } = useEarnings({ scope, symbols, from, to, enabled: ready });
   const mine = useMemo(() => new Set(us), [us]);
   const [visible, setVisible] = useState<string[]>([]); // tickers on screen: names, sectors and countries are asked only for these

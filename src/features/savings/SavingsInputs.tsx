@@ -1,8 +1,7 @@
-// The inputs card: account type (Standard or PEA), currency, index name (or the PEA fund list), amounts, horizon, assumed return and compounding
-// frequency. Amounts are typed in the active currency (no conversion; a PEA is always euro). Field errors come from validateInputs and sit under
+// The inputs card: account type (Standard or PEA), index name (or the PEA fund list), amounts, horizon, assumed return and compounding
+// frequency. Amounts are typed in the display currency, chosen in the Tools dock (no conversion; a PEA is always euro). Field errors come from validateInputs and sit under
 // each field with aria-invalid and aria-describedby.
 import type { ReactNode } from 'react';
-import { CurrencyPager } from '../../components/CurrencyPager';
 import { PopoverHelp } from '../../components/Popover';
 import { Select } from '../../components/Select';
 import type { Frequency } from '../../lib/compound';
@@ -126,10 +125,6 @@ export const SavingsInputs = ({ draft, errors, onChange, funds, priceStatus, sum
           </>
         ) : (
           <>
-            <div className="dash-field">
-              <span className="dash-lab">Currency</span>
-              <CurrencyPager />
-            </div>
             <div className="dash-field">
               <Select label="Index" value={draft.preset} options={PRESET_OPTIONS} onValueChange={(preset) => onChange({ preset })} />
             </div>

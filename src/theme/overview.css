@@ -1,11 +1,4 @@
-/* Overview extras: the money calendar, the monthly recap and the look-through line. Tokens only; nothing animates. */
-
-.cal{margin:0;padding:0;list-style:none}
-.cal li{display:grid;grid-template-columns:3.6rem minmax(0,1fr) auto;align-items:baseline;gap:var(--sp-3);padding-block:var(--sp-2);border-top:var(--bw) solid var(--hair)}
-.cal li:first-child{border-top:0;padding-top:0}
-.cal li:last-child{padding-bottom:0}
-.cal time{font-weight:var(--w-semibold);white-space:nowrap}
-.cal .dash-muted{white-space:nowrap}
+/* Overview extras: the monthly recap and the look-through line (the money calendar uses the entries of earnings.css). Tokens only; nothing animates. */
 
 .wrap{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:var(--sp-3) var(--sp-4)}
 .wrap dt{color:var(--muted);font-size:.82rem}

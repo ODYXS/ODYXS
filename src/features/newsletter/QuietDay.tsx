@@ -5,7 +5,9 @@ import { Link } from 'react-router-dom';
 import type { EarningsEvent } from '../../lib/apiTypes';
 import { localToday } from '../dashboard/dashboardMath';
 import { TickerLink } from '../stock/TickerLink';
-import { earningsTickers, formatDay, hourPill, nextReports } from './newsletterMath';
+import '../../theme/earnings.css';
+import { timePill } from './earningsRows';
+import { earningsTickers, formatDay, nextReports } from './newsletterMath';
 import type { FeedStatus } from './useBrief';
 import { useEarnings } from './useEarnings';
 
@@ -24,13 +26,16 @@ export const NextEarnings = ({ status, events }: { status: FeedStatus | 'unconfi
         : next.length === 0 ? <p className="dash-empty-line">None of your US tickers reports in the next {DAYS} days.</p>
         : (
           <ul>
-            {next.map((e) => (
-              <li key={e.symbol}>
-                <TickerLink ticker={e.symbol} />
-                <span>{formatDay(e.date, today)}</span>
-                <span className="dash-muted">{hourPill(e.hour)}</span>
-              </li>
-            ))}
+            {next.map((e) => {
+              const time = timePill([e]);
+              return (
+                <li key={e.symbol}>
+                  <TickerLink ticker={e.symbol} />
+                  <span>{formatDay(e.date, today)}</span>
+                  <span className="nl-when" title={time.label}><span aria-hidden="true">{time.text}</span><span className="sr">{time.label}</span></span>
+                </li>
+              );
+            })}
           </ul>
         )}
     </section>

@@ -1,8 +1,9 @@
 /* ODYXS token overrides, loaded after the kit (src/kit/design.css). Tokens only: midnight navy Night room, salmon accent,
    gain / loss colours and the site-layer tokens (page column, card padding, the curve and spacing systems). White text on --accent-fill is 4.98:1; ratios for the rest are in the report. */
 html.rh{
-  /* z-index scale from the kit's tokens.css (design.css does not define it): shell.css uses --z-bar, --z-skip and --z-under */
-  --z-under:-1;--z-low:1;--z-rim:2;--z-content:3;--z-lifted:20;--z-shell:29;--z-bar:30;--z-dialog:60;--z-skip:70;
+  /* z-index scale from the kit's tokens.css (design.css does not define it): shell.css uses --z-bar, --z-skip and --z-under,
+     dock.css --z-dock (the kit's Revision Hub value) and --z-tray, right above it */
+  --z-under:-1;--z-low:1;--z-rim:2;--z-content:3;--z-lifted:20;--z-shell:29;--z-bar:30;--z-dock:45;--z-tray:46;--z-dialog:60;--z-skip:70;
   --rh-accent:#e8946f;
   --accent-fill:#b4532f;   /* terracotta under white text */
   --page-w:min(1120px,100% - 32px);   /* the one page column: top bar, every page, footer */
@@ -22,11 +23,12 @@ html.rh{
   --dock-pad:5px;
   --bar-top:12px;--bar-h:56px;        /* the fixed top bar */
   --fs-h2:1.2rem;--fs-h3:1.15rem;     /* section heading, card or dialog title (the page h1 is the kit's .display) */
+  --scroll-thumb:color-mix(in oklab,var(--ink) 24%,transparent);--scroll-thumb-hi:color-mix(in oklab,var(--ink) 44%,transparent);
   --gain-bg:color-mix(in oklab,var(--gain) 16%,transparent);
   --loss-bg:color-mix(in oklab,var(--loss) 16%,transparent);
 }
 @media (min-width:700px){html.rh{--card-pad-x:var(--sp-5);--sec-gap:var(--sp-5)}}
-@media (max-width:640px){html.rh{--bar-top:8px;--bar-h:52px}}
+@media (max-width:767.98px){html.rh{--bar-top:8px;--bar-h:52px}}
 html.rh[data-mood="night"]{
   --rh-room:#0b1324;--rh-muted:#abb7ce;--solid:#141d34;
   --gain:#4ade80;--loss:#ff6b81;   /* pink-red: apart from the orange accent */

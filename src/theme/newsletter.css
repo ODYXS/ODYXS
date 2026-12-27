@@ -1,4 +1,4 @@
-/* ODYXS Daily Brief: header row, tabs, takeaways, portfolio strip, stories, the direct brief, raw sources, Ask AI and the owner's dialog (earnings rows are in earnings.css). Builds on dashboard.css (cards, radio pills, badges,
+/* ODYXS Daily Brief: header row, tabs, takeaways, portfolio strip, stories, the direct brief, raw sources, the owner's dialog (earnings rows are in earnings.css). Builds on dashboard.css (cards, radio pills, badges,
    states). Tokens only. Phone first: >= 16px gutter from .dash, every grid child has min-width:0, rows stack under 600px, nothing scrolls
    sideways at 360px. Hover only under (hover:hover). Nothing runs at rest; the shell's reduced-motion rule covers the rest. */
 
@@ -7,13 +7,13 @@
 .nl-actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--sp-2);min-width:0}
 html.rh .nl-actions .nl-icon{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;min-height:44px;padding:0}
 .nl-icon svg{width:var(--ic-md);height:var(--ic-md);fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-@media (max-width:719px){.nl-top:has(.xs.is-open) :is(h1,.nl-icon,.po-help){visibility:hidden}}   /* the open field sits over them: no text behind the glass */
 .nl .nl-tabs{width:min(100%,var(--dock-max));justify-self:center}   /* Brief / Earnings: equal segments, centred under the title */
-.nl-panel{display:grid;align-content:start;min-width:0;min-height:100svh}   /* a screen tall while loading too: the footer never jumps */
+.nl-panel{display:grid;align-content:start;min-width:0}
+.nl-panel:has([aria-busy="true"]){min-height:100svh}   /* a screen tall while loading, so the footer never jumps; not after: an error or a quiet day would leave a blank stretch */
 .nl-panel[hidden]{display:none}
 .nl-notes{margin:0}
 .nl-hint{margin:0;font-size:.86rem}
-.nl-hint a{color:var(--ink)}
+.nl-hint a{display:inline-flex;align-items:center;min-height:36px;color:var(--ink)}
 .nl-controls{display:grid;gap:var(--sp-4)}
 .nl-controls>*{min-width:0}
 
@@ -57,7 +57,6 @@ html.rh .nl-actions .nl-icon{display:inline-grid;place-items:center;flex:none;wi
 .bf-next ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--sp-2)}
 .bf-next li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3);font-size:.92rem}
 .bf-end{margin:0;padding-inline:var(--sp-2);text-align:center;font-size:.82rem}
-.bf-ask{scroll-margin-top:calc(var(--sp-6) * 3)}
 .bf-raw summary{min-height:44px;display:flex;align-items:center;font-weight:var(--w-semibold);cursor:pointer}
 .bf-raw ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--sp-3)}
 .bf-raw li{display:grid;gap:var(--sp-1);min-width:0;overflow-wrap:anywhere;font-size:.92rem}
@@ -77,28 +76,7 @@ html.rh .nl-actions .nl-icon{display:inline-grid;place-items:center;flex:none;wi
 .nl-link svg{width:var(--ic-sm);height:var(--ic-sm);flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media (hover:hover){.nl-link:hover{color:var(--accent)}}
 
-/* Ask AI answer area: one hairline panel, one row per question; only the height morphs. */
-.nl-demo{container-type:inline-size;display:grid;gap:var(--sp-3)}
-.nl-demo-h{margin:0;font-size:1.05rem;font-weight:var(--w-semibold);letter-spacing:-.01em}   /* the same as .bf-title: a title inside a panel */
 .nl-demo-note{margin:0;font-size:.86rem}
-/* the answers are hairline rows of the one panel, not cards inside it */
-.nl-xc-row{display:flex;flex-direction:column}
-.nl-xc-row .xc{--xc-r:0;background:none;box-shadow:none;border-top:var(--bw) solid var(--hair)}
-.nl-xc-row .xc-head,.nl-xc-row .xc-body{padding-inline:var(--sp-1)}
-.nl-xc-skel{display:grid;gap:var(--sp-2);margin-bottom:var(--sp-3)}
-.nl-xc-skel i{display:block;height:var(--sp-3);border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 11%,transparent)}
-.nl-xc-skel i:nth-child(1){width:70%}
-.nl-xc-skel i:nth-child(2){width:95%}
-.nl-xc-skel i:nth-child(3){width:50%}
-.nl-xc-note{margin:0;font-size:.86rem}
-@media (prefers-reduced-motion:no-preference){
-  .nl-xc-skel i{background:linear-gradient(90deg,var(--vt-skel) 0%,var(--vt-sheen) 50%,var(--vt-skel) 100%) 0 0/200% 100%;animation:dash-shimmer 1.6s linear infinite}
-}
-/* an answer: the question in full, then plain-text paragraphs, then the disclaimer */
-.nl-ask-q{margin:0 0 var(--sp-3);font-size:.86rem}
-.nl-ask-a{display:grid;gap:var(--sp-2);margin-bottom:var(--sp-3)}
-.nl-ask-a p{margin:0;font-size:.95rem;line-height:1.55}
-.nl-ask-err{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3)}
 
 /* the owner's preview of the pasted text: one column on phones, two from 640px of panel width (an odd last tile fills its row). Plain text only. */
 .nl-grok-h{margin:0;font-size:1.05rem;font-weight:var(--w-semibold);letter-spacing:-.01em;overflow-wrap:anywhere}

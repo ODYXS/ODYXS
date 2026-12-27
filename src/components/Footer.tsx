@@ -1,16 +1,18 @@
-// Site footer, full-bleed on the page's bottom edge. Phones: two centred rows (brand line, then the Legal and Cookies pills). Wider: one calm line.
-// "Cookies" reopens the consent panel. Hosting, copyright and the full disclaimer live on /legal. Styles: theme/footer.css.
+// Site footer: one compact glass pill centred on the page, level with the floating toolbar's two sides. Phones: two centred rows.
+// "Cookies" reopens the consent panel. Hosting, copyright and the disclaimer live on /legal. Styles: theme/footer.css.
 import { Link } from 'react-router-dom';
 import { openConsentPreferences } from '../features/cookies/consentStore';
 import '../theme/footer.css';
+import { Logo } from './Logo';
 
 export const Footer = () => (
   <footer className="foot">
-    <div className="foot-in">
-      <p className="foot-brand"><Link to="/" viewTransition aria-label="ODYXS, home">ODYXS</Link> · Informational only</p>
+    <div className="foot-in lg">
+      <Link className="foot-brand" to="/" viewTransition aria-label="ODYXS, home"><Logo />ODYXS</Link>
       <nav className="foot-links" aria-label="Legal">
-        <Link to="/legal" viewTransition aria-label="Legal notice" className="foot-pill">Legal</Link>
-        <button type="button" className="foot-pill" onClick={openConsentPreferences}>Cookies</button>
+        <Link to="/legal" viewTransition>Legal</Link>
+        <span aria-hidden="true">·</span>
+        <button type="button" onClick={openConsentPreferences}>Cookies</button>
       </nav>
     </div>
   </footer>

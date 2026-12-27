@@ -66,6 +66,7 @@ export type DigestResponse = { cards: DigestCard[]; sources: DigestSource[]; asO
 
 // /api/brief: the last 24 h of news as short stories. mode 'rules' = no AI rewrite: headlines and summaries are the publishers' own and `why` is
 // general context for that kind of news. On a quiet day stories can be empty and takeaways can be fewer than 3. All text is plain text.
+// A bot brief can be up to 96 h old (holidays, when the RSS brief is empty too): generatedAt says so and the page must show that date.
 export type BriefGroup = 'macro' | 'tech' | 'markets';
 
 export type BriefStory = {

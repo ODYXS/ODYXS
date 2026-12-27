@@ -107,10 +107,6 @@ const HOURS: Record<EarningsHour, string> = { bmo: 'Before market opens', amc: '
 
 export const hourLabel = (hour: string | undefined): string => (hour && HOUR_CODES.includes(hour) ? HOURS[hour as EarningsHour] : 'TBD');
 
-// The short form, for the pill of an earnings row.
-const PILLS: Record<EarningsHour, string> = { bmo: 'Before open', amc: 'After close', dmh: 'Market hours' };
-export const hourPill = (hour: string | undefined): string => (hour && HOUR_CODES.includes(hour) ? PILLS[hour as EarningsHour] : 'Time not set');
-
 // The next report of each company from today on, soonest first.
 export const nextReports = (events: readonly EarningsEvent[], today: string, max = 3): EarningsEvent[] => {
   const seen = new Set<string>();

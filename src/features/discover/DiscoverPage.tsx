@@ -69,7 +69,7 @@ const STEPS: Step[] = [
   },
   {
     title: 'Understand what moves markets',
-    copy: 'A 24h brief written by AI from linked sources, an Earnings calendar and Ask AI.',
+    copy: 'A 24h brief written by AI from linked sources, an Earnings calendar and Ask AI from the search bar.',
     to: '/brief',
     cta: 'Read the Daily Brief',
     preview: (
@@ -79,7 +79,6 @@ const STEPS: Step[] = [
           <li><b>Chipmaker lifts its outlook</b><span>Tech holdings may move with it.</span></li>
         </ul>
         <Rows rows={[['Earnings, Thursday', 'Example Corp, Q3']]} />
-        <p className="dc-ask"><b>Ask AI</b> What does this mean for me?</p>
       </Preview>
     ),
   },

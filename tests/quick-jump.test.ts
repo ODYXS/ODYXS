@@ -1,23 +1,63 @@
-// The quick jump's ranking, keys and paths. Run: npx vitest run tests/quick-jump.test.ts
+// The Ask AI and search bar's rows, ranking, keys and paths. Run: npx vitest run tests/quick-jump.test.ts
 import { describe, expect, it } from 'vitest';
-import { isJumpKey, jumpItems, jumpKey, sectionPath } from '../src/features/search/searchMath';
+import { closeQuickJump, dismissQuickJump, openQuickJump } from '../src/features/search/quickJumpStore';
+import { isJumpKey, isQuestion, jumpItems, jumpKey, sectionPath } from '../src/features/search/searchMath';
 
-const base = { held: ['AAPL', 'MC.PA', 'AAPL'], watched: ['NVDA', 'AAPL'], names: { AAPL: 'Apple Inc.', 'MC.PA': 'LVMH Moet Hennessy', NVDA: 'NVIDIA' }, found: [] };
+const base = { held: ['AAPL', 'MC.PA', 'AAPL'], watched: ['NVDA', 'AAPL'], names: { AAPL: 'Apple Inc.', 'MC.PA': 'LVMH Moet Hennessy', NVDA: 'NVIDIA' }, found: [], member: true, canQueue: true, searching: false };
 const titles = (query: string, extra: Partial<Parameters<typeof jumpItems>[0]> = {}) => jumpItems({ ...base, ...extra, query }).map((i) => i.title);
 
 describe('jump results', () => {
-  it('lists holdings, then watchlist, then sections at rest, each ticker once', () => {
-    expect(titles('')).toEqual(['AAPL', 'MC.PA', 'NVDA', 'Overview', 'Holdings', 'My Plan', 'Watchlist', 'Daily Brief', 'Earnings', 'Savings']);
+  const actions = (t: string) => [`Open ${t} Deep-Dive`, `Queue ${t} in Buy Next`, `+ Add ${t} position`, `Ask AI about ${t}`];
+  const found = [{ symbol: 'NVDA', name: 'NVIDIA', exchange: 'NASDAQ', type: 'Equity' as const, region: 'US' as const }, { symbol: 'NVO', name: 'Novo', exchange: 'NYSE', type: 'Equity' as const, region: 'US' as const }];
+
+  it('lists holdings, then watchlist, then sections and starter questions at rest, each ticker once', () => {
+    expect(titles('').slice(0, 10)).toEqual(['AAPL', 'MC.PA', 'NVDA', 'Overview', 'Holdings', 'My Plan', 'Watchlist', 'Daily Brief', 'Earnings', 'Savings']);
+    expect(jumpItems({ ...base, query: '' }).slice(10).map((i) => i.meta)).toEqual(['Ask AI', 'Ask AI', 'Ask AI']);
   });
-  it('ranks exact, then prefix, then word, then substring, and finds names', () => {
-    expect(titles('nvda')).toEqual(['NVDA']);
-    expect(titles('apple')).toEqual(['AAPL']);
-    expect(titles('plan')).toEqual(['My Plan']);
-    expect(titles('a', { held: ['XAX', 'AAPL'], watched: [], names: {} }).slice(0, 2)).toEqual(['AAPL', 'XAX']);
+  it('hides the signed-in dashboard tabs when signed out', () => {
+    const rest = titles('', { held: [], watched: [], member: false });
+    expect(rest.slice(0, 4)).toEqual(['Overview', 'Daily Brief', 'Earnings', 'Savings']);
+    expect(titles('plan', { member: false })).not.toContain('My Plan');
+    expect(titles('watchlist', { member: false })).not.toContain('Watchlist');
+  });
+  it('gives the best ticker its four actions, then Ask AI with the typed text last', () => {
+    expect(titles('nvda')).toEqual([...actions('NVDA'), 'Ask AI']);
+    expect(titles('apple').slice(0, 4)).toEqual(actions('AAPL'));
+  });
+  it('offers only what works signed out, or without the Buy Next list', () => {
+    expect(titles('nvda', { held: [], watched: [], member: false, found })).toEqual(['Open NVDA Deep-Dive', 'Ask AI about NVDA', 'NVO', 'Ask AI']);
+    expect(titles('nvda', { canQueue: false }).slice(0, 3)).toEqual(['Open NVDA Deep-Dive', '+ Add NVDA position', 'Ask AI about NVDA']);
+  });
+  it('ranks exact, then prefix, then word, then substring', () => {
+    expect(titles('plan')[0]).toBe('My Plan');
+    expect(titles('a', { held: ['XAX', 'AAPL'], watched: [], names: {} })[0]).toBe('Open AAPL Deep-Dive');
+    // a symbol typed in full beats a page that only contains the letters
+    expect(titles('ai', { held: [], watched: [], found: [{ ...found[0], symbol: 'AI', name: 'C3.ai' }] }).slice(0, 4)).toEqual(actions('AI'));
   });
   it('appends stock search results without repeating a listed ticker', () => {
-    const found = [{ symbol: 'NVDA', name: 'NVIDIA', exchange: 'NASDAQ', type: 'Equity' as const, region: 'US' as const }, { symbol: 'NVO', name: 'Novo', exchange: 'NYSE', type: 'Equity' as const, region: 'US' as const }];
-    expect(titles('nv', { found })).toEqual(['NVDA', 'NVO']);
+    expect(titles('nv', { found })).toEqual([...actions('NVDA'), 'NVO']); // two letters: too short to ask
+  });
+  it('asks a question on Enter, and leaves a ticker search alone while it is still out', () => {
+    const [first] = jumpItems({ ...base, query: 'why do rates move stocks?' });
+    expect(first).toMatchObject({ title: 'Ask AI', ask: 'why do rates move stocks?' });
+    expect(titles('NVO', { searching: true })).toEqual([]);
+    expect(titles('NVO')).toEqual(['Ask AI']);
+    expect(titles('hi')).not.toContain('Ask AI'); // under the three characters the server takes
+    for (const q of ['What is NVDA', 'is it cheap', 'nvda?', 'tell me about rates', 'one two three four five six']) expect(isQuestion(q), q).toBe(true);
+    for (const q of ['NVDA', 'Air Liquide', 'Bank of New York', 'what', 'isrg']) expect(isQuestion(q), q).toBe(false);
+  });
+});
+
+describe('the bar store', () => {
+  it('gives the focus back to the opener when the reader closes it, not on a plain close', () => {
+    let focused = 0;
+    const opener = { isConnected: true, focus: () => void focused++ } as unknown as HTMLElement;
+    openQuickJump(opener);
+    closeQuickJump();
+    expect(focused).toBe(0);
+    openQuickJump(opener, 'What is moving NVDA?');
+    dismissQuickJump();
+    expect(focused).toBe(1);
   });
 });
 

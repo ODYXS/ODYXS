@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { convert, formatMoney, maskMoney } from '../../../lib/currency';
 import type { CurrencyCode, Rates } from '../../../lib/currency';
-import { readPrefs, useRemember } from '../../../lib/prefs';
+import { readPrefs, startsHidden, useRemember } from '../../../lib/prefs';
 import { useFxRates } from './useFxRates';
 import type { RatesStatus } from './useFxRates';
 import { useSettings } from './useSettings';
@@ -26,7 +26,7 @@ export const CurrencyContext = createContext<CurrencyValue | null>(null);
 export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
   const { currency, setCurrency } = useSettings();
   const { rates, status: ratesStatus } = useFxRates();
-  const [hidden, setHidden] = useState(() => readPrefs().hidden === true);
+  const [hidden, setHidden] = useState(() => startsHidden(readPrefs()));
   useRemember('hidden', hidden);
 
   const value = useMemo<CurrencyValue>(

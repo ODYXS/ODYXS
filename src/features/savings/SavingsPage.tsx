@@ -7,6 +7,7 @@ import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { GlassCard } from '../../components/GlassCard';
+import { Icon } from '../../components/icons';
 import { Pill } from '../../components/Pill';
 import { PopoverHelp } from '../../components/Popover';
 import { StickySummary } from '../../components/StickySummary';
@@ -36,6 +37,7 @@ type Good = { params: ProjectParams; pea: boolean; fractions: boolean; name: str
 
 const View = ({ draft, setDraft }: { draft: Draft; setDraft: (patch: Partial<Draft>) => void }) => {
   const [showTable, setShowTable] = useState(false);
+  const [showShares, setShowShares] = useState(false); // PEA: shares and cash are behind "Details"
   const { format, currency } = useCurrency();
   const navigate = useNavigate();
   const [blocked, setBlocked] = useState(false); // the browser refused to keep the figures
@@ -131,11 +133,14 @@ const View = ({ draft, setDraft }: { draft: Draft; setDraft: (patch: Partial<Dra
 
           {peaResult && (
             <div className="sv-pea">
-              <dl className="sv-facts">
+              <div role="status">{notes.map((n) => <p key={n} className="dash-muted">{n}</p>)}</div>
+              <button type="button" className={`hold-more${showShares ? ' open' : ''}`} aria-expanded={showShares} aria-controls="sv-shares" onClick={() => setShowShares((s) => !s)}>
+                Details<span className="sr"> of the shares and cash</span><Icon name="chevronRight" />
+              </button>
+              <dl id="sv-shares" className="sv-facts" hidden={!showShares}>
                 <div><dt>Shares held</dt><dd><AnimatedNumber value={peaResult.shares} decimals={good.fractions ? 2 : 0} /></dd></div>
                 <div><dt>Cash not invested</dt><dd><Money amount={peaResult.cash} /></dd></div>
               </dl>
-              <div role="status">{notes.map((n) => <p key={n} className="dash-muted">{n}</p>)}</div>
             </div>
           )}
 
