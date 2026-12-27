@@ -24,3 +24,11 @@ run_worker_first = ["/", "/api/*"]
 # Rebuilds the daily brief every 3 hours (functions/_lib/brief.ts).
 [triggers]
 crons = ["0 */3 * * *"]
+
+# Keeps the Worker's own log lines (search failures, brief formatting, cron runs). Invocation logs stay off: they would record request
+# addresses, which carry what was typed in search and the tickers of a portfolio.
+[observability]
+enabled = true
+
+[observability.logs]
+invocation_logs = false

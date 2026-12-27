@@ -18,8 +18,9 @@ describe('dockItems', () => {
     expect(dockItems(true, '').map((i) => i.to)).toEqual(['/dashboard?tab=overview', '/dashboard?tab=holdings', '/dashboard?tab=plan', '/brief']);
     expect(dockItems(true, '/dev').map((i) => i.to)).toEqual(['/dev/dashboard?tab=overview', '/dev/dashboard?tab=holdings', '/dev/dashboard?tab=plan', '/dev/newsletter']);
   });
-  it('never sends a signed-out visitor to the dashboard', () => {
-    expect(dockItems(false, '').map((i) => i.to)).toEqual(['/brief']);
+  it('gives a signed-out visitor Dashboard and Brief, no signed-in tabs', () => {
+    expect(dockItems(false, '').map((i) => [i.label, i.to])).toEqual([['Dashboard', '/dashboard'], ['Brief', '/brief']]);
+    expect(dockItems(false, '/dev').map((i) => i.to)).toEqual(['/dev/dashboard', '/dev/newsletter']);
   });
 });
 

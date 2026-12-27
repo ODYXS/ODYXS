@@ -47,6 +47,8 @@ html.rh[data-mood="day"] .glass-card.lg{background-color:rgba(255,255,255,.62)}
 .topbar .seg{width:80px;height:40px;border-radius:var(--r-pill)}
 .topbar .seg button{padding:0}
 .topbar .seg-t{display:none}   /* mountMood adds a word beside each icon: the bar shows icons only */
+html.rh .topbar .seg button[aria-checked="false"]{color:var(--ink)}   /* the other choice reads as a button, not a speck */
+html.rh .topbar .seg svg{width:var(--ic-md);height:var(--ic-md)}
 /* Night / Day switch: the thumb and icon are placed from <html data-mood> in CSS, so nothing slides on load (Layout adds .ready after two frames) */
 html.rh[data-mood="day"] .seg.mode .thumb{transform:translateX(100%)}
 html.rh[data-mood="night"] .seg.mode [data-mood="night"],html.rh[data-mood="day"] .seg.mode [data-mood="day"]{color:var(--room)}
@@ -64,7 +66,7 @@ html.rh:not(.ready) .seg.mode :is(.thumb,button){transition:none}
    base/cookies.css dot): glass, iridescent rim, soft accent shadow, the same lift and press. Icon only; .bub-tip is its hover / focus name.
    .at-l / .at-r pin it to a corner; .tip-r ends the tooltip at its right edge. ---- */
 html.rh .bub{position:relative;isolation:isolate;display:grid;place-items:center;box-sizing:border-box;width:var(--bub);height:var(--bub);margin:0;padding:0;border:0;border-radius:var(--r-pill);cursor:pointer;color:var(--ink);font:inherit;
-  background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);
+  background:var(--bub-bg,var(--glass));-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);
   box-shadow:inset 0 1px 0 var(--edge),0 10px 30px -12px rgba(0,0,0,.5),0 8px 24px -12px color-mix(in oklab,var(--accent) 60%,transparent);
   transition:transform var(--dur-3) var(--soft-spring),background-color var(--dur-3) var(--ease)}
 .bub::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:var(--bw-rim);pointer-events:none;background:conic-gradient(from var(--hue),var(--iris));
@@ -73,9 +75,9 @@ html.rh .bub .ic{width:var(--ic-lg);height:var(--ic-lg);stroke-width:2}
 .bub .ic path[d^="M12 3a9"],.bub .ic path[d^="M12 3a9"]~circle{translate:.5px -.5px}   /* the cookie's bite puts its mass low and left */
 html.rh .bub:active{transform:scale(.97);transition-duration:var(--dur-1)}
 html.rh .bub:focus-visible{outline:2.5px solid var(--ink);outline-offset:3px}
-html.rh .bub:is(.at-l,.at-r){position:fixed;bottom:max(var(--sp-4),env(safe-area-inset-bottom));z-index:var(--z-dock)}
-html.rh .bub.at-l{left:max(var(--sp-4),env(safe-area-inset-left))}
-html.rh .bub.at-r{right:max(var(--sp-4),env(safe-area-inset-right))}
+html.rh .bub:is(.at-l,.at-r){position:fixed;bottom:var(--bub-bottom);z-index:var(--z-dock)}
+html.rh .bub.at-l{left:max(var(--bub-inset),env(safe-area-inset-left))}
+html.rh .bub.at-r{right:max(var(--bub-inset),env(safe-area-inset-right))}
 @media (max-width:767.98px){html.rh .tb .bub.at-l{position:relative;left:auto;bottom:auto}}   /* there it is a cell of the bottom row */
 .bub-tip{position:absolute;left:0;bottom:calc(100% + var(--sp-2));padding:var(--sp-2) var(--sp-3);border-radius:var(--r-pill);background:var(--solid);box-shadow:0 0 0 var(--bw) var(--hair),var(--shadow-2);
   font-size:.82rem;font-weight:var(--w-medium);line-height:1.2;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity var(--dur-1) var(--ease)}
@@ -85,9 +87,12 @@ html.rh .bub.at-r{right:max(var(--sp-4),env(safe-area-inset-right))}
 html.rh[data-pointer] .bub:focus-visible{outline:none}
 html.rh[data-pointer] .bub:focus-visible .bub-tip{opacity:0}
 @media (hover:hover){
-  html.rh .bub:hover{transform:translateY(-2px) scale(1.03);background-color:var(--glass-hi)}
+  html.rh .bub:hover{transform:translateY(-2px) scale(1.03);background-color:var(--bub-bg,var(--glass-hi))}
   .bub:hover::before{animation:rh-spin 9s linear infinite}
   html.rh .bub:hover:not([aria-expanded="true"]) .bub-tip{opacity:1}
+  /* a finger leaves the hover behind on what it tapped (hybrid screens): no lift and no name after a touch */
+  html.rh[data-touch] .bub:hover{transform:none;background-color:var(--bub-bg,var(--glass))}
+  html.rh[data-touch] .bub:hover .bub-tip{opacity:0}
 }
 
 /* ---- under 900px: plain room with a soft accent glow instead of the fluted glass; touch gets no tap flash ---- */

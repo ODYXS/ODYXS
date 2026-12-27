@@ -22,6 +22,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     return json(body, TTL.search);
   } catch (err) {
     if (!(err instanceof ProviderError)) throw err;
+    console.error(`search: upstream failed (${err.message})`); // fixed text only: never the query or the address
     return errorJson(502, 'search unavailable');
   }
 };

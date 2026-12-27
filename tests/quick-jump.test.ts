@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { closeOverlay, getOverlay, openOverlay } from '../src/features/dock/overlayStore';
 import { closeQuickJump, dismissQuickJump, onQuickJumpOpen, openQuickJump } from '../src/features/search/quickJumpStore';
-import { isJumpKey, isQuestion, jumpItems, jumpKey, sectionPath } from '../src/features/search/searchMath';
+import { isJumpKey, isQuestion, jumpItems, jumpKey, sectionPath, typedTicker } from '../src/features/search/searchMath';
 
 const base = { held: ['AAPL', 'MC.PA', 'AAPL'], watched: ['NVDA', 'AAPL'], names: { AAPL: 'Apple Inc.', 'MC.PA': 'LVMH Moet Hennessy', NVDA: 'NVIDIA' }, found: [], member: true, canQueue: true, searching: false };
 const titles = (query: string, extra: Partial<Parameters<typeof jumpItems>[0]> = {}) => jumpItems({ ...base, ...extra, query }).map((i) => i.title);
@@ -37,6 +37,19 @@ describe('jump results', () => {
   });
   it('appends stock search results without repeating a listed ticker', () => {
     expect(titles('nv', { found })).toEqual([...actions('NVDA'), 'NVO']); // two letters: too short to ask
+  });
+  it('still offers the typed ticker and Ask AI when the stock search has failed', () => {
+    expect(titles('nvo', { failed: true })).toEqual([...actions('NVO'), 'Ask AI']);
+    expect(titles('nvo', { failed: true, member: false })).toEqual(['Open NVO Deep-Dive', 'Ask AI about NVO', 'Ask AI']);
+    expect(jumpItems({ ...base, query: 'mc.pa', failed: true }).filter((i) => i.title === 'MC.PA')).toEqual([]); // held: already listed with its actions
+    expect(titles('nvda', { failed: true })).toEqual([...actions('NVDA'), 'Ask AI']);
+    expect(titles('plan', { failed: true })[0]).toBe('My Plan'); // what is known here comes first
+    expect(titles('air liquide', { failed: true })).toEqual(['Ask AI']);
+    expect(titles('nvo')).toEqual(['Ask AI']); // no guess while the search works
+  });
+  it('knows what reads like a ticker', () => {
+    for (const [q, t] of [['nvda', 'NVDA'], [' brk-b ', 'BRK-B'], ['mc.pa', 'MC.PA'], ['V', 'V']]) expect(typedTicker(q!), q).toBe(t);
+    for (const q of ['', 'liquide', 'air liquide', 'vod.l', '1234', 'nvda?']) expect(typedTicker(q), q).toBeNull();
   });
   it('asks a question on Enter, and leaves a ticker search alone while it is still out', () => {
     const [first] = jumpItems({ ...base, query: 'why do rates move stocks?' });

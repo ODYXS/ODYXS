@@ -1,11 +1,11 @@
 // Ticker suggestions on the client, pure parts: query rules (minimum length, debounce delay, stale answers), the small answer cache, the
-// combobox key rules, which names are worth asking for, and the preview line with a company name.
-import { describe, expect, it } from 'vitest';
+// combobox key rules, which names are worth asking for, the preview line with a company name, and the one retry of a failed lookup.
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SearchResult } from '../src/lib/apiTypes';
 import { comboKey } from '../src/features/dashboard/comboKeys';
 import type { ComboState } from '../src/features/dashboard/comboKeys';
 import { missingSymbols } from '../src/features/dashboard/data/useNames';
-import { isSearchable, normaliseQuery, remember, SEARCH_DEBOUNCE_MS, searchPath, viewOf } from '../src/features/dashboard/data/useSymbolSearch';
+import { isSearchable, lookup, normaliseQuery, remember, SEARCH_DEBOUNCE_MS, SEARCH_RETRY_MS, searchPath, viewOf } from '../src/features/dashboard/data/useSymbolSearch';
 import type { SearchState } from '../src/features/dashboard/data/useSymbolSearch';
 import { previewText } from '../src/features/dashboard/marketCheck';
 
@@ -110,5 +110,43 @@ describe('previewText with a name', () => {
     expect(previewText(found, 'NVIDIA Corporation')).toBe('NVIDIA Corporation · Now 354.07 USD');
     expect(previewText(found)).toBe('Now 354.07 USD');
     expect(previewText(found, '')).toBe('Now 354.07 USD');
+  });
+});
+
+describe('lookup (one retry, silent once cancelled)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const ok = () => Response.json({ results: [nvda] });
+  const status = (n: number) => () => new Response('', { status: n });
+  const offline = (): Response => { throw new TypeError('Failed to fetch'); };
+  const timedOut = (): Response => { throw new DOMException('timed out', 'TimeoutError'); };
+  const run = async (replies: (() => Response)[], ctrl = new AbortController(), abortAfterMs?: number) => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async () => replies[Math.min(fetch.mock.calls.length, replies.length) - 1]!());
+    vi.stubGlobal('fetch', fetch);
+    const done = vi.fn();
+    const out = lookup('nvda', ctrl.signal, done);
+    if (abortAfterMs !== undefined) setTimeout(() => ctrl.abort(), abortAfterMs);
+    await vi.advanceTimersByTimeAsync(SEARCH_RETRY_MS * 2);
+    await out;
+    return { tries: fetch.mock.calls.length, said: done.mock.calls };
+  };
+
+  it('tries once more after a network error, a timeout or a 5xx', async () => {
+    for (const first of [offline, timedOut, status(500), status(502)]) expect(await run([first, ok])).toEqual({ tries: 2, said: [['ready', [nvda]]] });
+  });
+  it('gives up after the second failure', async () => {
+    expect(await run([status(502)])).toEqual({ tries: 2, said: [['error', []]] });
+  });
+  it('never retries a 4xx, a 429 or an unreadable body', async () => {
+    for (const reply of [status(400), status(404), status(429), () => new Response('<html>')]) expect(await run([reply, ok])).toEqual({ tries: 1, said: [['error', []]] });
+  });
+  it('says nothing and stops once the query is cancelled, before or during the wait', async () => {
+    const gone = new AbortController();
+    gone.abort();
+    expect(await run([offline], gone)).toEqual({ tries: 1, said: [] });
+    expect(await run([status(502), ok], new AbortController(), SEARCH_RETRY_MS / 2)).toEqual({ tries: 1, said: [] });
   });
 });

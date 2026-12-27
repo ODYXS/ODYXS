@@ -148,10 +148,20 @@ export const briefFromRow = (row: unknown): Brief | null => {
 };
 
 // The AI step: the editorial brief of a text, or null when no provider gives a usable answer. items: what the plain parser found in it.
-const formatText = async (env: Env, text: string, created_at: string, items: number): Promise<Omit<Brief, 'raw'> | null> => {
+// when: on publish, or later for a brief stored without it. The log lines name providers and fixed reasons, never the text.
+const formatText = async (env: Env, text: string, created_at: string, items: number, when: 'publish' | 'later'): Promise<Omit<Brief, 'raw'> | null> => {
+  const providers = aiProvidersFor(env);
+  const names = providers.filter((p) => p.configured).map((p) => p.id);
+  const tag = `brief format (${when})`;
+  if (!names.length) {
+    console.error(`${tag}: skipped, no AI provider`);
+    return null;
+  }
+  console.log(`${tag}: trying ${names.join(', ')}`);
   const src = readSource(text, created_at.slice(0, 4));
   const read = (answer: string) => parseEditorial(answer, src, items);
-  const result = await runAiChain(aiProvidersFor(env), EDITORIAL_SYSTEM, buildEditorialMessage(src), AI_TIMEOUT_MS, [], {
+  const trace: string[] = [];
+  const result = await runAiChain(providers, EDITORIAL_SYSTEM, buildEditorialMessage(src), AI_TIMEOUT_MS, trace, {
     maxTokens: BRIEF_MAX_TOKENS,
     clean: (answer) => {
       if (!read(answer)) throw new ProviderError('invalid brief'); // the chain then tries the next provider
@@ -159,12 +169,17 @@ const formatText = async (env: Env, text: string, created_at: string, items: num
     },
   });
   const lists = result && read(result.answer);
-  return lists ? { generatedAt: created_at, windowHours: WINDOW_HOURS, mode: 'editorial', formatter: result.provider, ...lists } : null;
+  if (!lists) {
+    console.error(`${tag}: failed, ${trace.join('; ')}`);
+    return null;
+  }
+  console.log(`${tag}: ok, ${result.provider}${trace.length ? ` after ${trace.join('; ')}` : ''}`);
+  return { generatedAt: created_at, windowHours: WINDOW_HOURS, mode: 'editorial', formatter: result.provider, ...lists };
 };
 
 export const formatRow = async (env: Env, payload: GrokPayload): Promise<BriefRow> => {
   const created_at = new Date().toISOString();
-  return { ...payload, created_at, formatted: await formatText(env, payload.raw_text, created_at, payload.items.length) };
+  return { ...payload, created_at, formatted: await formatText(env, payload.raw_text, created_at, payload.items.length, 'publish') };
 };
 
 // ---- a brief that was stored without its formatting ----
@@ -178,7 +193,7 @@ export const botBriefFormatting = (): Promise<void> => formatting ?? Promise.res
 const formatOnce = async (env: Env, key: string, brief: Brief): Promise<void> => {
   await saveShared<Cached>(env, key, { formatted: null }, FORMAT_RETRY_S); // before the call, so a cut-off try backs off too
   const text = brief.direct ?? '';
-  const formatted = await formatText(env, text, brief.generatedAt, parseGrokText(text).items.length);
+  const formatted = await formatText(env, text, brief.generatedAt, parseGrokText(text).items.length, 'later');
   if (formatted) await saveShared<Cached>(env, key, { formatted }, KEPT_HOURS * 3600);
 };
 
@@ -198,7 +213,8 @@ const formattedOrDirect = async (env: Env, brief: Brief): Promise<Brief> => {
   const hit = await loadShared<Cached>(env, key);
   if (hit) return (hit.formatted && briefFromRow({ created_at: brief.generatedAt, raw_text: brief.direct, items: [], formatted: hit.formatted })) || brief;
   if (!formatting) {
-    formatting = formatOnce(env, key, brief).catch(() => {}).finally(() => { formatting = null; });
+    const crashed = (err: unknown) => console.error(`brief format (later): crashed (${err instanceof Error ? err.name : 'unknown'})`);
+    formatting = formatOnce(env, key, brief).catch(crashed).finally(() => { formatting = null; });
     await keepAlive(formatting);
   }
   return brief;
@@ -225,6 +241,7 @@ const fromSupabase = async (env: Env): Promise<Brief | null> => {
   const since = encodeURIComponent(new Date(Date.now() - KEPT_HOURS * 3_600_000).toISOString());
   const res = await callSupabase(`${cfg.url}/rest/v1/grok_briefs?select=*&created_at=gte.${since}&order=created_at.desc&limit=1`, { headers: { apikey: cfg.key, Accept: 'application/json' } });
   if (!res || res.status !== 200) {
+    console.error(`brief read: Supabase failed (${res ? `HTTP ${res.status}` : 'no answer'})`);
     await res?.body?.cancel().catch(() => {});
     return null;
   }

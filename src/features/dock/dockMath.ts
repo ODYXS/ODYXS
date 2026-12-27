@@ -1,4 +1,4 @@
-// Where the floating toolbar shows and what it offers. A signed-out visitor is only offered what works without an account. Pure.
+// Where the floating toolbar shows and what it offers. A signed-out visitor gets the two pages, not the signed-in tabs. Pure.
 import type { IconName } from '../../components/icons';
 import { pageKey } from '../../lib/pages';
 
@@ -12,7 +12,7 @@ export type DockItem = { id: 'overview' | 'holdings' | 'plan' | 'brief'; label: 
 // the phone pill. base: '/dev' on the dev pages, else ''
 export const dockItems = (member: boolean, base: '' | '/dev'): DockItem[] => {
   const brief: DockItem = { id: 'brief', label: 'Brief', icon: 'brief', to: base ? '/dev/newsletter' : '/brief' };
-  if (!member) return [brief];
+  if (!member) return [{ id: 'overview', label: 'Dashboard', icon: 'overview', to: `${base}/dashboard` }, brief];
   const tab = (id: 'overview' | 'holdings' | 'plan', label: string): DockItem => ({ id, label, icon: id, to: `${base}/dashboard?tab=${id}` });
   return [tab('overview', 'Overview'), tab('holdings', 'Holdings'), tab('plan', 'Plan'), brief];
 };

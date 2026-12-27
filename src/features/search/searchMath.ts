@@ -1,5 +1,6 @@
 // What the Ask AI and search bar lists and in which order, what counts as a question, and its keys. Pure.
 import type { SearchResult } from '../../lib/apiTypes';
+import { regionOfTicker } from '../../lib/portfolio';
 import { comboKey } from '../dashboard/comboKeys';
 import { cleanQuestion } from '../newsletter/askAi';
 import { filterSuggestions, SUGGESTIONS } from '../newsletter/askSuggestions';
@@ -30,6 +31,12 @@ export const isQuestion = (raw: string): boolean => {
   return q.endsWith('?') || /^(what|why|how|when|which|who|where|is|are|was|should|can|could|does|do|did|will|would|explain|compare|tell|summari[sz]e|pourquoi|comment|quel|quelle|combien|est-ce)\s/i.test(q) || q.split(/\s+/).length >= 6;
 };
 
+// what reads like a symbol the app follows (NVDA, BRK-B, MC.PA), in capitals, or null
+export const typedTicker = (raw: string): string | null => {
+  const t = raw.trim().toUpperCase();
+  return /^[A-Z]{1,5}([.-][A-Z]{1,2})?$/.test(t) && regionOfTicker(t) ? t : null;
+};
+
 // the dev pages keep their own dashboard and brief
 export const sectionPath = (id: SectionId, pathname: string): string => {
   const dev = pathname.startsWith('/dev/');
@@ -52,6 +59,7 @@ export type JumpInput = {
   member: boolean; // signed in: the member tabs, Add position and Buy Next
   canQueue: boolean; // the Buy Next list has loaded
   searching: boolean; // the stock search has not answered this query yet
+  failed?: boolean; // the stock search gave up on this query
 };
 
 const suggested = (s: Suggestion): JumpItem => ({ key: `q-${s.id}`, title: s.title, name: '', meta: 'Ask AI', ask: s.title });
@@ -69,8 +77,8 @@ const actions = (item: JumpItem & { ticker: string }, member: boolean, canQueue:
 };
 
 // At rest: holdings, watchlist, sections, starter questions. Typing: the best local match first (holdings before watchlist before sections),
-// then the stock search; the first ticker gets its actions. A question puts "Ask AI" first, so Enter asks it; anything else keeps it last.
-export const jumpItems = ({ query, held, watched, names, found, member, canQueue, searching }: JumpInput): JumpItem[] => {
+// then the stock search; the first ticker gets its actions. A failed stock search still offers what was typed as a ticker. A question puts "Ask AI" first, so Enter asks it; anything else keeps it last.
+export const jumpItems = ({ query, held, watched, names, found, member, canQueue, searching, failed }: JumpInput): JumpItem[] => {
   const q = query.trim().toLowerCase();
   const tickers = [...new Set(held)];
   const stock = (ticker: string, meta: string): JumpItem => ({ key: `t-${ticker}`, title: ticker, name: names[ticker] ?? '', meta, ticker });
@@ -87,7 +95,10 @@ export const jumpItems = ({ query, held, watched, names, found, member, canQueue
   const listed = new Set(matches.map((m) => m.ticker));
   const extra: JumpItem[] = found.filter((r) => !listed.has(r.symbol)).map((r) => ({ key: `t-${r.symbol}`, title: r.symbol, name: r.name, meta: `${r.exchange} · ${r.type}`, ticker: r.symbol }));
   const exact = (item: JumpItem) => item.title.toLowerCase() === q; // the symbol typed in full beats a page that only contains it
-  const rows = [...extra.filter(exact), ...matches, ...extra.filter((item) => !exact(item))];
+  // no answer from the search: the typed symbol is still offered, after what is known here
+  const typed = failed ? typedTicker(query) : null;
+  const asTyped = typed && !listed.has(typed) ? [stock(typed, 'As typed')] : [];
+  const rows = [...extra.filter(exact), ...matches, ...extra.filter((item) => !exact(item)), ...asTyped];
   const at = rows.findIndex((r) => r.ticker);
   if (at >= 0) rows.splice(at, 1, ...actions(rows[at] as JumpItem & { ticker: string }, member, canQueue));
   if (q.length >= 3) rows.push(...filterSuggestions(SUGGESTIONS, q).map(suggested));

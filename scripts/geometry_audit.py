@@ -15,6 +15,8 @@ What is compared (tolerance 1px unless said):
     from 768px, at the bottom of the page, footer pill | Ask AI (bottom offset, height).
 (c) same vertical centre: header brand, nav pill, switch, account button; the nav links; the phone row (search circle, page pill, tools
     circle); the icons of the page pill; the Ask AI and Tools icons; the icon cells of the open dock (768px up).
+(e) phones: the corner bubbles of every page sit on one inset (12px) and one centre line (40px off the bottom); the page pill's items stay
+    inside the capsule.
 (d) no horizontal overflow, and no two visible controls overlapping: at the top of the page, everything except page content passing
     under the floating toolbar; at the bottom, everything except page content passing under the top bar (so footer links are measured
     against the fixed toolbar, Tools closed and open). The phone's open tray is a dismissible overlay over the page: only its own
@@ -105,7 +107,7 @@ MEASURE = """() => {
     bar: one('.topbar'), nav: one('.topbar .topnav'), navLinks: all('.topnav .nav-i'), brand: one('.topbar .brand'), mode: one('.topbar .seg'), account: one('.acct-btn'),
     headline: lines.map((l) => ({ ...l, x: (l.l + l.r) / 2 })),
     foot: one('.foot-in'), ask: one('.tb-ask'), toggle: one('.tb-toggle'), dock: one('.tb-dock'), pill: one('.tb nav.tabdock'), tray: one('#tb-tools'), bar_k: one('.qj-panel'),
-    pillIcons: all('.tb nav.tabdock .ic'), askIcon: one('.tb-ask .ic'), toggleIcon: one('.tb-toggle .ic'), toolCells: all('.tb-tools .tb-tool .tb-ic'),
+    cornerL: one('.bub.at-l'), cornerR: one('.bub.at-r, .tb-toggle'), pillItems: all('.tb nav.tabdock a'), pillIcons: all('.tb nav.tabdock .ic'), askIcon: one('.tb-ask .ic'), toggleIcon: one('.tb-toggle .ic'), toolCells: all('.tb-tools .tb-tool .tb-ic'),
   };
 }"""
 
@@ -186,6 +188,14 @@ class Audit:
                 self.centred(m[key], vw, label)
         for i, line in enumerate(m['headline']):
             self.centred(line, vw, f'headline line {i + 1}')
+        if phone:
+            for key, side in (('cornerL', lambda b: b['l']), ('cornerR', lambda b: vw - b['r'])):
+                if m[key]:
+                    self.same([12, side(m[key])], f'{key} side inset (12px)')
+                    self.same([40, m['vh'] - m[key]['y']], f'{key} centre above the bottom (40px)')
+            if m['pill']:
+                out = [b for b in m['pillItems'] if b['l'] < m['pill']['l'] or b['r'] > m['pill']['r'] or b['t'] < m['pill']['t'] or b['b'] > m['pill']['b']]
+                self.ok(not out, f'{len(out)} page pill item(s) reach outside the capsule')
 
     def shift(self, before, after, opened):
         for key in ('bar', 'nav', 'foot', 'pill', 'ask', 'toggle'):

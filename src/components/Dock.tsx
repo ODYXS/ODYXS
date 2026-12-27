@@ -1,4 +1,4 @@
-// The middle of the phone's bottom row (features/dock/Toolbar.tsx): Overview | Holdings | Plan | Brief in equal columns, or Brief alone for a
+// The middle of the phone's bottom row (features/dock/Toolbar.tsx): Overview | Holdings | Plan | Brief in equal columns, or Dashboard | Brief for a
 // signed-out visitor. The links change the address, so the dashboard's own tab bar is hidden at that width; Watchlist sits behind Holdings and
 // keeps that item current. A tap on the current item goes back to the top.
 import { useMemo, useRef } from 'react';
@@ -19,7 +19,7 @@ export const Dock = ({ member }: { member: boolean }) => {
   // the same rule as DashboardView: the tab in the address, else the remembered one
   const tab = useMemo(() => dashTab(asked, readPrefs().tab), [asked, pathname]);
   const page = pageKey(pathname);
-  const current = inDash ? (tab === 'watchlist' ? 'holdings' : tab) : page === '/brief' || page === '/dev/newsletter' ? 'brief' : '';
+  const current = inDash ? (!member ? 'overview' : tab === 'watchlist' ? 'holdings' : tab) : page === '/brief' || page === '/dev/newsletter' ? 'brief' : '';
   useLiquidIndicator(host, `${member} ${current}`);
 
   return (

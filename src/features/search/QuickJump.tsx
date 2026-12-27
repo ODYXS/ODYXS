@@ -19,7 +19,7 @@ import { useStockSheet } from '../stock/useStockSheet';
 import '../../theme/dashboard.css';
 import '../../theme/search.css';
 import { closeQuickJump, dismissQuickJump, openQuickJump, useQuickJump } from './quickJumpStore';
-import { isJumpKey, isQuestion, jumpItems, jumpKey, sectionPath } from './searchMath';
+import { isJumpKey, isQuestion, jumpItems, jumpKey, sectionPath, typedTicker } from './searchMath';
 import type { JumpItem } from './searchMath';
 
 const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled)';
@@ -49,11 +49,13 @@ const Panel = ({ opener, prefill = '' }: { opener: HTMLElement | null; prefill?:
   const names = useNames([...held, ...watched]);
   // a question is never sent to the stock search
   const search = useSymbolSearch(isQuestion(query) ? '' : query, true);
-  const items = entry ? [] : jumpItems({ query, held, watched, names, found: search.results, member: signedIn, canQueue: buyNext.status === 'ready', searching: search.status === 'loading' });
+  const items = entry ? [] : jumpItems({ query, held, watched, names, found: search.results, member: signedIn, canQueue: buyNext.status === 'ready', searching: search.status === 'loading', failed: search.status === 'error' });
+  const typed = typedTicker(query);
+  const down = `Stock search did not answer. ${typed ? `You can still open ${typed}.` : 'Try an exact ticker, or ask AI.'}`;
   const active = Math.min(at, items.length - 1);
   const status = entry
     ? entry.status === 'ready' ? 'Answer ready.' : entry.status === 'error' ? (entry.error ?? '') : 'Thinking about your question.'
-    : search.status === 'loading' ? 'Searching' : search.status === 'error' ? 'Stock search is not available right now.' : items.length === 0 ? 'No match' : '';
+    : search.status === 'loading' ? 'Searching' : search.status === 'error' ? down : items.length === 0 ? 'No match' : '';
 
   useEffect(() => {
     input.current?.focus({ preventScroll: true });

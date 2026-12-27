@@ -13,25 +13,29 @@ html.rh footer.foot .lg{-webkit-backdrop-filter:blur(16px) saturate(1.6);backdro
 html.rh.refract footer.foot .lg{backdrop-filter:url(#lgf) blur(12px) saturate(1.6)}
 
 html.rh footer.foot .foot-links .pill{flex:1 1 auto;min-width:0;min-height:0;height:26px;margin:0;padding:0 12px 0 10px;gap:var(--sp-2);font-size:.78rem;line-height:1.2;white-space:nowrap}
-html.rh footer.foot .foot-links .pill::after{display:block}   /* the iridescent rim on hover (buttons.css hides it elsewhere) */
 html.rh footer.foot .foot-links .pill svg{flex:none;width:var(--ic-sm);height:var(--ic-sm);stroke-width:1.9}
 html.rh footer.foot .foot-links .pill .logo{width:auto;stroke:none}
 html.rh footer.foot .foot-links .pill>.foot-hit{position:absolute;inset:-5px 0}
 html.rh footer.foot .foot-links .pill:active{transform:scale(.97)}
 @media (hover:hover){
+  html.rh footer.foot .foot-links .pill::after{display:block}   /* the iridescent rim on hover (buttons.css hides it elsewhere); never on touch, where a tap leaves it on */
   html.rh footer.foot .foot-links .pill:hover{transform:translateY(-2px) scale(1.03);background-color:var(--glass-hi);background-position:-15% 0;
     box-shadow:inset 0 1px 0 var(--edge),0 14px 34px -16px rgba(0,0,0,.5),0 8px 26px -10px color-mix(in oklab,var(--accent) 60%,transparent)}
   html.rh footer.foot .foot-links .pill:hover::after{opacity:1;animation:rh-spin 6s linear infinite}
+  /* a tapped pill keeps the hover on a hybrid screen: after a touch it rests */
+  html.rh[data-touch] footer.foot .foot-links .pill:hover{transform:none;background-color:var(--pill-bg);background-position:115% 0;box-shadow:var(--pill-sh)}
+  html.rh[data-touch] footer.foot .foot-links .pill:hover::after{opacity:0;animation:none}
 }
 html.rh[data-pointer] footer.foot .foot-links .pill:focus-visible{outline:none;box-shadow:var(--pill-sh)}
 
 /* phones: the footer stands between the two corner bubbles */
 @media (max-width:767.98px){
-  .foot{padding-inline:calc(var(--sp-4) + var(--bub) + var(--sp-2));padding-bottom:calc(max(var(--sp-4),env(safe-area-inset-bottom)) + var(--dock-clear,0px))}
+  .foot{padding-inline:calc(var(--bub-inset) + var(--bub) + var(--sp-2));padding-bottom:calc(var(--bub-bottom) + var(--dock-clear,0px))}
 }
 @media (max-width:600px){
+  .foot-in{width:222px}   /* Revision Hub's block at 390; narrower screens give it what is left between the bubbles */
   .foot-links{gap:var(--sp-1)}
-  html.rh footer.foot .foot-links .pill{flex:1 1 auto;gap:var(--sp-1);padding-inline:4px;font-size:clamp(9.5px,3.05vw,12px);letter-spacing:-.02em}
+  html.rh footer.foot .foot-links .pill{flex:1 1 auto;gap:var(--sp-1);padding-inline:4px;font-size:clamp(9px,2.8vw,11px);letter-spacing:-.02em}
   html.rh footer.foot .foot-links .pill svg{display:none}
-  .foot-copy{padding-inline:4px;font-size:clamp(9.5px,3.05vw,12px);letter-spacing:-.02em}
+  .foot-copy{padding-inline:4px;font-size:clamp(8.5px,2.65vw,10.5px);letter-spacing:-.02em}
 }

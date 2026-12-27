@@ -416,3 +416,42 @@ describe('a bot brief stored without its formatting', () => {
     expect(bare.ai()).toBe(0);
   });
 });
+
+describe('log lines', () => {
+  const run = (env: Env) => worker.scheduled!({} as never, { ...env, ASSETS: { fetch: async () => new Response('') } });
+  let lines: string[] = [];
+  beforeEach(() => {
+    lines = [];
+    for (const level of ['log', 'error'] as const) vi.spyOn(console, level).mockImplementation((...args) => void lines.push(args.join(' ')));
+  });
+  afterEach(() => vi.restoreAllMocks());
+  const clean = () => {
+    for (const bad of [JWT, TOKEN, ANON, 'sekret', 'supabase', 'https:', 'Fed ', '@']) expect(lines.join('\n')).not.toContain(bad);
+  };
+
+  it('names the provider of a format on publish, and why it failed', async () => {
+    stub();
+    await post({ text: TEXT });
+    expect(lines).toEqual(['brief format (publish): trying gemini, groq', 'brief format (publish): ok, gemini']);
+    lines = [];
+    stub({ gemini: down });
+    await post({ text: TEXT });
+    expect(lines).toEqual(['brief format (publish): trying gemini, groq', 'brief format (publish): failed, gemini: HTTP 429; groq: HTTP 429']);
+    clean();
+  });
+
+  it('logs the cron run with the later format, and a failed run', async () => {
+    stub({ rows: () => Response.json([{ created_at: new Date(NOW).toISOString(), raw_text: TEXT, items: [] }]) });
+    await run(ENV);
+    expect(lines).toContain('brief format (later): ok, gemini');
+    expect(lines.filter((l) => l.startsWith('cron:'))).toEqual([expect.stringMatching(/^cron: ok, bot brief direct, feed brief rebuilt \(rules, \d+ stories\)$/)]);
+    clean();
+    clearMemoryCache();
+    clearBotBriefMemory();
+    lines = [];
+    stub({ feed: () => new Response('', { status: 403 }), rows: () => new Response('sekret', { status: 500 }) });
+    await expect(run(ENV)).rejects.toThrow('all sources failed');
+    expect(lines).toEqual(['brief read: Supabase failed (HTTP 500)', 'cron: failed (all sources failed)']);
+    clean();
+  });
+});

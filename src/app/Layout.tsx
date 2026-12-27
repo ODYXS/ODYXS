@@ -1,6 +1,6 @@
 // Page frame: skip link, top bar, the cookie consent, the routed page, the footer and the two corner bubbles ("/": Updates and Cookies; working
 // pages: the floating toolbar), over the fluted room (wide screens) or a plain glow (phones).
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Footer } from '../components/Footer';
 import { TopBar } from '../components/TopBar';
@@ -23,6 +23,9 @@ export const Layout = () => {
   useHashScroll();
   const { pathname } = useLocation();
   useOverlayRules(pathname);
+  const row = toolbarOn(pathname, import.meta.env.DEV);
+  // before the first paint, so the footer and the cookie card never move when the toolbar mounts (theme/dock.css)
+  useLayoutEffect(() => { document.documentElement.toggleAttribute('data-row', row); }, [row]);
   const known = useAuth().status !== 'loading'; // until then the signed-out toolbar would flash
   // the dev pages stand in for a signed-in visitor; /dev/dashboard mounts its own toolbar, over its own data
   const member = usePortfolio().signedIn || (import.meta.env.DEV && pathname === '/dev/newsletter');
@@ -32,10 +35,11 @@ export const Layout = () => {
     return () => cancelAnimationFrame(id);
   }, []);
 
-  // the last input was a mouse or a finger: a popup that gives the focus back then draws no ring (theme/shell.css)
+  // the last input was a mouse or a finger: a popup that gives the focus back then draws no ring. data-touch: the last press was a finger, which
+  // leaves its hover behind, so nothing lifts for it (theme/shell.css, footer.css); a key press does not end that hover
   useEffect(() => {
     const root = document.documentElement;
-    const press = () => { root.dataset.pointer = ''; };
+    const press = (e: PointerEvent) => { root.dataset.pointer = ''; root.toggleAttribute('data-touch', e.pointerType === 'touch'); };
     const key = () => { delete root.dataset.pointer; };
     addEventListener('pointerdown', press, true);
     addEventListener('keydown', key, true);
@@ -65,7 +69,7 @@ export const Layout = () => {
       </main>
       <Footer />
       {pageKey(pathname) === '/' && <Updates />}
-      {known && toolbarOn(pathname, import.meta.env.DEV) && pathname !== '/dev/dashboard' && <Toolbar member={member} />}
+      {known && row && pathname !== '/dev/dashboard' && <Toolbar member={member} />}
     </>
   );
 };

@@ -5,6 +5,7 @@
 // The functions folder still works unchanged as Pages Functions; this file exports no onRequest*, so Pages adds no route for it.
 import * as ask from './api/ask';
 import * as brief from './api/brief';
+import { ProviderError } from './_lib/backoff';
 import { refreshBrief } from './_lib/brief';
 import * as digest from './api/digest';
 import * as earnings from './api/earnings';
@@ -20,7 +21,7 @@ import * as riskAdvice from './api/risk-advice';
 import * as search from './api/search';
 import * as stock from './api/stock';
 import * as stressTest from './api/stress-test';
-import { latestBotBrief } from './_lib/botBrief';
+import { botBriefFormatting, latestBotBrief } from './_lib/botBrief';
 import { errorJson } from './_lib/http';
 import { NOT_FOUND_META, PAGE_META, pageKey, SITE_URL } from '../src/lib/pages';
 import type { Env } from './_lib/types';
@@ -96,9 +97,19 @@ export const route = async (request: Request, env: WorkerEnv): Promise<Response>
 };
 
 // scheduled: the cron in wrangler.toml formats a bot brief stored without formatting (one AI call) and rebuilds the fallback brief ahead of visitors.
+// One log line per run; a failure is logged and still thrown, so Cloudflare counts the run as failed.
 export default {
   fetch: route,
   scheduled: async (_event, env) => {
-    await refreshBrief(env, !(await latestBotBrief(env)));
+    try {
+      const bot = await latestBotBrief(env);
+      const feed = await refreshBrief(env, !bot);
+      await botBriefFormatting(); // the run waits for it, so it is not cut off and its outcome is logged
+      console.log(`cron: ok, bot brief ${bot?.mode ?? 'none'}, feed brief rebuilt (${feed.mode}, ${feed.stories.length} stories)`);
+    } catch (err) {
+      const kind = err instanceof ProviderError ? err.message : err instanceof Error ? err.name : 'unknown'; // other messages may hold an address
+      console.error(`cron: failed (${kind})`);
+      throw err;
+    }
   },
 } satisfies ExportedHandler<WorkerEnv>;
