@@ -1,10 +1,11 @@
-// The Stock Deep-Dive view: a floating glass sheet from the right, a bottom sheet on a phone (its top bar drags it down to close). Header, chart,
-// six market figures, then what the rest of the site knows about this stock (StockContext.tsx). Tab stays inside, Escape and the scrim close it,
-// the page behind does not scroll, and the focus goes back to whatever opened it.
+// The Stock Deep-Dive view: a floating glass sheet from the right, a bottom sheet on a phone (its top bar drags it down to close). Header, then two
+// tabs: the chart, the market figures and what the rest of the site knows about this stock (StockContext.tsx);
+// and its accounts, asked for when first opened (Financials.tsx). Tab stays inside, Escape and the scrim close it, the page behind does not scroll, and the focus goes back to whatever opened it.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
+import { LiquidTabs } from '../../components/LiquidTabs';
 import { Pill } from '../../components/Pill';
 import { isPhone } from '../../components/usePhone';
 import { formatPct } from '../../lib/currency';
@@ -21,6 +22,7 @@ import { RadioGroup } from '../dashboard/RadioGroup';
 import { Signed, SignedPct } from '../dashboard/Signed';
 import { positionDialogOpen, usePositionDialog } from '../dashboard/usePositionDialog';
 import { useLivePrices, usePortfolio } from '../portfolio/PortfolioContext';
+import { Financials } from './Financials';
 import { StockChart } from './StockChart';
 import { StockContext } from './StockContext';
 import type { StockPanelProps } from './StockSheet';
@@ -117,14 +119,14 @@ const Metrics = ({ detail, price }: { detail: StockDetail; price: number }) => {
     <dl className="st-metrics">
       <Metric name="Volume" sub={detail.volume !== null && times && `${times} average`}>{detail.volume === null ? <NA /> : compactCount(detail.volume)}</Metric>
       {bar('Day range', detail.dayLow, detail.dayHigh)}
-      <Metric name="Market cap">{detail.marketCap === null ? <NA why={fund ? 'not available for a fund' : undefined} /> : cap === null ? compactMoney(detail.marketCap, detail.currency) : compactMoney(cap, currency)}</Metric>
+      {!(fund && detail.marketCap === null) && <Metric name="Market cap">{detail.marketCap === null ? <NA /> : cap === null ? compactMoney(detail.marketCap, detail.currency) : compactMoney(cap, currency)}</Metric>}
       {bar('52-week range', detail.week52Low, detail.week52High)}
       {fund
         ? <Metric name="Dividend yield" sub={detail.dividendYield !== null && 'last 12 months'}>{detail.dividendYield === null ? <NA why="no dividend found over the last 12 months" /> : `${detail.dividendYield.toFixed(2)}%`}</Metric>
         : <Metric name="P/E ratio">{detail.pe === null ? <NA /> : detail.pe.toFixed(1)}</Metric>}
-      <Metric name="Next earnings" sub={next && [next.hour && HOUR_TEXT[next.hour], next.epsEstimate !== null && `EPS estimate ${next.epsEstimate.toFixed(2)}`].filter(Boolean).join(' · ')}>
-        {next ? fullDate(next.date) : <NA why={fund ? 'a fund has no earnings date' : undefined} />}
-      </Metric>
+      {!(fund && !next) && <Metric name="Next earnings" sub={next && [next.hour && HOUR_TEXT[next.hour], next.epsEstimate !== null && `EPS estimate ${next.epsEstimate.toFixed(2)}`].filter(Boolean).join(' · ')}>
+        {next ? fullDate(next.date) : <NA />}
+      </Metric>}
     </dl>
   );
 };
@@ -139,6 +141,8 @@ const Body = ({ ticker }: { ticker: string }) => {
   const chart = useStockSeries(ticker, range, status !== 'unknown');
   const known = useNames([])[ticker]; // a name some list already asked for: shown while the rest loads
   const positionDialog = usePositionDialog();
+  const [tab, setTab] = useState<'overview' | 'more'>('overview');
+  const [opened, setOpened] = useState(false); // the second tab asks for its figures the first time it is opened
   const [busy, setBusy] = useState(false);
   const [prompt, setPrompt] = useState(false); // signed out and asked for something that needs an account
   const [said, setSaid] = useState<{ bad: boolean; text: string } | null>(null);
@@ -190,6 +194,7 @@ const Body = ({ ticker }: { ticker: string }) => {
 
   const price = quote && shownPrice(quote.price, quote.currency, currency, convert);
   const moved = quote && (convert(quote.change, quote.currency) ?? quote.change);
+  const fund = (detail?.type ?? quote?.type) === 'ETF';
   return (
     <>
       <header className="st-head">
@@ -218,19 +223,25 @@ const Body = ({ ticker }: { ticker: string }) => {
         </p>
       </header>
 
-      <section className="st-sec" aria-label="Price chart">
-        <RadioGroup label="Time range" value={range} options={RANGE_OPTIONS} onChange={setRange} />
-        <Chart key={range} ticker={ticker} series={chart.series} range={range} loading={chart.loading} failed={chart.failed} retry={chart.retry} target={target} quote={quote} />
-      </section>
+      <LiquidTabs kind="tab" label="About this ticker" className="st-tabs" value={tab} onChange={(next) => { setTab(next); if (next === 'more') setOpened(true); }}
+        items={[{ value: 'overview', label: 'Overview', id: 'stock-tab-overview', controls: 'stock-panel-overview' }, { value: 'more', label: fund ? 'Fund Details' : 'Financials', id: 'stock-tab-more', controls: 'stock-panel-more' }]} />
 
-      {detail && quote ? <Metrics detail={detail} price={quote.price} /> : (
-        status === 'loading' ? <div className="st-metrics st-metrics-skel" role="status" aria-label="Loading the figures">{RANGE_OPTIONS.map((o) => <div key={o.value} aria-hidden="true"><i className="dash-bone dash-bone-sm" /><i className="dash-bone" /></div>)}</div>
-          : <p className="st-said">The market figures could not be loaded. <button type="button" className="st-link" onClick={retry}>Try again</button></p>
-      )}
+      <div role="tabpanel" id="stock-panel-overview" aria-labelledby="stock-tab-overview" className="st-tab" data-enter={opened || undefined} hidden={tab !== 'overview'}>
+        <section className="st-sec" aria-label="Price chart">
+          <RadioGroup label="Time range" value={range} options={RANGE_OPTIONS} onChange={setRange} />
+          <Chart key={range} ticker={ticker} series={chart.series} range={range} loading={chart.loading} failed={chart.failed} retry={chart.retry} target={target} quote={quote} />
+        </section>
 
-      <StockContext ticker={ticker} item={item} currency={quote?.currency ?? null} price={quote?.price ?? null} />
+        {detail && quote ? <Metrics detail={detail} price={quote.price} /> : (
+          status === 'loading' ? <div className="st-metrics st-metrics-skel" role="status" aria-label="Loading the figures">{RANGE_OPTIONS.map((o) => <div key={o.value} aria-hidden="true"><i className="dash-bone dash-bone-sm" /><i className="dash-bone" /></div>)}</div>
+            : <p className="st-said">The market figures could not be loaded. <button type="button" className="st-link" onClick={retry}>Try again</button></p>
+        )}
 
-      {quote && <p className="st-note">Price of {new Date(quote.asOf).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, your time. Not financial advice.</p>}
+        <StockContext ticker={ticker} item={item} currency={quote?.currency ?? null} price={quote?.price ?? null} />
+
+        {quote && <p className="st-note">Price of {new Date(quote.asOf).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, your time. Not financial advice.</p>}
+      </div>
+      <div role="tabpanel" id="stock-panel-more" aria-labelledby="stock-tab-more" className="st-tab" data-enter hidden={tab !== 'more'}>{opened && <Financials ticker={ticker} />}</div>
     </>
   );
 };

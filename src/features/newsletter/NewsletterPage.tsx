@@ -14,10 +14,12 @@ import { QuietEarnings } from './QuietDay';
 import { EarningsView } from './EarningsView';
 import { earningsTickers, windowRange } from './newsletterMath';
 import type { EarningsWindow } from './newsletterMath';
+import { MarketsView } from './MarketsView';
 import { NewsletterView } from './NewsletterView';
 import { useBrief } from './useBrief';
 import { useEarnings } from './useEarnings';
 import type { EarningsScope } from './useEarnings';
+import { useMarkets } from './useMarkets';
 
 const MAX_SYMBOLS = 40; // keeps the request URL short; the calendar is a filter, not an export
 
@@ -76,4 +78,9 @@ const EarningsTab = () => {
   );
 };
 
-export const NewsletterPage = () => <NewsletterView brief={<BriefTab />} earnings={<EarningsTab />} />;
+const MarketsTab = () => {
+  const { status, data, retry } = useMarkets();
+  return <MarketsView status={status} data={data} onRetry={retry} />;
+};
+
+export const NewsletterPage = () => <NewsletterView brief={<BriefTab />} earnings={<EarningsTab />} markets={<MarketsTab />} />;

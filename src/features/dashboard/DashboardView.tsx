@@ -62,11 +62,13 @@ export const DashboardView = () => {
   // a panel mounts on its first visit and then stays, so folded lots and a running AI check survive a tab change
   const [visited, setVisited] = useState<ReadonlySet<DashTab>>(() => new Set([tab]));
   if (!visited.has(tab)) setVisited(new Set([...visited, tab]));
-  // cards rise on the first page of the visit and on a tab switch; arriving by a link, the page transition already does it
-  const direct = useLocation().key === 'default';
+  // cards rise on the first page of the visit (arriving by a link, the page transition already does it); from the first tab switch the
+  // shown panel fades in instead (theme/transitions.css), never both
+  const landed = useLocation().key === 'default';
+  const [direct] = useState(landed); // picking a tab changes the location key
   const [firstTab] = useState(tab);
-  const [rise, setRise] = useState(direct);
-  if (!rise && tab !== firstTab) setRise(true);
+  const [switched, setSwitched] = useState(false);
+  if (!switched && tab !== firstTab) setSwitched(true);
   const [cashOpener, setCashOpener] = useState<HTMLElement | null>(null); // the button that opened the cash dialog
   const add = (e: MouseEvent) => positionDialog.open({ opener: e.currentTarget as HTMLElement });
   const now = new Date(); // read on every render: the quotes poll renders at least once a minute
@@ -74,13 +76,13 @@ export const DashboardView = () => {
   const noMoney = nothing && stored.status !== 'loading' && !(stored.plan.cash > 0);
 
   const panel = (id: DashTab, content: ReactNode) => (
-    <div role="tabpanel" id={`dash-panel-${id}`} aria-labelledby={`dash-tab-${id}`} className="dash-panel" hidden={id !== tab}>
+    <div role="tabpanel" id={`dash-panel-${id}`} aria-labelledby={`dash-tab-${id}`} className="dash-panel" hidden={id !== tab} data-enter={switched || undefined}>
       {visited.has(id) && content}
     </div>
   );
 
   return (
-    <div className="dash dash-view" data-enter={rise || undefined}>
+    <div className="dash dash-view" data-enter={(direct && !switched) || undefined}>
       <h1 className="sr">Your portfolio</h1>
       <LiquidTabs
         kind="tab"

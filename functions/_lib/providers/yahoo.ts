@@ -155,6 +155,38 @@ export const getYahooFundamentals = async (symbol: string, now = Date.now()) => 
   );
 };
 
+// The published accounts behind the Financials tab, each figure with its period end and the currency the company reports in, oldest first.
+// Probed 2026-12-28 on ten listings: these answer, TotalRevenue, every EPS, average share count, forward P/E and PEG series come back empty.
+// The Pe, Ps and Pb ratios are Yahoo's own at the last quarter end. Holds a type only when it has figures.
+export type SeriesPoint = { date: string; currency: string | null; value: number };
+export type YahooSeries = Partial<Record<string, SeriesPoint[]>>;
+const FLOWS = ['OperatingRevenue', 'NetIncomeCommonStockholders', 'GrossProfit', 'OperatingIncome', 'NormalizedEBITDA', 'FreeCashFlow', 'CashDividendsPaid'];
+const BALANCES = ['OrdinarySharesNumber', 'CashCashEquivalentsAndShortTermInvestments', 'TotalDebt', 'CommonStockEquity', 'TotalAssets', 'CurrentAssets', 'CurrentLiabilities'];
+const SERIES = [
+  ...FLOWS.flatMap((t) => [`trailing${t}`, `annual${t}`]), ...FLOWS.slice(0, 2).map((t) => `quarterly${t}`),
+  ...BALANCES.flatMap((t) => [`quarterly${t}`, `annual${t}`]), 'quarterlyPeRatio', 'quarterlyPsRatio', 'quarterlyPbRatio',
+];
+export const parseYahooSeries = (body: unknown): YahooSeries => {
+  const results = (body as { timeseries?: { result?: Record<string, unknown>[] | null } })?.timeseries?.result;
+  if (!Array.isArray(results)) throw new ProviderError('no data');
+  const out: YahooSeries = {};
+  for (const type of SERIES) {
+    const raw = results.find((r) => Array.isArray(r?.[type]))?.[type] as ({ asOfDate?: unknown; currencyCode?: unknown; reportedValue?: { raw?: unknown } } | null)[] | undefined;
+    const points = (raw ?? []).flatMap((e): SeriesPoint[] => {
+      const value = num(e?.reportedValue?.raw);
+      return value === null || typeof e?.asOfDate !== 'string' ? [] : [{ date: e.asOfDate, currency: text(e.currencyCode), value }];
+    });
+    if (points.length > 0) out[type] = points.sort((a, b) => a.date.localeCompare(b.date));
+  }
+  return out;
+};
+export const getYahooSeries = async (symbol: string, now = Date.now()) => {
+  const end = Math.floor(now / 1000);
+  return parseYahooSeries(
+    await fetchJson(`https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(symbol)}?type=${SERIES.join(',')}&period1=${end - 1900 * 86400}&period2=${end}`, { headers: HEADERS }),
+  );
+};
+
 const INTRADAY_PARAMS: Record<IntradayRange, string> = { '1d': 'interval=5m&range=1d', '1w': 'interval=30m&range=5d' };
 
 // Null and non-positive closes are dropped. previousClose is the close before the window.

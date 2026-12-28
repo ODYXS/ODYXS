@@ -2,6 +2,7 @@
 // The image may hold text that tries to instruct the model, so the answer is untrusted: only listed fields survive, each one validated and clamped,
 // and whatever does not pass becomes null. The browser still shows every row for review; nothing here saves anything.
 // A buy price that is not printed is worked out from the current price or value and the gain or loss (derivePrice.ts), with a live quote if needed.
+// A buy date that is not printed is estimated afterwards from past prices (buyDate.ts).
 import type { ScreenshotField, ScreenshotPosition } from '../../src/lib/apiTypes';
 import { MAX_AMOUNT, validatePosition } from '../../src/lib/portfolio';
 import { plain, readAnswer } from './aiText';
@@ -92,7 +93,7 @@ const date = (v: unknown, now: Date): string | null =>
 // One position as read, with what a missing buy price can be worked out from.
 // listing: what the ticker trades in; null when there is no ticker, or it is on another market than the screenshot shows.
 // sure: the suffix, the market or a printed amount confirms that listing ("MC" in a list in euros may not be the US stock MC).
-export type ReadRow = { row: Omit<ScreenshotPosition, 'check' | 'derived'>; unsure: Set<unknown>; shown: Shown; listing: string | null; sure: boolean };
+export type ReadRow = { row: Omit<ScreenshotPosition, 'check' | 'derived' | 'inferred'>; unsure: Set<unknown>; shown: Shown; listing: string | null; sure: boolean };
 
 // The current figures and the gain or loss, signs settled: a figure without one takes the other's, two that disagree are both dropped.
 const readShown = (raw: Record<string, unknown>, quantity: number | null, mark: ReturnType<typeof decimalMark>, unsure: Set<unknown>): Shown => {
@@ -120,7 +121,7 @@ const readRow = (raw: unknown, mark: ReturnType<typeof decimalMark>, now: Date):
   const symbol = typeof raw.ticker === 'string' ? raw.ticker.trim().toUpperCase() : '';
   const region = regionOf(symbol);
   const market = (['US', 'EU'] as const).find((m) => m === raw.market) ?? null;
-  const currency = typeof raw.currency === 'string' && isFxCurrency(raw.currency.trim().toUpperCase()) ? raw.currency.trim().toUpperCase() : null;
+  const currency = moneyCurrency(null, raw.currency);
   const row = {
     ticker: region && symbol,
     name: line(raw.name, NAME_MAX),
@@ -167,7 +168,8 @@ export const quotesNeeded = (rows: ReadRow[]): string[] => [
 // shortcut: one unit of these is worth 0.5 to 1.5 of another; a wider gap between two prices means two different shares. Use real rates if that stops holding.
 const NEAR_PAR = ['EUR', 'USD', 'GBP', 'CHF'];
 
-const fromQuote = ({ row, shown, sure }: ReadRow, quote: Quote) => {
+type LivePrice = Pick<Quote, 'price' | 'currency'>;
+const fromQuote = ({ row, shown, sure }: ReadRow, quote: LivePrice) => {
   if (!(quote.price > 0) || !isFxCurrency(quote.currency)) return null;
   const { price, value, quantity } = shown;
   const others = [price?.currency, value?.currency, shown.pnl?.currency, row.currency].filter((c) => c && c !== quote.currency);
@@ -179,11 +181,11 @@ const fromQuote = ({ row, shown, sure }: ReadRow, quote: Quote) => {
 };
 
 // The position the browser gets. A printed buy price always wins; else it is estimated, and marked when a figure behind it was uncertain.
-export const priceRow = (read: ReadRow, quote?: Quote): ScreenshotPosition => {
+export const priceRow = (read: ReadRow, quote?: LivePrice): ScreenshotPosition => {
   const { row, shown, listing, sure } = read;
   const unsure = new Set(read.unsure);
   const done = (over: Pick<ScreenshotPosition, 'buyPrice' | 'derived'>): ScreenshotPosition => {
-    const out = { ...row, ...over };
+    const out = { ...row, ...over, inferred: null };
     return { ...out, check: FIELDS.filter((f) => unsure.has(f) && out[f] !== null) };
   };
   const live = quote && listing && !estimate(shown, listing) ? fromQuote(read, quote) : null;

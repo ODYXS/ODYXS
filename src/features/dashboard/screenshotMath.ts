@@ -6,11 +6,12 @@ import { regionOfTicker, validatePosition } from '../../lib/portfolio';
 import type { NewPosition, Validation } from '../../lib/portfolio';
 import { entryInput, sharesFromAmount } from './entryMath';
 import type { EntryForm } from './entryMath';
+import { fullDate } from './evolutionMath';
 
 export const SHOT_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const SHOT_MAX_BYTES = 8 * 1024 * 1024;
 export const SHOT_MAX_ROWS = 25; // the server's cap
-const TIMEOUT_MS = 60_000; // the upload, then the server's 38 s at worst
+const TIMEOUT_MS = 60_000; // the upload, then the server's 47 s at worst
 
 export const NOTHING_READ = 'No stock or fund position could be read in this image. Try a sharper screenshot, or use Manual.';
 export const fileProblem = (file: Pick<File, 'type' | 'size'>): string | null =>
@@ -48,7 +49,7 @@ export const readScreenshot = async (image: Blob, token: () => Promise<string | 
 
 const text = (n: number | null) => (n === null ? '' : String(n));
 
-// The form as the screenshot fills it. Without a ticker the name goes in the ticker field, where it can be searched; no date means no date.
+// The form as the screenshot fills it. Without a ticker the name goes in the ticker field, where it can be searched; a date that is neither printed nor estimated stays empty.
 export const formOf = (p: ScreenshotPosition): Omit<EntryForm, 'region'> => ({
   ticker: p.ticker ?? p.name ?? '',
   mode: p.quantity === null && p.amount !== null ? 'amount' : 'shares',
@@ -87,6 +88,21 @@ export const estimateNote = (p: ScreenshotPosition | null, price: string, hidden
   const pnl = pnlPercent !== undefined ? (hidden ? 'percent ' : `${formatPct(pnlPercent, 'en-US')} `) : money(pnlAmount ?? 0);
   return `Estimated from ${now} and ${pnl}P&L${accountCurrency ? `, which includes ${accountCurrency} exchange moves` : ''}. Edit if needed.`;
 };
+
+// The line under an estimated buy date: how the day was found. The caller drops it once the date is edited. The price is masked with the amounts.
+export const dateNote = (p: ScreenshotPosition, hidden: boolean): string | null => {
+  if (!p.inferred || !p.buyDate) return null;
+  const { match, price, currency, convertedFrom } = p.inferred;
+  const at = `${hidden ? 'the buy price' : formatMoney(price, currency, 'en-US')}${convertedFrom ? ` (converted from ${convertedFrom} at the latest rate)` : ''}`;
+  const why = {
+    traded: `last time ${p.ticker} traded near ${at}`,
+    crossed: `last time ${p.ticker} jumped past ${at} overnight`,
+    closest: `${p.ticker} did not trade at ${at} in the last 5 years, this is the closest day`,
+  }[match];
+  return `Estimated date: ${fullDate(p.buyDate, 'en-GB')}, ${why}. Edit if needed.`;
+};
+// An estimated date belongs to the ticker it was looked up for.
+export const otherTicker = (p: ScreenshotPosition | null, ticker: string): boolean => ticker.trim().toUpperCase() !== p?.ticker;
 
 // One line of the checklist: the same rules as the form, plus a ticker the screenshot shows on another market ("MC" on Euronext is not the US stock MC).
 // The currency is checked once the market has said which one the ticker trades in (ScreenshotRows).

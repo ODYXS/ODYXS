@@ -1,6 +1,7 @@
 // Finnhub (US). UNTESTED against the live API: no key was available, shapes follow its documentation.
 // The key goes in the X-Finnhub-Token header, never in the URL. Free tier is documented as 60 calls/min, US stocks (unverified).
 import { ProviderError, fetchJson } from '../backoff';
+import type { Analysts, EpsSurprise } from '../../../src/lib/apiTypes';
 import type { BasicFinancials, EarningsEvent, EarningsHour, Env, MarketDataProvider, NewsItem, Quote } from '../types';
 import { isoFromUnix, num, perSymbol } from './util';
 
@@ -102,3 +103,38 @@ export const parseFinnhubValuation = (body: unknown): { marketCap: number | null
 
 export const getFinnhubValuation = async (env: Env, symbol: string) =>
   parseFinnhubValuation(await fetchJson(`${BASE}/stock/metric?${new URLSearchParams({ symbol: toFinnhub(symbol), metric: 'all' })}`, { headers: { 'X-Finnhub-Token': env.FINNHUB_API_KEY ?? '' } }));
+
+// The Financials tab. Three free endpoints (price targets are premium). Metric names are not in Finnhub's published schema and no key was
+// available to check them: a name that is wrong or missing only leaves its figure empty.
+export type FinnhubMetrics = Record<'pe' | 'forwardPe' | 'peg' | 'ps' | 'pb' | 'evEbitda', number | null>;
+export const parseFinnhubMetrics = (body: unknown): FinnhubMetrics => {
+  const m = (body as { metric?: Record<string, unknown> } | null)?.metric ?? {};
+  const over0 = (name: string) => {
+    const n = num(m[name]);
+    return n !== null && n > 0 ? n : null; // a multiple of a loss means nothing
+  };
+  return { pe: over0('peTTM'), forwardPe: over0('forwardPE'), peg: over0('pegTTM'), ps: over0('psTTM'), pb: over0('pbQuarterly'), evEbitda: over0('evEbitdaTTM') };
+};
+
+// Counts of analysts, the latest month. strongBuy and strongSell are joined to buy and sell.
+export const parseFinnhubAnalysts = (body: unknown): Analysts | null => {
+  const rows = (Array.isArray(body) ? (body as (Record<string, unknown> | null)[]) : []).flatMap((r) => (typeof r?.period === 'string' ? [{ r, period: r.period }] : []));
+  const last = rows.sort((a, b) => b.period.localeCompare(a.period))[0];
+  if (!last) return null;
+  const count = (name: string) => Math.max(0, num(last.r[name]) ?? 0);
+  const out = { period: last.period, buy: count('strongBuy') + count('buy'), hold: count('hold'), sell: count('sell') + count('strongSell') };
+  return out.buy + out.hold + out.sell > 0 ? out : null;
+};
+
+// Reported against expected EPS, newest first; a quarter without both figures is left out.
+export const parseFinnhubSurprises = (body: unknown): EpsSurprise[] =>
+  (Array.isArray(body) ? (body as (Record<string, unknown> | null)[]) : []).flatMap((r) => {
+    const [actual, estimate, quarter, year] = [num(r?.actual), num(r?.estimate), intIn(r?.quarter, 1, 4), intIn(r?.year, 1900, 2200)];
+    return actual === null || estimate === null || quarter === undefined || year === undefined ? [] : [{ quarter, year, actual, estimate }];
+  }).sort((a, b) => b.year - a.year || b.quarter - a.quarter).slice(0, 4);
+
+const getFor = <T>(path: string, parse: (body: unknown) => T) => async (env: Env, symbol: string): Promise<T> =>
+  parse(await fetchJson(`${BASE}${path}?${new URLSearchParams({ symbol: toFinnhub(symbol), ...(path === '/stock/metric' && { metric: 'all' }) })}`, { headers: { 'X-Finnhub-Token': env.FINNHUB_API_KEY ?? '' } }));
+export const getFinnhubMetrics = getFor('/stock/metric', parseFinnhubMetrics);
+export const getFinnhubAnalysts = getFor('/stock/recommendation', parseFinnhubAnalysts);
+export const getFinnhubSurprises = getFor('/stock/earnings', parseFinnhubSurprises);

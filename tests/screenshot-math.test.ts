@@ -1,11 +1,11 @@
 // Proves the browser side of Add position from a screenshot: what is sent and the fixed failure texts, empty values staying empty, the "Check" marks,
 // and the two traps (another currency, another market) that must not be saved silently. Run: npx vitest run tests/screenshot-math.test.ts
 import { describe, expect, it, vi } from 'vitest';
-import { checkRow, currencyClash, estimateNote, fileProblem, formOf, NOTHING_READ, readScreenshot, rowOf, toCheck } from '../src/features/dashboard/screenshotMath';
+import { checkRow, currencyClash, dateNote, estimateNote, fileProblem, formOf, NOTHING_READ, readScreenshot, rowOf, toCheck } from '../src/features/dashboard/screenshotMath';
 import type { ScreenshotPosition } from '../src/lib/apiTypes';
 
 const NOW = new Date(2026, 11, 27, 12);
-const P: ScreenshotPosition = { ticker: 'NVDA', name: 'NVIDIA', market: 'US', quantity: 2, amount: null, buyPrice: 120.5, currency: 'USD', buyDate: '2026-03-04', fees: null, check: ['quantity'], derived: null };
+const P: ScreenshotPosition = { ticker: 'NVDA', name: 'NVIDIA', market: 'US', quantity: 2, amount: null, buyPrice: 120.5, currency: 'USD', buyDate: '2026-03-04', fees: null, check: ['quantity'], derived: null, inferred: null };
 const image = new Blob(['x'], { type: 'image/jpeg' });
 const never = new AbortController().signal;
 const read = (reply: Response | Error, token: string | null = 'a.b.c') => {
@@ -77,6 +77,19 @@ describe('an estimated buy price', () => {
     expect(currencyClash(est, { price: '209.4283' }, 'USD')).toBeNull();
     expect(currencyClash(est, { price: '209.4283' }, 'EUR')).toContain('estimated in USD');
     expect(currencyClash({ ...est, fees: 1 }, { price: '209.4283', fees: '1' }, 'USD')).toContain('EUR');
+  });
+});
+
+describe('an estimated buy date', () => {
+  const at = (inferred: ScreenshotPosition['inferred']): ScreenshotPosition => ({ ...P, buyDate: '2026-11-18', inferred });
+  it('is always called estimated, and says only what is true of the way it was found', () => {
+    const base = { price: 141.83, currency: 'USD' };
+    expect(dateNote(at({ ...base, match: 'traded' }), false)).toBe('Estimated date: 18 Nov 2026, last time NVDA traded near $141.83. Edit if needed.');
+    expect(dateNote(at({ ...base, match: 'crossed' }), false)).toBe('Estimated date: 18 Nov 2026, last time NVDA jumped past $141.83 overnight. Edit if needed.');
+    expect(dateNote(at({ ...base, match: 'closest' }), false)).toBe('Estimated date: 18 Nov 2026, NVDA did not trade at $141.83 in the last 5 years, this is the closest day. Edit if needed.');
+    expect(dateNote(at({ ...base, match: 'traded', convertedFrom: 'EUR' }), false)).toContain('near $141.83 (converted from EUR at the latest rate)');
+    for (const match of ['traded', 'crossed', 'closest'] as const) expect(dateNote(at({ ...base, match }), true)).not.toContain('141');
+    expect(dateNote(P, false)).toBeNull(); // a printed date
   });
 });
 

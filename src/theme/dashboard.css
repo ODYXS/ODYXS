@@ -119,8 +119,8 @@ html.rh .dash-radio button.pill{min-width:0;min-height:calc(var(--field-h) - 2 *
 .dash-band-skel .dash-stat-hero{min-height:120px}
 @media (prefers-reduced-motion:no-preference){
   .dash-bone{animation:dash-pulse 1.4s ease-in-out infinite}
-  /* cards rise 30ms apart, on the first load and on a tab switch (a hidden panel's animations start again when it shows);
-     data-enter is off when a link brought the visitor, the page transition does it then (DashboardView) */
+  /* cards rise 30ms apart on the first load only; a tab switch fades the whole panel instead (transitions.css). data-enter is off when
+     a link brought the visitor, the page transition does it then (DashboardView) */
   .dash-view[data-enter] .dash-panel>*{animation:dash-rise var(--dur-2) var(--ease) backwards}
   .dash-view[data-enter] .dash-panel>:nth-child(2){animation-delay:30ms}
   .dash-view[data-enter] .dash-panel>:nth-child(3){animation-delay:60ms}

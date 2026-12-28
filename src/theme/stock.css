@@ -85,7 +85,7 @@ html.rh .st-actions .pill[aria-pressed="true"]{--pill-bg:color-mix(in oklab,var(
 .st-note,.st-sub{color:var(--muted);font-size:.82rem;line-height:1.4}
 .st-note{min-height:1.4em}
 /* what arrives in place of a skeleton (price, chart, figures) fades in */
-@media (prefers-reduced-motion:no-preference){.st-svg,.st-scroll>.st-sec,.st-price>:not(.dash-bone),.st-read>:not(.dash-bone),.st-metrics:not(.st-metrics-skel){animation:st-show var(--dur-2) var(--ease)}}
+@media (prefers-reduced-motion:no-preference){.st-svg,.st-tab>.st-sec,.st-price>:not(.dash-bone),.st-read>:not(.dash-bone),.st-metrics:not(.st-metrics-skel){animation:st-show var(--dur-2) var(--ease)}}
 
 /* six figures: two columns, three rows, hairlines only */
 .st-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}

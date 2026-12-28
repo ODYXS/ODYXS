@@ -20,11 +20,11 @@ export const shownPrice = (price: number, from: string, display: string, convert
 
 const compact = (n: number, options: Intl.NumberFormatOptions = {}) => new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 2, ...options }).format(n);
 export const compactCount = (n: number): string => compact(n, { maximumFractionDigits: 1 });
-export const compactMoney = (n: number, currency: string): string => {
+export const compactMoney = (n: number, currency: string, digits = 2): string => {
   try {
-    return compact(n, { style: 'currency', currency });
+    return compact(n, { style: 'currency', currency, maximumFractionDigits: digits });
   } catch {
-    return `${compact(n)} ${currency}`; // a malformed code from outside data must not blank the page
+    return `${compact(n, { maximumFractionDigits: digits })} ${currency}`; // a malformed code from outside data must not blank the page
   }
 };
 

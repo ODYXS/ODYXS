@@ -162,11 +162,15 @@ export type ScreenshotPosition = {
   amount: number | null; // total invested
   buyPrice: number | null; // per share: as printed, or worked out from the figures in `derived`
   currency: string | null; // of the amount, the fees and a printed price; a derived price has its own
-  buyDate: string | null; // YYYY-MM-DD
+  buyDate: string | null; // YYYY-MM-DD: as printed, or estimated when `inferred` is set
   fees: number | null;
   check: ScreenshotField[];
   derived: DerivedPrice | null; // set = the buy price is an estimate, not on the image
+  inferred: InferredDate | null; // set = the buy date is an estimate from past prices, not on the image
 };
+// How an estimated buy date was found. traded: the last day the price was inside the day's range; crossed: no such day, the last night the price
+// jumped over it; closest: not reached in 5 years, the nearest close. price is the buy price in the currency the ticker trades in.
+export type InferredDate = { match: 'traded' | 'crossed' | 'closest'; price: number; currency: string; convertedFrom?: string };
 // What an estimated buy price was worked out from, for the note under the field. With a live quote, currentPrice is that quote.
 export type DerivedPrice = {
   source: 'derived_from_price_and_pct' | 'derived_from_value_and_pnl' | 'derived_from_value_and_pct' | 'derived_from_price_and_pnl' | 'derived_from_live_quote';
@@ -199,3 +203,45 @@ export type StockDetail = {
 // /api/intraday?symbol=NVDA&range=1d|1w: t is an ISO instant.
 export type IntradayRange = '1d' | '1w';
 export type IntradayResponse = { symbol: string; currency: string; range: IntradayRange; previousClose: number | null; timeZone: string; points: { t: string; c: number }[] };
+
+// /api/stock/:symbol/financials (second tab of the stock sheet). null = not available, never estimated.
+// A multiple uses the price in the answer, unless it has asOf: then it is Yahoo's own figure at that quarter end.
+export type Multiple = { value: number | null; asOf?: string };
+// One quarter or year. eps = net income / shares outstanding at the period end, in the listing's currency only. The growth is on a year before, percent.
+export type FinancialPeriod = { end: string; revenue: number; netIncome: number | null; eps: number | null; revenueGrowth: number | null; epsGrowth: number | null };
+export type Analysts = { period: string; buy: number; hold: number; sell: number };
+export type EpsSurprise = { quarter: number; year: number; actual: number; estimate: number };
+export type CompanyFinancials = {
+  kind: 'company'; symbol: string; asOf: string; // of the price
+  currency: string | null; // the company reports in it: every amount below is in it
+  multiples: Record<'pe' | 'forwardPe' | 'peg' | 'ps' | 'pb' | 'evEbitda', Multiple>;
+  returns: Record<'gross' | 'operating' | 'net' | 'roe' | 'roa', number | null>; // percent, over the 12 months ending yearEnd
+  yearEnd: string | null;
+  quarters: FinancialPeriod[]; years: FinancialPeriod[]; // oldest first
+  balance: { asOf: string | null; cash: number | null; debt: number | null; freeCashFlow: number | null; debtToEquity: number | null; currentRatio: number | null };
+  dividendYield: number | null; payoutRatio: number | null; // percent
+  surprises: EpsSurprise[]; // newest first, analysts' adjusted EPS
+  analysts: Analysts | null;
+};
+// Figures copied from the issuer. asOf is the issuer's own date; without one, the fund's `read` date (when it was copied) applies.
+export type FundWeights = { asOf: string; rows: [name: string, pct: number][] };
+export type FundFacts = {
+  name: string; issuer: string; page: string; read: string; ofIndex?: true; // ofIndex: the weights are the tracked index's
+  ter: { pct: number; asOf?: string }; assets: { value: number; currency: string; asOf?: string };
+  holdings: FundWeights; sectors: FundWeights | null;
+};
+export type FundDetails = { kind: 'fund'; symbol: string; asOf: string; dividendYield: number | null; facts: FundFacts | null };
+export type FinancialsResponse = CompanyFinancials | FundDetails;
+
+// /api/markets/overview (the Markets tab of /brief). Percentages are price changes: day since the close before, month since a month back,
+// ytd since the last close of the year before. change is day's difference in the figure's own unit (the 10-year yield is in percent, so
+// change x 100 = basis points). value null = that symbol did not answer. open = its exchange is in session right now.
+export type MarketFigure = {
+  symbol: string; name: string; value: number | null; change: number | null; day: number | null; month: number | null; ytd: number | null;
+  spark: number[]; // about three months of closes
+  asOf: string | null; open: boolean;
+};
+export type MarketMover = { symbol: string; name: string | null; price: number; day: number };
+// priced: how many of the total constituents the lists were computed over. listDate: when the constituent list was taken.
+export type MarketMovers = { gainers: MarketMover[]; losers: MarketMover[]; priced: number; total: number; listDate: string; asOf: string; open: boolean };
+export type MarketsResponse = { indices: MarketFigure[]; gauges: MarketFigure[]; sectors: MarketFigure[]; movers: MarketMovers | null; asOf: string };

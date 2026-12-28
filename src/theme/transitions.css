@@ -19,3 +19,8 @@ footer.foot{view-transition-name:foot}
   @keyframes vt-fade-out{to{opacity:0}}
   @keyframes vt-fade-in{from{opacity:0}}
 }
+
+/* A switch between in-page tabs (dashboard, /brief, stock sheet): the panel that shows fades in and rises 4px. A hidden panel's animation starts
+   again when it shows, so nothing remounts; no fill mode, so no transform stays. data-enter is set from the first switch on. */
+@media (prefers-reduced-motion:no-preference){:is(.dash-panel,.nl-panel,.st-tab)[data-enter]{animation:tab-in .18s var(--ease)}}
+@keyframes tab-in{from{opacity:0;transform:translate3d(0,4px,0)}}

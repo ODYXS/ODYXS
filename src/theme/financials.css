@@ -1,0 +1,55 @@
+/* The second tab of the stock sheet (features/stock/Financials.tsx). Tokens only. Bars and columns repeat a figure written next to them, so the
+   colour never carries the meaning alone. Loaded with the panel. */
+
+/* both tab panels keep the spacing of the sheet they sit in */
+.st-tab{display:grid;grid-template-columns:minmax(0,1fr);gap:inherit}
+.st-tab[hidden]{display:none}
+#stock-panel-more>.st-sec~.st-sec{padding-top:var(--sp-4);border-top:var(--bw) solid var(--hair)}
+
+.fin-na{color:var(--muted);font-weight:var(--w-regular)}
+.fin-none{min-height:12rem}
+.fin-skel{display:grid;gap:var(--sp-5)}
+.fin-skel .dash-bone{width:100%;height:3rem}
+
+.fin-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-4) var(--sp-3)}
+.fin-grid dt{color:var(--muted);font-size:.82rem}
+.fin-grid dd{display:grid;justify-items:start;font-weight:var(--w-semibold);overflow-wrap:anywhere}
+.fin-grid .st-sub{font-size:.78rem;font-weight:var(--w-regular)}
+
+.fin-bars{display:grid;gap:var(--sp-2)}
+.fin-bars>div{display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr) 4.2rem;align-items:center;gap:var(--sp-3);font-size:.9rem}
+.fin-bars dt{overflow-wrap:anywhere}
+.fin-bars dd:last-child{text-align:right;font-weight:var(--w-semibold)}
+.fin-track{height:6px;border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 12%,transparent);overflow:hidden}
+.fin-track i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+
+.fin-cols{display:grid;gap:var(--sp-2)}
+.fin-cols-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 var(--sp-3);font-size:.9rem}
+.fin-cols-h>.st-sub{display:inline-flex;align-items:center;gap:var(--sp-1)}
+.fin-cols ol{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--sp-2);margin:0;padding:0;list-style:none}
+.fin-cols li{display:grid;justify-items:center;gap:var(--sp-1);min-width:0;font-size:.84rem;text-align:center}
+.fin-cols li>b{font-weight:var(--w-semibold);white-space:nowrap}
+.fin-col{position:relative;width:min(100%,56px);height:84px}
+.fin-col i{position:absolute;left:0;right:0;min-height:2px;border-radius:var(--r-xs);background:var(--accent)}
+.fin-col i.loss{background:var(--loss)}
+
+.fin-list{display:grid;padding:0;list-style:none}
+.fin-list li{display:grid;grid-template-columns:5.5rem minmax(0,1fr) auto;align-items:center;gap:var(--sp-3);padding-block:var(--sp-2);border-top:var(--bw) solid var(--hair);font-size:.9rem}
+.fin-list li:first-child{border-top:0}
+.fin-tag{padding:0 var(--sp-2);border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 7%,transparent);font-weight:var(--w-semibold)}
+.fin-tag.gain{color:var(--gain);background:color-mix(in oklab,var(--gain) 8%,transparent)}
+.fin-tag.loss{color:var(--loss);background:color-mix(in oklab,var(--loss) 8%,transparent)}
+
+.fin-split{display:flex;gap:2px;height:10px;border-radius:var(--r-pill);overflow:hidden}
+.fin-split i{flex:1 1 0;background:color-mix(in oklab,var(--ink) 34%,transparent)}
+.fin-split .buy{background:var(--gain)}
+.fin-split .sell{background:var(--loss)}
+
+#stock-panel-more .st-note a{color:var(--ink);text-underline-offset:3px}
+
+@media (max-width:640px){
+  html.rh .st-panel :is(.st-tabs,#stock-panel-more .dash-radio) button.pill{min-height:44px}
+  .fin-grid:not(.fin-three){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fin-bars>div{grid-template-columns:minmax(0,8.5rem) minmax(0,1fr) 3.8rem;gap:var(--sp-2)}
+  .st-note a[target]{display:inline-block;padding-block:var(--sp-3)}
+}

@@ -1,5 +1,6 @@
 // Several positions read from one screenshot: a checklist where every field can be corrected. The ticked rows are added one by one through the same
 // path as the form. A row that cannot be added stays, with its reason; the others go in and leave the list.
+// The date typed for several rows at once fills the empty ones and replaces estimates, never a printed date or one typed in a row.
 import { useEffect, useRef, useState } from 'react';
 import { Pill } from '../../components/Pill';
 import type { ScreenshotPosition } from '../../lib/apiTypes';
@@ -16,11 +17,11 @@ import type { MutationResult } from './data/useOwnedRows';
 import { SEARCH_MAX } from './data/useSymbolSearch';
 import { aria, Field, useMask } from './Field';
 import { amountText, NOT_FOUND_MESSAGE, OFFLINE_MESSAGE } from './marketCheck';
-import { checkRow, currencyClash, estimateNote, priceCurrency, rowOf, SHOT_MAX_ROWS, toCheck } from './screenshotMath';
+import { checkRow, currencyClash, dateNote, estimateNote, otherTicker, priceCurrency, rowOf, SHOT_MAX_ROWS, toCheck } from './screenshotMath';
 import type { RowForm } from './screenshotMath';
 import { TickerCombobox } from './TickerCombobox';
 
-type Row = { id: number; read: ScreenshotPosition; form: RowForm; on: boolean; errors: Record<string, string>; currency?: string }; // currency: from the market, once looked up
+type Row = { id: number; read: ScreenshotPosition; form: RowForm; on: boolean; guessed: boolean; errors: Record<string, string>; currency?: string }; // guessed: the date is still the estimate; currency: from the market, once looked up
 type ScreenshotRowsProps = { read: ScreenshotPosition[]; extras: boolean | null; onAdd: (input: PositionInput) => Promise<MutationResult>; onBusy: (busy: boolean) => void; onClose: () => void };
 
 // what the price and the fees are entered in: never the screenshot's own currency, which is not always the ticker's
@@ -37,7 +38,7 @@ export const ScreenshotRows = ({ read, extras, onAdd, onBusy, onClose }: Screens
   const { lookup } = useMarketCheck('');
   // buys without a date cannot be told apart, so the same ticker and quantity is enough to warn
   const isHeld = (f: RowForm) => positions.items.some((p) => p.ticker === f.ticker.trim().toUpperCase() && Math.abs(p.quantity - Number(f.quantity)) < 1e-9);
-  const [rows, setRows] = useState<Row[]>(() => read.map((p, id) => ({ id, read: p, form: rowOf(p), on: !isHeld(rowOf(p)), errors: {} })));
+  const [rows, setRows] = useState<Row[]>(() => read.map((p, id) => ({ id, read: p, form: rowOf(p), on: !isHeld(rowOf(p)), guessed: p.inferred !== null, errors: {} })));
   const [everyDate, setEveryDate] = useState('');
   const [running, setRunning] = useState<{ done: number; total: number } | null>(null);
   const [said, setSaid] = useState(`${plural(read.length)} found. Check each one before you add it.`);
@@ -49,7 +50,11 @@ export const ScreenshotRows = ({ read, extras, onAdd, onBusy, onClose }: Screens
   }, []);
   useEffect(() => summary.current?.focus(), [said, running]);
 
-  const edit = (id: number, change: Partial<RowForm>) => setRows((cur) => cur.map((r) => (r.id === id ? { ...r, form: { ...r.form, ...change }, errors: {}, currency: 'ticker' in change ? undefined : r.currency } : r)));
+  const edit = (id: number, change: Partial<RowForm>) => setRows((cur) => cur.map((r) => {
+    if (r.id !== id) return r;
+    const lost = r.guessed && change.ticker !== undefined && otherTicker(r.read, change.ticker);
+    return { ...r, form: { ...r.form, ...(lost && { date: '' }), ...change }, guessed: r.guessed && !lost && !('date' in change), errors: {}, currency: 'ticker' in change ? undefined : r.currency };
+  }));
   const ticked = rows.filter((r) => r.on);
 
   const save = async ({ line, draft }: Entry): Promise<MutationResult> => {
@@ -97,17 +102,17 @@ export const ScreenshotRows = ({ read, extras, onAdd, onBusy, onClose }: Screens
     <div className="io">
       <p ref={summary} tabIndex={-1} className="io-counts" role="status">{said}</p>
       {read.length === SHOT_MAX_ROWS && rows.length > 0 && <p className="dash-hint">At most {SHOT_MAX_ROWS} positions are read from one screenshot. Send the rest in another one.</p>}
-      {rows.some((r) => r.form.date === '') && (
+      {rows.some((r) => r.form.date === '' || r.guessed) && (
         <div className="shot-dates">
-          <Field id="shot-every-date" label="Buy date for rows without one">
+          <Field id="shot-every-date" label={rows.some((r) => r.guessed) ? 'Buy date for empty or estimated rows' : 'Buy date for rows without one'}>
             <input id="shot-every-date" type="date" value={everyDate} max={localToday()} onChange={(e) => setEveryDate(e.target.value)} />
           </Field>
-          <Pill size="compact" disabled={everyDate === ''} onClick={() => setRows((cur) => cur.map((r) => (r.form.date === '' ? { ...r, form: { ...r.form, date: everyDate }, errors: {} } : r)))}>Fill in</Pill>
+          <Pill size="compact" disabled={everyDate === ''} onClick={() => setRows((cur) => cur.map((r) => (r.form.date === '' || r.guessed ? { ...r, form: { ...r.form, date: everyDate }, guessed: false, errors: {} } : r)))}>Fill in</Pill>
         </div>
       )}
       <ul className="io-rows shot-rows">
         {rows.map((row, i) => {
-          const { id, read: p, form, on, errors } = row;
+          const { id, read: p, form, on, guessed, errors } = row;
           const name = p.name ?? p.ticker ?? `Row ${i + 1}`;
           const key = (k: string) => `shot-${id}-${k}`;
           const currency = currencyOf(row);
@@ -124,7 +129,7 @@ export const ScreenshotRows = ({ read, extras, onAdd, onBusy, onClose }: Screens
                   {errors.row && <span className="io-why bad">{errors.row}</span>}
                 </span>
               </label>
-              <fieldset className={`shot-fields${p.derived ? ' shot-wide' : ''}`} disabled={!on}>
+              <fieldset className={`shot-fields${p.derived ? ' shot-wide' : ''}${p.inferred ? ' shot-dated' : ''}`} disabled={!on}>
                 <legend className="sr">{name}</legend>
                 <Field id={key('t')} label="Ticker" error={errors.ticker ?? errors.region} check={toCheck(p, 'ticker', form.ticker)}>
                   <TickerCombobox {...aria(key('t'), errors.ticker ?? errors.region)} value={form.ticker} maxLength={SEARCH_MAX} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="Ticker or name"
@@ -136,8 +141,8 @@ export const ScreenshotRows = ({ read, extras, onAdd, onBusy, onClose }: Screens
                 <Field id={key('p')} label={`Buy price${unit}`} error={errors.buy_price} check={toCheck(p, 'price', form.price)} hint={p.derived ? clash ?? estimateNote(p, form.price, hidden) : undefined} hintBad={!!clash}>
                   <input {...aria(key('p'), errors.buy_price, p.derived !== null)} {...mask(key('p'), form.price)} type="text" inputMode="decimal" autoComplete="off" onChange={(e) => edit(id, { price: e.target.value })} />
                 </Field>
-                <Field id={key('d')} label="Buy date" error={errors.buy_date} check={toCheck(p, 'date', form.date)}>
-                  <input {...aria(key('d'), errors.buy_date)} type="date" value={form.date} max={localToday()} onChange={(e) => edit(id, { date: e.target.value })} />
+                <Field id={key('d')} label="Buy date" error={errors.buy_date} check={toCheck(p, 'date', form.date)} hint={p.inferred ? (guessed ? dateNote(p, hidden) : null) : undefined}>
+                  <input {...aria(key('d'), errors.buy_date, p.inferred !== null)} type="date" value={form.date} max={localToday()} onChange={(e) => edit(id, { date: e.target.value })} />
                 </Field>
                 {extras === true && (
                   <Field id={key('f')} label={`Fees (optional)${unit}`} error={errors.fees} check={toCheck(p, 'fees', form.fees)}>

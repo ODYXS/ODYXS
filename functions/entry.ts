@@ -13,6 +13,7 @@ import * as fx from './api/fx';
 import * as health from './api/health';
 import * as history from './api/history';
 import * as intraday from './api/intraday';
+import * as marketsOverview from './api/markets/overview';
 import * as names from './api/names';
 import * as parseScreenshot from './api/positions/parse-screenshot';
 import * as profiles from './api/profiles';
@@ -21,6 +22,7 @@ import * as recommendations from './api/recommendations';
 import * as riskAdvice from './api/risk-advice';
 import * as search from './api/search';
 import * as stock from './api/stock';
+import * as stockFinancials from './api/stock/[symbol]/financials';
 import * as stressTest from './api/stress-test';
 import { botBriefFormatting, latestBotBrief } from './_lib/botBrief';
 import { errorJson } from './_lib/http';
@@ -42,6 +44,7 @@ export const ROUTES: Record<string, Route | undefined> = {
   '/api/health': read(health.onRequestGet),
   '/api/history': read(history.onRequestGet),
   '/api/intraday': read(intraday.onRequestGet),
+  '/api/markets/overview': read(marketsOverview.onRequestGet),
   '/api/names': read(names.onRequestGet),
   '/api/positions/parse-screenshot': { allow: 'POST', handler: parseScreenshot.onRequestPost as unknown as Handler },
   '/api/profiles': read(profiles.onRequestGet),
@@ -52,6 +55,10 @@ export const ROUTES: Record<string, Route | undefined> = {
   '/api/stress-test': { allow: 'POST', handler: stressTest.onRequestPost as unknown as Handler },
   '/api/stock': read(stock.onRequestGet),
 };
+
+// the one route with a value in its path; the handler checks the symbol
+const FINANCIALS = read(stockFinancials.onRequestGet);
+const FINANCIALS_PATH = /^\/api\/stock\/[^/]+\/financials$/;
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -92,7 +99,8 @@ export const route = async (request: Request, env: WorkerEnv): Promise<Response>
   // the savings calculator is gone: old bookmarks land on the dashboard
   if (pageKey(pathname) === '/savings') return Response.redirect(new URL('/dashboard', request.url).href, 301);
   if (!pathname.startsWith('/api/') && pathname !== '/api') return page(request, env, pathname);
-  const found = ROUTES[pathname.replace(/\/$/, '')];
+  const path = pathname.replace(/\/$/, '');
+  const found = FINANCIALS_PATH.test(path) ? FINANCIALS : ROUTES[path];
   if (!found) return errorJson(404, 'Not found');
   if (!found.allow.split(', ').includes(request.method)) return new Response('Method not allowed', { status: 405, headers: { Allow: found.allow } });
   return found.handler({ request, env });

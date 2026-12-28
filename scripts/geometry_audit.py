@@ -17,9 +17,9 @@ What is compared (tolerance 1px unless said):
     circle); the icons of the page pill; the Ask AI and Tools icons; the icon cells of the open dock (768px up).
 (e) phones: the corner bubbles of every page sit on one inset (12px) and one centre line (40px off the bottom), with the bottom bar (on "/",
     the dashboard and the brief) on the same centre; the bar's items stay inside the capsule.
-(f) "/" on phones (390x844, 360x740): on a first visit the first card's button, the carousel arrows and dots, the cookie buttons and the
-    bottom bar are all what a finger would hit (elementFromPoint), and the cookie card sits above the bar; the arrows over the carousel
-    bring each card fully into view and mark it; at the end of the page no text lies under a corner bubble or the bar.
+(f) "/" on phones (390x844, 360x740): on a first visit every row of the first card down to its last one, the carousel arrows and dots, the
+    cookie buttons (44px tall) and the bottom bar are all what a finger would hit (elementFromPoint), and the cookie card sits above the bar;
+    the arrows over the carousel bring each card fully into view and mark it; at the end of the page no text lies under a corner bubble or the bar.
 (g) the bottom bar on phones (390x844, 360x740): Home, Dashboard, Plan, Brief, 44px targets, labels not cut, exactly one current item on every
     page and dashboard tab; the dashboard's own tabs are on screen and 44px tall.
 (d) no horizontal overflow, and no two visible controls overlapping: at the top of the page, everything except page content passing
@@ -383,6 +383,18 @@ def bar_phone(audit, browser, width, height):
     print(f'phone    bottom bar {width}x{height}', flush=True)
 
 
+# the rows of the first card, and those where a corner or the middle belongs to something over the card (cookie card, bar, screen edge).
+# "Inside the card", not inside the row: the card's stretched link lies over its rows.
+CARD_ROWS = """() => {
+  const card = document.querySelector('.dc-card');
+  const rows = [...card.querySelectorAll('.dc-head h2, .dc-head p, .dc-act a, .dc-pv-top, .dc-fig, .dc-line, .dc-rows > div')];
+  const covered = rows.filter((el) => {
+    const r = el.getBoundingClientRect();
+    return ![[r.left + 4, r.top + 2], [r.left + r.width / 2, r.top + r.height / 2], [r.right - 4, r.bottom - 2]].every(([x, y]) => card.contains(document.elementFromPoint(x, y)));
+  });
+  return { count: rows.length, covered: covered.map((el) => el.textContent.trim().slice(0, 32) || el.getAttribute('class')) };
+}"""
+
 # text lines of the page and the footer that lie under a corner bubble or the bottom bar
 UNDER_BUBBLES = """() => {
   const bubs = [...document.querySelectorAll('.bub.at-l, .bub.at-r, .tb nav.tabdock')].map((b) => b.getBoundingClientRect());
@@ -416,6 +428,10 @@ def home_phone(audit, browser, width, height):
         audit.ok(nav['y'] + nav['height'] <= cc['y'], f'the dots end at {nav["y"] + nav["height"]:.0f}px, under the cookie card from {cc["y"]:.0f}px')
         audit.ok(cc['y'] + cc['height'] <= pill['y'], f'the cookie card ends at {cc["y"] + cc["height"]:.0f}px, over the bar from {pill["y"]:.0f}px')
         audit.ok(page.evaluate(HIT, '.dc-go')[0], 'the first card button cannot be tapped')
+        rows = page.evaluate(CARD_ROWS)
+        audit.ok(rows['count'] >= 9 and not rows['covered'], f'card 1 rows covered on a first visit ({rows["count"]} measured): {rows["covered"]}')
+        heights = [round(b['height']) for b in (page.locator('.cc-b').nth(i).bounding_box() for i in range(3))]
+        audit.ok(min(heights) >= 44, f'cookie buttons under 44px tall: {heights}')
         for sel in ('.dc-nav button', '.cc-b', '.bub.at-l'):
             hit = page.evaluate(HIT, sel)
             audit.ok(hit and all(hit), f'{sel} covered on a first visit: {hit}')

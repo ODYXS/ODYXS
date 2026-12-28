@@ -92,7 +92,7 @@ export const CookieConsent = () => {
     <div ref={surface} className="cc lg" data-view={view}>
       {view === 'bar' && (
         <div className="cc-face cc-bar" role="dialog" aria-modal="false" aria-label="Cookie choices">
-          <p className="cc-msg">{NOTE} Remembering your currency and display choices is optional. <DetailsLink />.</p>
+          <p className="cc-msg">No analytics, ad or tracking cookies. Saving currency and display choices is optional. <DetailsLink />.</p>
           <div className="cc-actions">
             {/* a plain button, not Pill: it needs a ref to get focus back when the panel closes */}
             <button ref={customise} type="button" className="cc-b ghost" onClick={openConsentPreferences}>Customise</button>

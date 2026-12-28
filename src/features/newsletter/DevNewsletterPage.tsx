@@ -3,7 +3,7 @@
 // fake publish result, so the page can be inspected without the API. Tree-shaken from production; the marker below is what the build check greps for.
 import { useMemo, useState } from 'react';
 import type { MutationResult } from '../dashboard/data/useOwnedRows';
-import type { Brief, BriefGroup, EarningsEvent, EarningsResponse } from '../../lib/apiTypes';
+import type { Brief, BriefGroup, EarningsEvent, EarningsResponse, MarketFigure, MarketsResponse } from '../../lib/apiTypes';
 import { localToday } from '../dashboard/dashboardMath';
 import { RadioGroup } from '../dashboard/RadioGroup';
 import { DevPortfolioProvider } from '../portfolio/DevPortfolioProvider';
@@ -13,6 +13,7 @@ import { EarningsView } from './EarningsView';
 import type { GrokPayload } from './grokBrief';
 import type { GrokBriefRow } from './grokData';
 import type { EarningsWindow } from './newsletterMath';
+import { MarketsView } from './MarketsView';
 import { NewsletterView } from './NewsletterView';
 import { OwnerTools } from './OwnerTools';
 import type { PublishResult } from './publishBrief';
@@ -32,7 +33,7 @@ const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOStr
 const day = (n: number) => localToday(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + n));
 
 const story = (n: number, group: BriefGroup, headline: string, what: string, why: string, tickers: string[] = [], url = 'https://example.com/story') => ({
-  id: `${FAKE}-${n}`, group, headline, what, why, tickers, sources: [{ name: 'Reuters', url }, { name: 'CNBC', url }],
+  id: `${FAKE}-${n}`, group, headline, what, why, tickers, sources: [{ name: 'Reuters', url }, { name: 'CNBC', url: url.replace('example.com', 'example.org') }],
 });
 
 // built inside a function (not at module level) so the bundler can drop this whole file from production
@@ -105,6 +106,23 @@ const COUNTRIES = { NVDA: 'US', AAPL: 'US', MSFT: 'US', KO: 'US', TSLA: 'US', SM
 // the filing currency per ticker; ZZZZ, LOSS, SMLC and the others have none known on purpose: bare numbers, no symbol
 const CURRENCIES = { NVDA: 'USD', AAPL: 'USD', KO: 'USD', TSLA: 'USD', KZ: 'CNY' };
 
+// invented figures: one missing (n/a), one market open, the VIX in its middle band
+const makeMarkets = (): MarketsResponse => {
+  const figure = (symbol: string, name: string, value: number | null, move: number, open = false): MarketFigure => ({
+    symbol, name, value, open, change: value === null ? null : (value * move) / 100, day: value === null ? null : move, month: value === null ? null : move * 3,
+    ytd: value === null ? null : move * 9, spark: value === null ? [] : Array.from({ length: 40 }, (_, i) => value * (1 + Math.sin(i / 4) / 40 + (move * i) / 4000)), asOf: value === null ? null : ago(open ? 0 : 30),
+  });
+  const movers = (sign: number) => ['AAAA', 'BBBB', 'CCCC', 'DDDD', 'EEEE'].map((symbol, i) => ({ symbol, name: i ? `Fake company ${symbol}` : 'A fake company with a very long name that has to be cut', price: 100 + i * 250, day: sign * (8 - i) }));
+  return {
+    indices: [figure('^GSPC', 'S&P 500', 6000, 0.7), figure('^NDX', 'Nasdaq 100', 21000, -1.2), figure('^FCHI', 'CAC 40', 7400, 0.3), figure('^STOXX50E', 'Euro Stoxx 50', 5000, 0, true), figure('^FTSE', 'FTSE 100', 8200, -0.2), figure('^N225', 'Nikkei 225', null, 0)],
+    gauges: [figure('^TNX', 'US 10Y yield', 4.5, -0.4), figure('^VIX', 'VIX', 22.4, 6.1), figure('EURUSD=X', 'EUR/USD', 1.0812, 0.15, true), figure('GC=F', 'Gold', 2650.4, 0.5), figure('BZ=F', 'Brent oil', 74.2, -2.1), figure('BTC-USD', 'Bitcoin', 95000, 1.8, true)],
+    sectors: ['Technology', 'Financials', 'Health Care', 'Energy', 'Consumer Discretionary', 'Industrials', 'Consumer Staples', 'Utilities', 'Real Estate', 'Materials', 'Communication Services']
+      .map((name, i) => figure(['XLK', 'XLF', 'XLV', 'XLE', 'XLY', 'XLI', 'XLP', 'XLU', 'XLRE', 'XLB', 'XLC'][i]!, name, 100, [1.4, -0.6, 0.2, -2.3, 0.9, 0.4, -0.1, 0.05, -1, 2.1, 0.6][i]!)),
+    movers: { gainers: movers(1), losers: movers(-1), priced: 503, total: 503, listDate: '2026-01-01', asOf: ago(30), open: false },
+    asOf: ago(0),
+  };
+};
+
 type Signed = 'off' | 'on';
 
 export const DevNewsletterPage = () => {
@@ -116,6 +134,7 @@ const Page = ({ signed, setSigned }: { signed: Signed; setSigned: (v: Signed) =>
   const { signedIn, positions, watchlist } = usePortfolio();
   const [BRIEF] = useState(makeBrief);
   const [EVENTS] = useState(makeEvents);
+  const [MARKETS] = useState(makeMarkets);
   const [state, setState] = useState<DevState>('editorial');
   const [owner, setOwner] = useState<'off' | 'on'>('off');
   const [result, setResult] = useState<'ok' | 'plain' | 'refused'>('ok'); // what the fake publish and delete answer
@@ -162,6 +181,7 @@ const Page = ({ signed, setSigned }: { signed: Signed; setSigned: (v: Signed) =>
         earnings={
           <EarningsView status={status} data={earnings} scope={scope} onScope={setScope} canFilterMine={signedIn} signedIn={signedIn} win={win} onWin={setWin} mine={new Set(['AAPL', 'NVDA'])} onRetry={() => setState('editorial')} names={NAMES} sectors={SECTORS} countries={COUNTRIES} currencies={CURRENCIES} />
         }
+        markets={<MarketsView status={status} data={status === 'ready' ? MARKETS : null} onRetry={() => setState('editorial')} />}
       />
     </>
   );

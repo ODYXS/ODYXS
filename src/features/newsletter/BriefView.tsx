@@ -1,5 +1,6 @@
 // Brief tab view, made to be scanned: a 30-second recap under one attribution pill, the stories that touch the user's tickers (signed in),
-// one card per story (topic and tickers, headline, summary, why it can matter, sources), the raw list folded under them and one short line.
+// one card per story (topic and tickers, headline, summary, why it can matter, one source chip per site), the raw list folded under them and one
+// short line.
 // A quiet day is one calm card.
 // A 'direct' brief (the bot's text as written) is read into the same cards without AI (directMath.ts), the whole text folded under them; a text
 // that cannot be read that way is shown as Markdown. A brief older than 24 h says its date. Refresh goes up into the page header (NewsletterView).
@@ -46,6 +47,13 @@ const Source = ({ name, url }: { name: string; url: string }) => {
   );
 };
 
+// One chip per site, the first one kept: a story can cite the same site twice. A source with no usable address goes by its name.
+const siteOf = ({ name, url }: BriefStory['sources'][number]) => {
+  const href = safeHttpUrl(url);
+  return href ? new URL(href).hostname.replace(/^www\./, '') : name;
+};
+const perSite = (sources: BriefStory['sources']) => sources.filter((s, i) => sources.findIndex((x) => siteOf(x) === siteOf(s)) === i);
+
 // strip: a direct brief says whether its own sentence is something to watch
 type Card = BriefStory & { strip?: DirectStory['strip'] };
 
@@ -61,7 +69,7 @@ const Story = ({ story, id, rules }: { story: Card; id: string; rules: boolean }
     {story.why && (rules ? <p className="dash-muted">{story.why}</p> : <p className="bf-why"><b>{story.strip ?? 'Impact'}:</b> {story.why}</p>)}
     {story.sources.length > 0 && (
       <ul className="bf-chips bf-src" aria-label="Sources">
-        {story.sources.map((s, n) => <Source key={n} {...s} />)}
+        {perSite(story.sources).map((s, n) => <Source key={n} {...s} />)}
       </ul>
     )}
   </li>

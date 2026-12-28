@@ -17,3 +17,5 @@ html.rh .shot-check{color:var(--accent);box-shadow:inset 0 0 0 var(--bw) current
 .shot-fields:disabled{opacity:.5}
 /* an estimated buy price takes the whole row, so its note stays short: with the quantity in the form, below ticker and quantity in the checklist */
 .dash-form-row.shot-wide>:nth-child(-n+2),.shot-fields.shot-wide>:nth-child(4){grid-column:1/-1}
+/* so does an estimated buy date */
+.dash-form-row.shot-dated>:nth-child(3),.shot-fields.shot-dated>:nth-child(5){grid-column:1/-1}

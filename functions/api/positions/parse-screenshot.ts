@@ -1,15 +1,17 @@
 // POST /api/positions/parse-screenshot, Authorization: Bearer <Supabase JWT>, body = the PNG, JPEG or WebP image -> ScreenshotResponse.
 // Signed-in users only, same origin, its own per-IP and per-user limits. The image is held in memory for this one request and passed to Google
 // Gemini (no other provider): the image and the answer are never stored, cached or logged. Every error carries a fixed message.
-// When a buy price can only be worked out with a live quote, the quote providers get the ticker and nothing else.
-import type { ScreenshotResponse } from '../../../src/lib/apiTypes';
+// When a buy price needs a live quote, or a buy date is to be estimated from past prices, the price sources get the ticker and nothing else.
+import type { ScreenshotPosition, ScreenshotResponse } from '../../../src/lib/apiTypes';
 import { ProviderError } from '../../_lib/backoff';
+import { datesNeeded, inferDates, loadCharts } from '../../_lib/buyDate';
 import { providersFor, runChain } from '../../_lib/chain';
 import { errorJson, json, readCappedBytes } from '../../_lib/http';
 import { crossOrigin } from '../../_lib/postBody';
 import { askGemini } from '../../_lib/providers/gemini';
 import { shotRateLimited, shotUserRateLimited } from '../../_lib/ratelimit';
 import { imageType, parseScreenshot, priceRow, quotesNeeded, SHOT_CONFIG, SHOT_MAX_BYTES, SHOT_SYSTEM, SHOT_TIMEOUT_MS, toBase64 } from '../../_lib/screenshot';
+import type { ReadRow } from '../../_lib/screenshot';
 import { bearerToken, supabaseConfig, verifyUser } from '../../_lib/supabaseAuth';
 import type { Env, Quote } from '../../_lib/types';
 
@@ -18,11 +20,31 @@ const TOO_LARGE = 'The image is larger than 8 MB.';
 const WRONG_TYPE = 'Send a PNG, JPEG or WebP image.';
 const QUOTES_TIMEOUT_MS = 5000;
 
-// a late or failed quote only leaves the price empty
+// The free plan allows 50 subrequests per call: 1 for the sign-in, 2 for Gemini and 2 for the exchange rates are set aside.
+const SUBREQUESTS = 45;
+
+// The provider with a key of each region, for what Yahoo's chart did not answer. A late or failed quote only leaves the price empty.
 const liveQuotes = async (env: Env, symbols: string[]): Promise<Quote[]> => {
   if (symbols.length === 0) return [];
+  const { US, EU } = providersFor(env);
   const late = new Promise<Quote[]>((resolve) => setTimeout(resolve, QUOTES_TIMEOUT_MS, []));
-  return Promise.race([runChain(symbols, providersFor(env)).then((found) => found.quotes), late]).catch(() => []);
+  return Promise.race([runChain(symbols, { US: US.slice(0, 1), EU: EU.slice(0, 1) }).then((found) => found.quotes), late]).catch(() => []);
+};
+
+// One chart request per ticker gives both the live price and the past year.
+const complete = async (env: Env, rows: ReadRow[]): Promise<ScreenshotPosition[]> => {
+  const unpriced = quotesNeeded(rows);
+  const tickers = [...new Set([...unpriced, ...datesNeeded(rows)])];
+  const charts = await loadCharts(tickers, '1y');
+  let spare = SUBREQUESTS - tickers.length;
+  const missing = unpriced.filter((t) => !charts.get(t)?.price).slice(0, Math.floor(spare / 2)); // up to 2 requests each: one retry
+  spare -= missing.length * 2;
+  const quotes = await liveQuotes(env, missing);
+  const positions = rows.map((r) => {
+    const { price, currency } = charts.get(r.row.ticker ?? '') ?? {};
+    return priceRow(r, price && currency ? { price, currency } : quotes.find((q) => q.symbol === r.row.ticker));
+  });
+  return inferDates(env, rows, positions, charts, spare);
 };
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
@@ -62,11 +84,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       return ask(plainConfig);
     });
     const rows = parseScreenshot(answer);
-    if (rows) {
-      const quotes = await liveQuotes(env, quotesNeeded(rows));
-      const positions = rows.map((r) => priceRow(r, quotes.find((q) => q.symbol === r.row.ticker)));
-      return json({ positions } satisfies ScreenshotResponse, 0);
-    }
+    if (rows) return json({ positions: await complete(env, rows) } satisfies ScreenshotResponse, 0);
   } catch {
     // busy, blocked or timed out: the same fixed message
   }

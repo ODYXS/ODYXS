@@ -36,7 +36,7 @@ import { NOT_FOUND_MESSAGE, OFFLINE_MESSAGE, PRICE_NOTE } from './marketCheck';
 import { previewHint, Spin } from './MarketHint';
 import { RadioGroup } from './RadioGroup';
 import type { Kind } from './riskMath';
-import { currencyClash, estimateNote, formOf, toCheck } from './screenshotMath';
+import { currencyClash, dateNote, estimateNote, formOf, otherTicker, toCheck } from './screenshotMath';
 import { ScreenshotPanel } from './ScreenshotPanel';
 import { ScreenshotRows } from './ScreenshotRows';
 import { TickerCombobox } from './TickerCombobox';
@@ -88,6 +88,7 @@ export const PositionDialog = ({ position, prefill, opener, extras, onSubmit, on
   const [quantity, setQuantity] = useState(position ? String(position.quantity) : '');
   const [price, setPrice] = useState(position ? String(position.buy_price) : '');
   const [date, setDate] = useState(position?.buy_date ?? localToday());
+  const [dateBy, setDateBy] = useState<'typed' | 'estimate' | null>(null); // who set the date in the form; null = the default or as printed
   const [mode, setMode] = useState<EntryMode>(prefill?.amount ? 'amount' : 'shares');
   const [amount, setAmount] = useState(prefill?.amount ? String(prefill.amount) : '');
   const [fees, setFees] = useState(position?.fees ? String(position.fees) : '');
@@ -134,7 +135,8 @@ export const PositionDialog = ({ position, prefill, opener, extras, onSubmit, on
 
   useEffect(() => badge.current?.focus(), [shot]);
 
-  // everything the form held is replaced; what the screenshot did not show is left empty, the date included
+  // everything the form held is replaced; what the screenshot did not show is left empty. Only a date typed here for this ticker, or before any
+  // ticker, is kept: it wins over an estimate, and gives way to a printed date alone
   const fromScreenshot = (read: ScreenshotPosition[]) => {
     if (read.length > 1) return setSeveral(read);
     const f = formOf(read[0]);
@@ -145,7 +147,11 @@ export const PositionDialog = ({ position, prefill, opener, extras, onSubmit, on
     setAmount(f.amount);
     setPrice(f.price);
     setFees(extras === true ? f.fees : '');
-    setDate(f.date);
+    const printed = read[0].buyDate !== null && !read[0].inferred;
+    if (printed || dateBy !== 'typed' || (symbol !== '' && otherTicker(read[0], symbol))) {
+      setDate(f.date);
+      setDateBy(read[0].inferred ? 'estimate' : null);
+    }
     setFilled(null);
     setErrors({});
     setMessage(null);
@@ -153,9 +159,16 @@ export const PositionDialog = ({ position, prefill, opener, extras, onSubmit, on
     setSource('manual');
   };
 
+  const changeTicker = (next: string) => {
+    setTicker(next);
+    if (dateBy !== 'estimate' || !otherTicker(shot, next)) return;
+    setDate('');
+    setDateBy(null);
+  };
+
   const pickSuggestion = (r: SearchResult) => {
     seedName(r.symbol, r.name);
-    setTicker(r.symbol);
+    changeTicker(r.symbol);
     setOverride(null); // a real listing says which market it is on
     setKind({ ticker: r.symbol, type: r.type === 'ETF' ? 'ETF' : 'Stock' });
   };
@@ -174,7 +187,7 @@ export const PositionDialog = ({ position, prefill, opener, extras, onSubmit, on
 
   const clash = (currency?: string) => currencyClash(shot, { price, fees, ...(mode === 'amount' && { amount }) }, currency);
   const clashing = clash(traded);
-  const unread = shot && [!shot.ticker && 'ticker', shot.quantity === null && shot.amount === null && 'quantity', shot.buyPrice === null && 'buy price', shot.buyDate === null && 'buy date'].filter(Boolean).join(', ');
+  const unread = shot && [!shot.ticker && 'ticker', shot.quantity === null && shot.amount === null && 'quantity', shot.buyPrice === null && 'buy price', shot.buyDate === null && dateBy !== 'typed' && 'buy date'].filter(Boolean).join(', ');
 
   // read at save time, so the currency found by the last lookup is used
   const input = (): PositionInput => {
@@ -303,7 +316,7 @@ export const PositionDialog = ({ position, prefill, opener, extras, onSubmit, on
             </p>
           )}
           <Field id="pos-ticker" label="Ticker" error={tickerError} check={toCheck(shot, 'ticker', ticker)} hint={hint} hintBad={bad}>
-            <TickerCombobox {...aria('pos-ticker', tickerError, true)} data-autofocus={prefill ? undefined : true} value={ticker} readOnly={pending || checking} maxLength={SEARCH_MAX} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="AAPL, MC.PA or a company name" onChange={setTicker} onPick={pickSuggestion} onOpenChange={setListOpen} onBlur={onBlur} />
+            <TickerCombobox {...aria('pos-ticker', tickerError, true)} data-autofocus={prefill ? undefined : true} value={ticker} readOnly={pending || checking} maxLength={SEARCH_MAX} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="AAPL, MC.PA or a company name" onChange={changeTicker} onPick={pickSuggestion} onOpenChange={setListOpen} onBlur={onBlur} />
           </Field>
           <div className="dash-field">
             <span className="dash-lab">Market{live && override === null && <span className="dash-whatif-auto"> · {region}, {live.currency}, set from the ticker</span>}</span>
@@ -311,7 +324,7 @@ export const PositionDialog = ({ position, prefill, opener, extras, onSubmit, on
             {errors.region && <p id="pos-region-err" className="dash-err">{errors.region}</p>}
           </div>
           <RadioGroup label="Enter as shares or as an amount" value={mode} options={MODES} onChange={changeMode} />
-          <div className={`dash-form-row${shot?.derived ? ' shot-wide' : ''}`}>
+          <div className={`dash-form-row${shot?.derived ? ' shot-wide' : ''}${shot?.inferred ? ' shot-dated' : ''}`}>
             {mode === 'shares' ? (
               <Field id="pos-qty" label="Quantity" error={errors.quantity} check={toCheck(shot, 'quantity', quantity)}>
                 <input {...aria('pos-qty', errors.quantity)} data-autofocus={prefill ? true : undefined} type="text" inputMode="decimal" {...mask('pos-qty', quantity)} readOnly={pending || checking} autoComplete="off" onChange={(e) => setQuantity(e.target.value)} />
@@ -325,8 +338,8 @@ export const PositionDialog = ({ position, prefill, opener, extras, onSubmit, on
             <Field id="pos-price" label={`Buy price, ${shownCurrency}`} error={errors.buy_price ?? errors.currency} check={toCheck(shot, 'price', price)} hint={clashing ?? filled ?? estimateNote(shot, price, hidden)} hintBad={clashing !== null || filled === NO_PRICE}>
               <input {...aria('pos-price', errors.buy_price ?? errors.currency, true)} data-autofocus={prefill?.amount ? true : undefined} type="text" inputMode="decimal" {...mask('pos-price', price)} readOnly={pending || checking} autoComplete="off" onChange={(e) => { setFilled(null); setPrice(e.target.value); }} />
             </Field>
-            <Field id="pos-date" label="Buy date" error={errors.buy_date} check={toCheck(shot, 'date', date)}>
-              <input {...aria('pos-date', errors.buy_date)} type="date" value={date} max={localToday()} readOnly={pending || checking} onChange={(e) => { setFilled(null); setDate(e.target.value); }} />
+            <Field id="pos-date" label="Buy date" error={errors.buy_date} check={toCheck(shot, 'date', date)} hint={shot && dateBy === 'estimate' ? dateNote(shot, hidden) : null}>
+              <input {...aria('pos-date', errors.buy_date, true)} type="date" value={date} max={localToday()} readOnly={pending || checking} onChange={(e) => { setFilled(null); setDate(e.target.value); setDateBy('typed'); }} />
             </Field>
             <Field id="pos-fees" label={`Fees (optional), ${shownCurrency}`} error={errors.fees} check={toCheck(shot, 'fees', fees)} hint={extras === false ? 'Fees are not available yet.' : null}>
               <input {...aria('pos-fees', errors.fees, true)} type="text" inputMode="decimal" {...mask('pos-fees', fees)} disabled={extras !== true} readOnly={pending || checking} autoComplete="off" onChange={(e) => setFees(e.target.value)} />
