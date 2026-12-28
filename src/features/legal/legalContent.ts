@@ -47,7 +47,7 @@ export const STORAGE_ITEMS: StorageItem[] = [
   { name: 'Supabase sign-in session', group: 'necessary', why: 'only when you are signed in, so you stay signed in' },
   { name: 'odyxs-shell-v1 and odyxs-assets-v1 (cache storage)', group: 'necessary', why: 'a copy of the site\'s own public files (the page, scripts, styles and icons) so it opens without a connection. Your account, portfolio and market data are never stored there' },
   { name: 'fh-currency', group: 'preferences', why: 'your display currency, so this browser remembers it. Without your consent it is not saved, and declining removes it' },
-  { name: 'fh-prefs', group: 'preferences', why: 'whether your amounts are hidden, the last dashboard tab you opened, the chart ranges you chose, the month whose recap you closed, whether you folded your next dates, the day of the month you add money, and whether you turned big update notifications on with the last big update you saw. Never an amount. Without your consent it is not saved, and declining removes it' },
+  { name: 'fh-prefs', group: 'preferences', why: 'whether your amounts are hidden, the last dashboard tab you opened, the chart ranges you chose, whether the dashboard chart shows future growth, the month whose recap you closed, whether you folded your next dates, the day of the month you add money, and whether you turned big update notifications on with the last big update you saw. Never an amount. Without your consent it is not saved, and declining removes it' },
 ];
 
 export const formatDate = (iso: string): string =>

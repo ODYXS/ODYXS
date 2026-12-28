@@ -1,4 +1,4 @@
-// Optional display choices kept in this browser as one item (localStorage 'fh-prefs'): last dashboard tab, chart ranges, hidden amounts (now, and at every start), closed recap, folded dates, contribution day, the Updates dot.
+// Optional display choices kept in this browser as one item (localStorage 'fh-prefs'): last dashboard tab, chart ranges, hidden amounts (now, and at every start), closed recap, folded dates, contribution day, the Updates dot, the chart's future growth.
 // Read and written only while the visitor allows preference storage; declining removes the item (consentStore). The display currency has its
 // own item (useSettings). Whatever is read back is checked field by field.
 import { useEffect } from 'react';
@@ -12,7 +12,7 @@ const RANGES: readonly HistoryRange[] = ['1m', '3m', '6m', '1y', '5y'];
 export const STOCK_RANGES = ['1d', '1w', '1m', '3m', '1y', '5y'] as const;
 export type StockRange = (typeof STOCK_RANGES)[number];
 
-export type Prefs = { tab: DashTab; range: HistoryRange; stockRange: StockRange; hidden: boolean; startHidden: boolean; wrapSeen: string; calFolded: boolean; payDay: number; updateAlerts: boolean; updatesSeen: string }; // updatesSeen: the last big release seen on /updates; wrapSeen: the month (YYYY-MM-01) whose recap was closed; payDay: day of month money goes in (31 = the last)
+export type Prefs = { tab: DashTab; range: HistoryRange; stockRange: StockRange; hidden: boolean; startHidden: boolean; wrapSeen: string; calFolded: boolean; payDay: number; updateAlerts: boolean; updatesSeen: string; showFutureGrowth: boolean }; // updatesSeen: the last big release seen on /updates; wrapSeen: the month (YYYY-MM-01) whose recap was closed; payDay: day of month money goes in (31 = the last)
 
 const CHECK: { [K in keyof Prefs]: (v: unknown) => boolean } = {
   tab: (v) => DASH_TABS.includes(v as DashTab),
@@ -25,6 +25,7 @@ const CHECK: { [K in keyof Prefs]: (v: unknown) => boolean } = {
   payDay: (v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 31,
   updateAlerts: (v) => typeof v === 'boolean',
   updatesSeen: (v) => typeof v === 'string' && /^\d+\.0$/.test(v),
+  showFutureGrowth: (v) => typeof v === 'boolean',
 };
 
 // known fields with a usable value; everything else is dropped

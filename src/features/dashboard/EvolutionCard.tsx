@@ -7,8 +7,10 @@
 // and, above 0%, the value it could reach at one assumed rate (projectPlan in evolutionMath.ts). The plan bar under the chart picks how the money
 // goes in and the rate. The default, "Auto", blends an estimate per ticker by what each holding is worth (autoGrowth.ts), sends new money through the
 // Buy Next queue first, and draws a faint low and high line; the estimates are fetched only while the plan is shown.
+// "Future growth" in the card header (remembered, lib/prefs.ts) switches everything ahead of the last close off, keeping the plan settings as they are.
 import { useId, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Icon } from '../../components/icons';
 import { Pill } from '../../components/Pill';
 import { Select } from '../../components/Select';
 import { LineChart } from '../../components/charts/LineChart';
@@ -17,6 +19,7 @@ import '../../theme/evolution.css';
 import { maskMoney } from '../../lib/currency';
 import { parisDay } from '../../lib/macroDates';
 import type { PortfolioRow } from '../../lib/portfolio';
+import { readPrefs, useRemember } from '../../lib/prefs';
 import { monthProgress } from '../buynext/buyNextView';
 import { monthOf } from '../portfolio/monthLog';
 import { usePortfolio } from '../portfolio/PortfolioContext';
@@ -57,13 +60,15 @@ export const EvolutionCard = ({ evo, rows, positionCount, positionsStatus, plan,
   const [active, setActive] = useState<number | null>(null);
   const compact = useMemo(() => new Intl.NumberFormat(undefined, { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }), [currency]);
   const points = useMemo(() => chartPoints(series?.points ?? []), [series]);
+  const [future, setFuture] = useState(() => readPrefs().showFutureGrowth ?? true);
+  useRemember('showFutureGrowth', future);
   const [showPlan, setShowPlan] = useState(true);
   const [style, setStyle] = useState<AddStyle>('monthly');
   const [bufferNow, setBufferNow] = useState(false);
   const [growth, setGrowth] = useState<(typeof GROWTH_VALUES)[number]>('auto');
   const [custom, setCustom] = useState('');
 
-  const planned = showPlan && !!plan && points.length > 1;
+  const planned = future && showPlan && !!plan && points.length > 1;
   const holdings = useMemo(() => pricedHoldings(rows), [rows]);
   // the ideas with an amount of their own, in the order they are to be bought
   const queued = useMemo(() => buyNext.items.flatMap(({ ticker, amount, currency: code }) => {
@@ -105,7 +110,14 @@ export const EvolutionCard = ({ evo, rows, positionCount, positionsStatus, plan,
   return (
     <section className="glass-card lg dash-card evo" aria-labelledby="evo-title" aria-busy={loading}>
       <div className="dash-sec-head evo-top">
-        <h2 id="evo-title" className="dash-h">Portfolio evolution</h2>
+        <div className="evo-title">
+          <h2 id="evo-title" className="dash-h">Portfolio evolution</h2>
+          {!(positionsStatus === 'ready' && positionCount === 0) && (
+            <Pill variant={future ? 'primary' : 'secondary'} size="compact" className="evo-future" aria-pressed={future} onClick={() => setFuture(!future)}>
+              <Icon name={future ? 'eye' : 'eyeOff'} className="ic-sm" />Future growth
+            </Pill>
+          )}
+        </div>
         {!(positionsStatus === 'ready' && positionCount === 0) && <RadioGroup label="Time range" value={range} options={RANGE_OPTIONS} onChange={setRange} />}
       </div>
       {positionsStatus === 'ready' && positionCount === 0 ? (
@@ -150,7 +162,7 @@ export const EvolutionCard = ({ evo, rows, positionCount, positionsStatus, plan,
                 tipExtra={(d) => (d.values.value === undefined ? (d.values.low === undefined ? { label: 'Assumed', value: 'not a forecast' } : { label: 'Range', value: `${format(d.values.low)} to ${format(d.values.high)}` }) : { label: 'Net P&L', value: signed(d.values.value - d.values.invested) })}
                 onActiveChange={(i) => setActive(i !== null && i < past.length ? i : null)}
               />
-              {plan !== undefined && points.length > 1 && (
+              {future && plan !== undefined && points.length > 1 && (
                 <div className="evo-plan">
                   {plan === null ? (
                     <p className="dash-note-sm">Add a monthly amount in <Link to="?tab=plan">My Plan</Link> to see what you will put in from here.</p>
