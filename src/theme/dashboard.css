@@ -35,7 +35,7 @@
 /* stacked, the sign-in card keeps the sample's edges; its content stays a 440px column */
 html.rh .gate .auth-card{width:100%}
 .gate .auth-card>*{width:100%;max-width:440px;margin-inline:auto}
-.gate-badge{align-self:flex-start;margin:0;padding:var(--sp-1) var(--sp-3);border-radius:var(--r-lg);white-space:normal}
+.gate-badge{align-self:flex-start;margin:0;padding:var(--sp-1) var(--sp-3);border-radius:var(--r-lg);white-space:normal;text-wrap:balance}
 .gate-stats{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:var(--sp-3)}
 .gate-stats dd{margin:0;font-size:1.25rem;font-weight:var(--w-semibold)}
 .gate-rows{margin:0;padding:0;list-style:none}
@@ -327,6 +327,7 @@ html.rh .dash-hint.bad{color:var(--loss);font-weight:var(--w-semibold)}
 /* company names next to tickers: muted, one line, cut with an ellipsis so rows keep their balance */
 .dash-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dash-table .dash-name{max-width:13rem}   /* table cells never wrap, so the name needs its own ceiling */
+.hold-list .dash-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}   /* the phone list has room for a second line */
 
 /* ticker combobox (TickerCombobox.tsx): the panel copies the Select list, with rows of "TICKER  Name" over a muted "Exchange · Type" */
 .cb{position:relative;min-width:0}

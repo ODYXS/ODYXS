@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Icon } from '../../components/icons';
 import { LiquidTabs } from '../../components/LiquidTabs';
 import { Pill } from '../../components/Pill';
+import { usePhone } from '../../components/usePhone';
 import { useRemember } from '../../lib/prefs';
 import '../../theme/dashboard.css';
 import '../../theme/updates.css';
@@ -10,13 +11,15 @@ import { canStorePreferences, useConsent } from '../cookies/consentStore';
 import { LATEST_BIG, RELEASES } from './updatesData';
 import { updateChoices } from './updatesStore';
 
-const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+// phones get the short month, so a big release keeps version, tag and date on one line
+const day = (iso: string, month: 'long' | 'short') => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month, year: 'numeric', timeZone: 'UTC' });
 
 const CHOICES = [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }] as const;
 
 export const UpdatesPage = () => {
   const [alerts, setAlerts] = useState(() => updateChoices().updateAlerts === true);
   const allowed = canStorePreferences(useConsent().consent);
+  const month = usePhone() ? 'short' : 'long';
   useEffect(() => {
     Object.assign(updateChoices(), { updateAlerts: alerts, updatesSeen: LATEST_BIG });
   }, [alerts]);
@@ -47,7 +50,7 @@ export const UpdatesPage = () => {
                 <p className="wn-meta">
                   <span className="wn-v">v{r.version}</span>
                   <span className="wn-tag">Big update</span>
-                  <time dateTime={r.date}>{day(r.date)}</time>
+                  <time dateTime={r.date}>{day(r.date, month)}</time>
                 </p>
                 <h2>{r.title}</h2>
                 <ul>{r.notes.map((n) => <li key={n}>{n}</li>)}</ul>
@@ -58,7 +61,7 @@ export const UpdatesPage = () => {
                     <li key={p.version}>
                       <p className="wn-meta">
                         <span className="wn-v">v{p.version}</span>
-                        <time dateTime={p.date}>{day(p.date)}</time>
+                        <time dateTime={p.date}>{day(p.date, month)}</time>
                       </p>
                       <p>{p.text}</p>
                     </li>

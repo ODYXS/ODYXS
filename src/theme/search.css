@@ -22,7 +22,8 @@ html.rh .qj-in:focus-visible{outline:none;box-shadow:none}   /* the ring is on t
 .qj-body[data-answer]{flex-direction:column}
 .qj-answer{margin-top:auto}
 .qj-list{margin:0;padding:0;list-style:none}
-.qj-list:not([hidden]){display:flex;flex-direction:column-reverse}
+.qj-list:not([hidden]),.qj-group{display:flex;flex-direction:column-reverse}
+.qj-group-h{padding:var(--sp-3) var(--sp-4) var(--sp-1);color:var(--muted);font-size:.72rem;font-weight:var(--w-semibold);letter-spacing:.06em;text-transform:uppercase}
 .qj-opt{display:flex;align-items:center;gap:var(--sp-3);min-height:48px;box-sizing:border-box;padding:var(--sp-3) var(--sp-4);border-radius:var(--r-lg);cursor:pointer}
 .qj-opt b{min-width:0;font-weight:var(--w-semibold);overflow-wrap:anywhere}
 .qj-opt[aria-selected="true"]{background:color-mix(in oklab,var(--accent) 16%,transparent)}

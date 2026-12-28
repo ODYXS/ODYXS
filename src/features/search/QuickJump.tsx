@@ -19,7 +19,7 @@ import { useStockSheet } from '../stock/useStockSheet';
 import '../../theme/dashboard.css';
 import '../../theme/search.css';
 import { closeQuickJump, dismissQuickJump, openQuickJump, useQuickJump } from './quickJumpStore';
-import { isJumpKey, isQuestion, jumpItems, jumpKey, sectionPath, typedTicker } from './searchMath';
+import { isJumpKey, isQuestion, jumpItems, jumpKey, jumpRuns, sectionPath, typedTicker } from './searchMath';
 import type { JumpItem } from './searchMath';
 
 const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled)';
@@ -145,12 +145,21 @@ const Panel = ({ opener, prefill = '' }: { opener: HTMLElement | null; prefill?:
           <p className={entry ? 'sr' : 'qj-info'} role="status">{status}</p>
           {entry && <div className="qj-answer"><AskPreview entry={entry} onRetry={() => void retry()} /></div>}
           <ul id="qj-list" className="qj-list" role="listbox" aria-label="Results" hidden={!!entry}>
-            {items.map((item, i) => (
-              <li key={item.key} id={`qj-o${i}`} className="qj-opt" role="option" aria-selected={i === active} onMouseDown={(e) => e.preventDefault()}
-                onPointerMove={(e) => e.pointerType === 'mouse' && i !== active && setAt(i)} onClick={() => go(item)}>
-                <b>{item.title}</b>
-                <span className="qj-name">{item.name}</span>
-                <span className="qj-meta">{item.meta}</span>
+            {jumpRuns(items).map((run) => (
+              <li key={run.start} className="qj-group" role="group" aria-labelledby={`qj-g${run.start}`}>
+                {run.items.map((item, at) => {
+                  const i = run.start + at;
+                  return (
+                    <div key={item.key} id={`qj-o${i}`} className="qj-opt" role="option" aria-selected={i === active} onMouseDown={(e) => e.preventDefault()}
+                      onPointerMove={(e) => e.pointerType === 'mouse' && i !== active && setAt(i)} onClick={() => go(item)}>
+                      <b>{item.title}</b>
+                      <span className="qj-name">{item.name}</span>
+                      <span className="qj-meta">{item.meta}</span>
+                    </div>
+                  );
+                })}
+                {/* last in the DOM, so on top: the group is drawn bottom up like the list */}
+                <div id={`qj-g${run.start}`} className="qj-group-h" role="presentation" aria-hidden="true">{run.group}</div>
               </li>
             ))}
           </ul>

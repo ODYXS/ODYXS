@@ -33,6 +33,7 @@ html.rh .wn-alerts .dash-radio button.pill{min-height:44px}
 .wn-tag{color:var(--accent);font-size:.75rem;font-weight:var(--w-semibold);letter-spacing:.14em;text-transform:uppercase}
 .wn-meta time{color:var(--muted);font-size:.82rem}
 .wn-big time{margin-left:auto}
+@media (max-width:479.98px){.wn-big .wn-meta{column-gap:var(--sp-2)}}
 
 /* small updates hang under their big one on a thin L-shaped tree line */
 .wn-patches{margin-left:var(--sp-4)}

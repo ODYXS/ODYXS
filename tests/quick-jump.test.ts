@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { closeOverlay, getOverlay, openOverlay } from '../src/features/dock/overlayStore';
 import { closeQuickJump, dismissQuickJump, onQuickJumpOpen, openQuickJump } from '../src/features/search/quickJumpStore';
-import { isJumpKey, isQuestion, jumpItems, jumpKey, sectionPath, typedTicker } from '../src/features/search/searchMath';
+import { isJumpKey, isQuestion, jumpItems, jumpKey, jumpRuns, sectionPath, typedTicker } from '../src/features/search/searchMath';
 
 const base = { held: ['AAPL', 'MC.PA', 'AAPL'], watched: ['NVDA', 'AAPL'], names: { AAPL: 'Apple Inc.', 'MC.PA': 'LVMH Moet Hennessy', NVDA: 'NVIDIA' }, found: [], member: true, canQueue: true, searching: false };
 const titles = (query: string, extra: Partial<Parameters<typeof jumpItems>[0]> = {}) => jumpItems({ ...base, ...extra, query }).map((i) => i.title);
@@ -46,6 +46,15 @@ describe('jump results', () => {
     expect(titles('plan', { failed: true })[0]).toBe('My Plan'); // what is known here comes first
     expect(titles('air liquide', { failed: true })).toEqual(['Ask AI']);
     expect(titles('nvo')).toEqual(['Ask AI']); // no guess while the search works
+  });
+  it('heads each run of rows with its group, keeping the order', () => {
+    const runs = (query: string, extra: Partial<Parameters<typeof jumpItems>[0]> = {}) => jumpRuns(jumpItems({ ...base, ...extra, query })).map((r) => [r.group, r.start, r.items.length]);
+    expect(runs('')).toEqual([['Your tickers', 0, 3], ['Pages', 3, 6], ['Ask AI', 9, 3]]);
+    // the best ticker's actions stay under its own group; a result not held or watched goes under the search's
+    expect(runs('nv', { found })).toEqual([['Your tickers', 0, 4], ['Search results', 4, 1]]);
+    expect(runs('nvo', { failed: true })).toEqual([['Search results', 0, 4], ['Ask AI', 4, 1]]);
+    const items = jumpItems({ ...base, query: 'nvda', found });
+    expect(jumpRuns(items).flatMap((r) => r.items)).toEqual(items);
   });
   it('knows what reads like a ticker', () => {
     for (const [q, t] of [['nvda', 'NVDA'], [' brk-b ', 'BRK-B'], ['mc.pa', 'MC.PA'], ['V', 'V']]) expect(typedTicker(q!), q).toBe(t);

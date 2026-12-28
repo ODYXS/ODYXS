@@ -60,9 +60,9 @@ html.rh .cc :is(button,a):focus-visible{outline:2.5px solid var(--ink);outline-o
   html.rh[data-row] div.cc.lg{bottom:calc(var(--dock-gap) + env(safe-area-inset-bottom) + var(--dock-h) + var(--sp-2))}
   .cc-msg{font-size:.88rem;line-height:1.4}
   .cc-b{min-height:44px;padding:var(--sp-2) var(--sp-3);font-size:.86rem}
-  /* the first-visit bar is one row, 58px, as wide as the bottom bar: a short message and two equal buttons */
+  /* the first-visit bar is one row, 52px, as wide as the bottom bar: a short message and two equal buttons */
   html.rh div.cc.lg[data-view="bar"]{left:var(--bub-inset);right:var(--bub-inset);width:auto;border-radius:var(--r-pill)}
-  .cc-bar{display:flex;align-items:center;gap:var(--sp-2);padding:9px 14px}
+  .cc-bar{display:flex;align-items:center;gap:var(--sp-2);padding:6px 14px}
   .cc-bar .cc-msg{flex:1;min-width:0;font-size:.82rem;line-height:1.25}
   .cc-bar .cc-msg a{display:flex;align-items:center;min-height:40px}
   .cc-bar .cc-actions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}

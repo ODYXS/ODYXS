@@ -1,6 +1,8 @@
 /* Quick actions of the dashboard: the cash chip under the Overview figures, the Update cash dialog and the Positions header button. */
 .dash-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2) var(--sp-3)}
 html.rh .dash-foot>.dash-cash-chip{margin-inline-start:auto}
+.dash-sec-acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
+@media (max-width:699px){.dash-sec-acts{flex:1 1 auto}html.rh .dash-sec-acts>.pill{flex:1 1 auto;padding-inline:var(--sp-2)}}   /* phones: the two share a row, and stack full width when they cannot */
 .cash-now,.cash-next{margin:0;color:var(--muted)}
 .cash-now b{display:block;color:var(--ink);font-size:1.6rem;font-weight:var(--w-semibold);letter-spacing:-.02em;overflow-wrap:anywhere}
 .cash-next b{color:var(--ink);overflow-wrap:anywhere}

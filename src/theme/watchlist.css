@@ -34,7 +34,7 @@ html.st-lock body{position:fixed;inset-inline:0}
 .wl-pct:has(.loss){background:var(--loss-bg)}
 .wl-go{width:var(--ic-md);height:var(--ic-md);fill:none;stroke:var(--muted);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 
-/* phone: two lines, no sparkline. Ticker and price, then name and day change (the native price before it); a target adds its own line */
+/* phone: two lines, the sparkline only from 375px (below). Ticker and price, then name and day change (the native price before it); a target adds its own line */
 @media (max-width:640px){
   .wl{margin-inline:0;grid-template-columns:minmax(0,1fr) auto var(--ic-sm)}
   .wl-row{column-gap:var(--sp-3);min-height:64px;padding-inline:0}
@@ -48,6 +48,15 @@ html.st-lock body{position:fixed;inset-inline:0}
   .wl-native{order:0;grid-area:2/1;justify-self:end;font-size:.78rem}
   .wl-pct{grid-area:2/2;min-width:0}
   .wl-go{width:var(--ic-sm);height:var(--ic-sm)}
+}
+/* from 375px a short sparkline sits left of the price, in the free half of the price block's first line: the name line keeps its width */
+@media (min-width:375px) and (max-width:640px){
+  .wl-open{grid-area:1/1}
+  .wl-fig{grid-area:1/2}
+  .wl-go{grid-area:1/3}
+  .wl-spark{display:block;grid-area:1/2;justify-self:start;width:52px;transform:translateY(-12px)}
+  .wl-fig>:is(b,.dash-na){padding-left:60px}   /* the sparkline's room */
+  .wl-open>.wl-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal}   /* a list in one currency has a narrower price block to spare */
 }
 
 html.rh .rec-intro{margin:0}
@@ -72,3 +81,12 @@ html.rh .rec-intro{margin:0}
 .rec-row .dash-rec-body{padding-top:var(--sp-3)}
 .rec-skel i{height:2.6rem}
 @media (prefers-reduced-motion:no-preference){.rec-btn svg{transition:transform var(--dur-1) var(--ease)}}
+@media (max-width:640px){
+  /* recommendations: the name gets its own line across the row, two at most; the figures' second line goes under it */
+  .rec-id,.rec-fig{display:contents}
+  .rec-id>.tick-link{grid-area:1/1}
+  .rec-fig>b{grid-area:1/2;justify-self:end}
+  .rec-id>span{grid-area:2/1/auto/3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
+  .rec-fig>span{grid-area:3/1/auto/3}
+  .rec-btn{grid-area:1/3/4/4}
+}

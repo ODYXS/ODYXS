@@ -28,7 +28,7 @@ import { HoldingsComposition } from './HoldingsComposition';
 import { NoPositions, PositionsSection } from './PositionsSection';
 import { RecommendationsSection } from './RecommendationsSection';
 import { RiskCard } from './RiskCard';
-import { SummaryTiles } from './SummaryTiles';
+import { CashChip, SummaryTiles } from './SummaryTiles';
 import { usePositionDialog } from './usePositionDialog';
 import { WatchlistSection } from './WatchlistSection';
 
@@ -74,6 +74,7 @@ export const DashboardView = () => {
   const now = new Date(); // read on every render: the quotes poll renders at least once a minute
   const nothing = positions.status === 'ready' && positions.items.length === 0;
   const noMoney = nothing && stored.status !== 'loading' && !(stored.plan.cash > 0);
+  const cashChip = <CashChip cash={stored} onEditCash={setCashOpener} />;
 
   const panel = (id: DashTab, content: ReactNode) => (
     <div role="tabpanel" id={`dash-panel-${id}`} aria-labelledby={`dash-tab-${id}`} className="dash-panel" hidden={id !== tab} data-enter={switched || undefined}>
@@ -113,9 +114,9 @@ export const DashboardView = () => {
           <MoneyCalendar now={now} monthly={plan.input.monthly} payDay={payDay} />
         </>
       ))}
-      {panel('holdings', nothing ? <NoPositions onAdd={add} /> : (
+      {panel('holdings', nothing ? <NoPositions onAdd={add}>{cashChip}</NoPositions> : (
         <>
-          <PositionsSection rows={summary.rows} quotes={quotes} status={positions.status} error={positions.error} extras={extras} onUpdate={positions.update} onRemove={positions.remove} />
+          <PositionsSection rows={summary.rows} quotes={quotes} status={positions.status} error={positions.error} extras={extras} onUpdate={positions.update} onRemove={positions.remove} cash={cashChip} />
           {positions.status !== 'error' && <HoldingsComposition rows={summary.rows} quotes={quotes} positionsStatus={positions.status} quotesStatus={quotesStatus} />}
         </>
       ))}

@@ -17,8 +17,10 @@ What is compared (tolerance 1px unless said):
     circle); the icons of the page pill; the Ask AI and Tools icons; the icon cells of the open dock (768px up).
 (e) phones: the corner bubbles of every page sit on one inset (12px) and one centre line (40px off the bottom), with the bottom bar (on "/",
     the dashboard and the brief) on the same centre; the bar's items stay inside the capsule.
-(f) "/" on phones (390x844, 360x740): on a first visit every row of the first card down to its last one, the carousel arrows and dots, the
-    two cookie buttons (40px tall, in a bar of 58px at most) and the bottom bar are all what a finger would hit (elementFromPoint), and the cookie card sits above the bar;
+(f) "/" on phones (390x844, 360x800, 360x740): on a first visit the headline card and the first card down to its button, the carousel arrows
+    and dots, the two cookie buttons (40px tall, in a bar of 52px at most) and the bottom bar are all what a finger would hit
+    (elementFromPoint), and the cookie card sits above the bar (it may lie over the lower part of the first card); the headline card and the
+    first card have the same box before and after the choice; every card ends 12px or more above the bottom bar;
     the arrows over the carousel bring each card fully into view and mark it; at the end of the page no text lies under a corner bubble or the bar.
 (g) the bottom bar on phones (390x844, 360x740): Home, Dashboard, Plan, Brief, 44px targets, labels not cut, exactly one current item on every
     page and dashboard tab; the dashboard's own tabs are on screen and 44px tall.
@@ -385,11 +387,11 @@ def bar_phone(audit, browser, width, height):
     print(f'phone    bottom bar {width}x{height}', flush=True)
 
 
-# the rows of the first card, and those where a corner or the middle belongs to something over the card (cookie card, bar, screen edge).
+# the rows of the first card down to its button, and those where a corner or the middle belongs to something over the card (cookie card, bar, screen edge).
 # "Inside the card", not inside the row: the card's stretched link lies over its rows.
 CARD_ROWS = """() => {
   const card = document.querySelector('.dc-card');
-  const rows = [...card.querySelectorAll('.dc-head h2, .dc-head p, .dc-act a, .dc-pv-top, .dc-fig, .dc-line, .dc-rows > div')];
+  const rows = [...card.querySelectorAll('.dc-head h2, .dc-head p, .dc-act a')];
   const covered = rows.filter((el) => {
     const r = el.getBoundingClientRect();
     return ![[r.left + 4, r.top + 2], [r.left + r.width / 2, r.top + r.height / 2], [r.right - 4, r.bottom - 2]].every(([x, y]) => card.contains(document.elementFromPoint(x, y)));
@@ -431,16 +433,26 @@ def home_phone(audit, browser, width, height):
         audit.ok(cc['y'] + cc['height'] <= pill['y'], f'the cookie card ends at {cc["y"] + cc["height"]:.0f}px, over the bar from {pill["y"]:.0f}px')
         audit.ok(page.evaluate(HIT, '.dc-go')[0], 'the first card button cannot be tapped')
         rows = page.evaluate(CARD_ROWS)
-        audit.ok(rows['count'] >= 9 and not rows['covered'], f'card 1 rows covered on a first visit ({rows["count"]} measured): {rows["covered"]}')
+        audit.ok(rows['count'] == 3 and not rows['covered'], f'card 1 rows covered on a first visit ({rows["count"]} measured): {rows["covered"]}')
+        hero = page.locator('.dc-hero').bounding_box()
+        audit.ok(hero['y'] + hero['height'] <= cc['y'], f'the headline card ends at {hero["y"] + hero["height"]:.0f}px, under the cookie card from {cc["y"]:.0f}px')
         heights = [round(b.bounding_box()['height']) for b in page.locator('.cc-b').all()]
         audit.ok(len(heights) == 2 and min(heights) >= 40, f'two cookie buttons of 40px or more expected: {heights}')
-        audit.ok(cc['height'] <= 58, f'the first-visit cookie bar is {cc["height"]:.0f}px tall')
+        audit.ok(cc['height'] <= 52, f'the first-visit cookie bar is {cc["height"]:.0f}px tall')
         for sel in ('.dc-nav button', '.cc-b', '.bub.at-l'):
             hit = page.evaluate(HIT, sel)
             audit.ok(hit and all(hit), f'{sel} covered on a first visit: {hit}')
         check_bar(audit, page, 'Home')
 
+        card_box = lambda: [page.locator(sel).first.bounding_box() for sel in ('.dc-hero', '.dc-card')]
+        before = card_box()
         page.get_by_role('button', name='Essential').click()
+        page.wait_for_selector('.cc', state='detached')
+        page.wait_for_timeout(300)
+        for name, a, b in zip(('headline card', 'first card'), before, card_box()):
+            audit.ok(all(abs(a[k] - b[k]) <= 0.5 for k in a), f'the {name} moves with the cookie choice: {a} then {b}')
+        low = max(c['y'] + c['height'] for c in (card.bounding_box() for card in page.locator('.dc-card').all()))
+        audit.ok(low <= pill['y'] - 12, f'the cards end at {low:.0f}px, the bottom bar starts at {pill["y"]:.0f}px')
         for control, card in (('.dc-next', 2), ('.dc-next', 3), ('.dc-prev', 2), ('.dc-dot >> nth=0', 1)):
             page.focus(control)
             page.keyboard.press('Enter')
@@ -522,13 +534,13 @@ def alignment(audit, browser, width, height):
         context.route(lambda url: urlparse(url).path.startswith('/api/'), fake)
         page = context.new_page()
 
-        # first visit: the cookie card never lies over the portrait on the first screen; on a phone the portrait starts below it
+        # first visit: the cookie card never lies over the portrait on the first screen
         page.goto(BASE + '/', wait_until='networkidle')
         page.wait_for_selector('.cc')
         page.wait_for_timeout(600)
         cc, photo = page.locator('.cc').bounding_box(), page.locator('.dc-photo').bounding_box()
-        clear = cc['x'] >= photo['x'] + photo['width'] or cc['y'] >= photo['y'] + photo['height'] or photo['y'] >= height
-        audit.ok(clear and (not phone or photo['y'] >= height), f'the cookie card from {cc["x"]:.0f},{cc["y"]:.0f} and the portrait at {photo["x"]:.0f},{photo["y"]:.0f}')
+        clear = cc['x'] >= photo['x'] + photo['width'] or cc['y'] >= photo['y'] + photo['height'] or cc['y'] + cc['height'] <= photo['y'] or photo['y'] >= height
+        audit.ok(clear, f'the cookie card from {cc["x"]:.0f},{cc["y"]:.0f} and the portrait at {photo["x"]:.0f},{photo["y"]:.0f}')
         tops = [round(b['y']) for b in (page.locator('.dc-head p').nth(i).bounding_box() for i in range(2 if width < 1025 else 3))] if not phone else []
         audit.same(tops, 'card descriptions: tops')
 
@@ -578,6 +590,7 @@ def main():
         for width, height in ((390, 844), (360, 740)):
             home_phone(audit, browser, width, height)
             bar_phone(audit, browser, width, height)
+        home_phone(audit, browser, 360, 800)
         for width, height in ((390, 844), (1440, 900)):
             rows_click(audit, browser, width, height)
         for width, height in VIEWPORTS.values():

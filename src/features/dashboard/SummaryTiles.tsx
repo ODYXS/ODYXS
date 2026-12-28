@@ -10,6 +10,7 @@ import { Pill } from '../../components/Pill';
 import type { PortfolioSummary } from '../../lib/portfolio';
 import { NOT_AVAILABLE } from '../plan/planData';
 import type { PlanState } from '../plan/usePlan';
+import type { CurrencyCode } from '../../lib/currency';
 import '../../theme/quickactions.css';
 import { useCurrency } from './data/CurrencyContext';
 import type { QuotesStatus } from './data/useLiveQuotes';
@@ -21,6 +22,23 @@ import { investedFees, plural } from './traceMath';
 
 // trend: the portfolio value over the last month (from the evolution data); without it net worth has no line
 type SummaryTilesProps = { summary: PortfolioSummary; lastUpdated: Date | null; quotesStatus: QuotesStatus; positionsStatus: RowsStatus; trend?: number[] | null; cash: PlanState; onEditCash: (opener: HTMLElement) => void; pulse: Pulse | null }; // pulse: what happened today, null = nothing
+
+// the cash balance in the display currency; null = it cannot be converted right now (never counted as something else)
+const shownCash = ({ plan, status }: PlanState, convert: (amount: number, from: CurrencyCode) => number | null) => (status === 'ready' && plan.cash > 0 ? convert(plan.cash, plan.currency) : 0);
+
+// "Cash <balance> · Update", on the Overview and Holdings tabs: it opens Update cash. Nothing while the balance loads.
+export const CashChip = ({ cash: state, onEditCash }: { cash: PlanState; onEditCash: (opener: HTMLElement) => void }) => {
+  const { format, convert } = useCurrency();
+  if (state.status === 'unavailable') return <p className="dash-note-sm">Cash: {NOT_AVAILABLE.toLowerCase()}</p>;
+  if (state.status !== 'ready') return null;
+  const cash = shownCash(state, convert);
+  return (
+    <Pill size="compact" className="dash-cash-chip" aria-haspopup="dialog" onClick={(e) => onEditCash(e.currentTarget as HTMLElement)}>
+      {/* without a rate the balance shows in its own currency */}
+      <span>Cash {cash === null ? format(state.plan.cash, state.plan.currency) : format(cash)} <span aria-hidden="true">&middot;</span> Update<span className="sr"> cash</span></span>
+    </Pill>
+  );
+};
 
 const COUNT_MS = 1600; // the count-up
 const STAGGER_MS = 90; // between the stats' count-ups
@@ -49,15 +67,15 @@ const SkeletonBand = () => (
   </div>
 );
 
-export const SummaryTiles = ({ summary, lastUpdated, quotesStatus, positionsStatus, trend, cash: { plan, status: planStatus }, onEditCash, pulse }: SummaryTilesProps) => {
+export const SummaryTiles = ({ summary, lastUpdated, quotesStatus, positionsStatus, trend, cash: stored, onEditCash, pulse }: SummaryTilesProps) => {
+  const { plan, status: planStatus } = stored;
   const { currency, format, rates, ratesStatus, convert } = useCurrency();
   const { rows, staleCount, netWorth, totalCost, totalGain, totalGainPct, dayChange } = summary;
   const valued = rows.length - staleCount > 0;
   const loading = positionsStatus === 'loading' || planStatus === 'loading' || ratesStatus === 'loading' || (rows.length > 0 && (quotesStatus === 'idle' || quotesStatus === 'loading'));
   const noQuote = rows.filter((r) => r.valuation.stale && r.valuation.reason === 'no-quote').length;
   const other = staleCount - noQuote;
-  // the cash balance in the display currency; null = it cannot be converted right now (never counted as something else)
-  const cash = planStatus === 'ready' && plan.cash > 0 ? convert(plan.cash, plan.currency) : 0;
+  const cash = shownCash(stored, convert);
   const hasCash = !!cash;
   const total = netWorth + (cash ?? 0);
   // cash alone is a net worth; cash next to positions that have no price is not
@@ -118,13 +136,7 @@ export const SummaryTiles = ({ summary, lastUpdated, quotesStatus, positionsStat
       {!loading && (
         <div className="dash-foot">
           {basis && <p className="dash-note-sm">{basis}</p>}
-          {planStatus === 'unavailable' && <p className="dash-note-sm">Cash: {NOT_AVAILABLE.toLowerCase()}</p>}
-          {planStatus === 'ready' && (
-            <Pill size="compact" className="dash-cash-chip" aria-haspopup="dialog" onClick={(e) => onEditCash(e.currentTarget as HTMLElement)}>
-              {/* without a rate the balance shows in its own currency */}
-              <span>Cash {cash === null ? format(plan.cash, plan.currency) : format(cash)} <span aria-hidden="true">&middot;</span> Update<span className="sr"> cash</span></span>
-            </Pill>
-          )}
+          <CashChip cash={stored} onEditCash={onEditCash} />
         </div>
       )}
       {!loading && pulse && (

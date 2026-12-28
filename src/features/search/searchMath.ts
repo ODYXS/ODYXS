@@ -22,8 +22,10 @@ export const SECTIONS: { id: SectionId; label: string }[] = [
 const MEMBER_ONLY: readonly SectionId[] = ['holdings', 'plan', 'watchlist'];
 const SUGGESTED = 3; // starter questions shown before anything is typed
 
+export type JumpGroup = 'Pages' | 'Your tickers' | 'Search results' | 'Ask AI';
+
 // a row does one thing: `ask` sends that question, `act` acts on the ticker, a bare ticker opens its Deep-Dive, a section goes there
-export type JumpItem = { key: string; title: string; name: string; meta: string; ticker?: string; section?: SectionId; act?: 'queue' | 'add'; ask?: string };
+export type JumpItem = { key: string; title: string; name: string; meta: string; group: JumpGroup; ticker?: string; section?: SectionId; act?: 'queue' | 'add'; ask?: string };
 
 // a sentence to answer rather than a ticker, company or page to find; such text is never sent to the stock search
 export const isQuestion = (raw: string): boolean => {
@@ -62,12 +64,12 @@ export type JumpInput = {
   failed?: boolean; // the stock search gave up on this query
 };
 
-const suggested = (s: Suggestion): JumpItem => ({ key: `q-${s.id}`, title: s.title, name: '', meta: 'Ask AI', ask: s.title });
+const suggested = (s: Suggestion): JumpItem => ({ key: `q-${s.id}`, title: s.title, name: '', meta: 'Ask AI', group: 'Ask AI', ask: s.title });
 
 // the four things to do with the best ticker; signed out, only the two that need no account
 const actions = (item: JumpItem & { ticker: string }, member: boolean, canQueue: boolean): JumpItem[] => {
   const { ticker } = item;
-  const row = (id: string, title: string, rest: Partial<JumpItem> = {}): JumpItem => ({ key: `${id}-${ticker}`, title, name: '', meta: '', ticker, ...rest });
+  const row = (id: string, title: string, rest: Partial<JumpItem> = {}): JumpItem => ({ key: `${id}-${ticker}`, title, name: '', meta: '', group: item.group, ticker, ...rest });
   return [
     { ...item, title: `Open ${ticker} Deep-Dive` },
     ...(member && canQueue ? [row('queue', `Queue ${ticker} in Buy Next`, { act: 'queue' })] : []),
@@ -81,11 +83,13 @@ const actions = (item: JumpItem & { ticker: string }, member: boolean, canQueue:
 export const jumpItems = ({ query, held, watched, names, found, member, canQueue, searching, failed }: JumpInput): JumpItem[] => {
   const q = query.trim().toLowerCase();
   const tickers = [...new Set(held)];
-  const stock = (ticker: string, meta: string): JumpItem => ({ key: `t-${ticker}`, title: ticker, name: names[ticker] ?? '', meta, ticker });
+  const mine = new Set([...held, ...watched]);
+  const groupOf = (ticker: string): JumpGroup => (mine.has(ticker) ? 'Your tickers' : 'Search results');
+  const stock = (ticker: string, meta: string): JumpItem => ({ key: `t-${ticker}`, title: ticker, name: names[ticker] ?? '', meta, group: groupOf(ticker), ticker });
   const local: JumpItem[] = [
     ...tickers.map((t) => stock(t, 'Holding')),
     ...[...new Set(watched)].filter((t) => !tickers.includes(t)).map((t) => stock(t, 'Watchlist')),
-    ...SECTIONS.filter((s) => member || !MEMBER_ONLY.includes(s.id)).map((s) => ({ key: `s-${s.id}`, title: s.label, name: '', meta: 'Section', section: s.id })),
+    ...SECTIONS.filter((s) => member || !MEMBER_ONLY.includes(s.id)).map((s) => ({ key: `s-${s.id}`, title: s.label, name: '', meta: 'Section', group: 'Pages' as const, section: s.id })),
   ];
   if (q === '') return [...local, ...SUGGESTIONS.slice(0, SUGGESTED).map(suggested)];
   const matches = local.flatMap((item) => {
@@ -93,7 +97,7 @@ export const jumpItems = ({ query, held, watched, names, found, member, canQueue
     return n === null ? [] : [{ item, n }];
   }).sort((a, b) => a.n - b.n).map((m) => m.item);
   const listed = new Set(matches.map((m) => m.ticker));
-  const extra: JumpItem[] = found.filter((r) => !listed.has(r.symbol)).map((r) => ({ key: `t-${r.symbol}`, title: r.symbol, name: r.name, meta: `${r.exchange} · ${r.type}`, ticker: r.symbol }));
+  const extra: JumpItem[] = found.filter((r) => !listed.has(r.symbol)).map((r) => ({ key: `t-${r.symbol}`, title: r.symbol, name: r.name, meta: `${r.exchange} · ${r.type}`, group: groupOf(r.symbol), ticker: r.symbol }));
   const exact = (item: JumpItem) => item.title.toLowerCase() === q; // the symbol typed in full beats a page that only contains it
   // no answer from the search: the typed symbol is still offered, after what is known here
   const typed = failed ? typedTicker(query) : null;
@@ -104,11 +108,20 @@ export const jumpItems = ({ query, held, watched, names, found, member, canQueue
   if (q.length >= 3) rows.push(...filterSuggestions(SUGGESTIONS, q).map(suggested));
   const question = cleanQuestion(query);
   if (!question) return rows;
-  const free: JumpItem = { key: 'ask', title: 'Ask AI', name: question, meta: 'Enter', ask: question };
+  const free: JumpItem = { key: 'ask', title: 'Ask AI', name: question, meta: 'Enter', group: 'Ask AI', ask: question };
   if (isQuestion(query)) return [free, ...rows];
   // while the search is still out, a lone "Ask AI" row would take the Enter meant for a ticker
   return searching && rows.length === 0 ? rows : [...rows, free];
 };
+
+// the headings: neighbouring rows of one group share one. The order is left alone, so a group can come back further up the ranking.
+export const jumpRuns = (items: JumpItem[]): { group: JumpGroup; start: number; items: JumpItem[] }[] =>
+  items.reduce<{ group: JumpGroup; start: number; items: JumpItem[] }[]>((runs, item, i) => {
+    const run = runs[runs.length - 1];
+    if (run?.group === item.group) run.items.push(item);
+    else runs.push({ group: item.group, start: i, items: [item] });
+    return runs;
+  }, []);
 
 // arrows move and wrap, Enter picks; the first row is highlighted to begin with. Escape and Tab belong to the dialog.
 // The list is drawn bottom up (first row next to the input), so the arrow that points up goes to the next row.

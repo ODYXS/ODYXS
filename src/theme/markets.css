@@ -50,3 +50,8 @@
 .mk-movers .mk-num:last-child{grid-area:move}
 
 @media (max-width:479.98px){.mk-tile{padding:var(--sp-2)}}
+/* phones: a long company name takes two lines, and a status line breaks between the status and its time, never inside the date */
+@media (max-width:767.98px){
+  .mk-company{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
+  .mk-asof time{white-space:nowrap}
+}

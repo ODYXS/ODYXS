@@ -31,6 +31,7 @@ type PositionsSectionProps = {
   extras: boolean | null; // for the edit dialog
   onUpdate: (id: string, input: PositionInput) => Promise<MutationResult>;
   onRemove: (id: string) => Promise<MutationResult>;
+  cash?: ReactNode; // the cash chip, beside "Add position"
 };
 
 type Open = { kind: 'edit' | 'delete'; position: Position; opener: HTMLElement };
@@ -47,7 +48,7 @@ export const NoPositions = ({ onAdd, children }: { onAdd: (e: MouseEvent) => voi
   </section>
 );
 
-export const PositionsSection = ({ rows, quotes, status, error, extras, onUpdate, onRemove }: PositionsSectionProps) => {
+export const PositionsSection = ({ rows, quotes, status, error, extras, onUpdate, onRemove, cash }: PositionsSectionProps) => {
   const { format, hidden, convert, currency } = useCurrency();
   const positionDialog = usePositionDialog();
   const qty = (n: number) => (hidden ? MASKED : new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 }).format(n));
@@ -158,7 +159,10 @@ export const PositionsSection = ({ rows, quotes, status, error, extras, onUpdate
     <section className="glass-card lg dash-card" aria-labelledby="positions-title">
       <div className="dash-sec-head">
         <h2 id="positions-title" className="dash-h">Positions</h2>
-        {status === 'ready' && <Pill size="compact" className="dash-add" aria-haspopup="dialog" onClick={(e) => positionDialog.open({ opener: e.currentTarget as HTMLElement })}><Icon name="plus" /><span>Add position</span></Pill>}
+        <div className="dash-sec-acts">
+          {status === 'ready' && <Pill size="compact" className="dash-add" aria-haspopup="dialog" onClick={(e) => positionDialog.open({ opener: e.currentTarget as HTMLElement })}><Icon name="plus" /><span>Add position</span></Pill>}
+          {cash}
+        </div>
       </div>
 
       {status === 'loading' && <div className="dash-skel-list" role="status" aria-busy="true" aria-label="Loading positions"><i /><i /><i /></div>}

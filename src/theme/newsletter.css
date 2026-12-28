@@ -51,6 +51,14 @@ html.rh .nl-actions .nl-icon{display:inline-grid;place-items:center;flex:none;wi
   .bf-chips a.bf-chip,.bf-chips .tick-link,.bf-matches .tick-link{position:relative}
   .bf-chips a.bf-chip::after,.bf-chips .tick-link::after,.bf-matches .tick-link::after{content:"";position:absolute;inset:-6px 0}
   .bf-chips.bf-src{margin-block:auto -6px;padding-block:6px}   /* the 44px hit area is not clipped by the scrolling row */
+  /* topic and tickers: one row that scrolls sideways and fades at the right edge. The padding keeps the 44px hit areas and the focus ring unclipped,
+     and lets the last chip scroll clear of the fade. */
+  .bf-chips.bf-meta{align-self:stretch;flex-wrap:nowrap;max-width:none;margin:-6px -4px;padding:6px var(--sp-5) 6px 4px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;
+    -webkit-mask-image:linear-gradient(to right,#000 calc(100% - var(--sp-5)),transparent);mask-image:linear-gradient(to right,#000 calc(100% - var(--sp-5)),transparent)}
+  .bf-meta::-webkit-scrollbar{display:none}
+  .bf-meta>li{flex:none}
+  /* Earnings: a long company name takes a second line instead of an ellipsis (scoped to /brief: the dashboard shares these rows) */
+  .nl .nl-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
 }
 /* the takeaways' head: the one attribution pill, and for the owner the two controls */
 .bf-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2) var(--sp-4);min-width:0}
