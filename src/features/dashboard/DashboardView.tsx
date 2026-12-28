@@ -106,7 +106,7 @@ export const DashboardView = () => {
           <NextMoveCard model={plan} />
           {!nothing && (
             <>
-              <EvolutionCard evo={evo} positionCount={positions.items.length} positionsStatus={positions.status} plan={plan.loading || plan.status === 'error' ? undefined : plan.overlay} day={payDay} onDay={setPayDay} />
+              <EvolutionCard evo={evo} rows={summary.rows} positionCount={positions.items.length} positionsStatus={positions.status} plan={plan.loading || plan.status === 'error' ? undefined : plan.overlay} day={payDay} onDay={setPayDay} />
               <RiskCard rows={summary.rows} quotes={quotes} evo={evo} positionsStatus={positions.status} quotesStatus={quotesStatus} extras={extras} onSetType={positions.setAssetType} />
             </>
           )}

@@ -21,6 +21,24 @@ export const LISTINGS: Record<string, readonly string[]> = {
   Apple: ['AAPL'], NVIDIA: ['NVDA'], Microsoft: ['MSFT'], Amazon: ['AMZN'], 'Alphabet A': ['GOOGL'], 'Alphabet C': ['GOOG'], Broadcom: ['AVGO'], 'Meta Platforms': ['META'], Tesla: ['TSLA'],
   'Eli Lilly': ['LLY'], 'Taiwan Semiconductor': ['TSM'], 'Berkshire Hathaway B': ['BRK-B', 'BRK-A'], 'Space Exploration Technologies': ['SPCX'], 'Micron Technology': ['MU'], 'Advanced Micro Devices': ['AMD'],
   TotalEnergies: ['TTE.PA', 'TTE'], 'Schneider Electric': ['SU.PA'], Airbus: ['AIR.PA'], 'Air Liquide': ['AI.PA'], Sanofi: ['SAN.PA', 'SNY'], "L'Oréal": ['OR.PA'], Safran: ['SAF.PA'], 'BNP Paribas': ['BNP.PA'], LVMH: ['MC.PA'], AXA: ['CS.PA'],
+  // the sector funds' companies
+  'Cisco Systems': ['CSCO'], Palantir: ['PLTR'], 'Palo Alto Networks': ['PANW'], Intel: ['INTC'], 'JPMorgan Chase': ['JPM'], Visa: ['V'],
+  Mastercard: ['MA'], 'Bank of America': ['BAC'], 'Wells Fargo': ['WFC'], 'Goldman Sachs': ['GS'], 'Morgan Stanley': ['MS'], Citigroup: ['C'],
+  BlackRock: ['BLK'], 'Johnson & Johnson': ['JNJ'], AbbVie: ['ABBV'], Merck: ['MRK'], UnitedHealth: ['UNH'], 'Thermo Fisher Scientific': ['TMO'],
+  Amgen: ['AMGN'], 'Gilead Sciences': ['GILD'], 'Abbott Laboratories': ['ABT'], Pfizer: ['PFE'], ExxonMobil: ['XOM'], Chevron: ['CVX'],
+  ConocoPhillips: ['COP'], 'Valero Energy': ['VLO'], Williams: ['WMB'], 'Phillips 66': ['PSX'], 'Marathon Petroleum': ['MPC'], 'EOG Resources': ['EOG'],
+  SLB: ['SLB'], 'Targa Resources': ['TRGP'], 'Home Depot': ['HD'], "McDonald's": ['MCD'], TJX: ['TJX'], "Lowe's": ['LOW'],
+  Starbucks: ['SBUX'], 'Booking Holdings': ['BKNG'], Marriott: ['MAR'], Hilton: ['HLT'], 'GE Aerospace': ['GE'], RTX: ['RTX'],
+  Caterpillar: ['CAT'], 'GE Vernova': ['GEV'], 'Union Pacific': ['UNP'], Deere: ['DE'], Eaton: ['ETN'], Boeing: ['BA'],
+  'Lockheed Martin': ['LMT'], Uber: ['UBER'], Walmart: ['WMT'], Costco: ['COST'], 'Procter & Gamble': ['PG'], 'Coca-Cola': ['KO'],
+  'Philip Morris': ['PM'], PepsiCo: ['PEP'], Altria: ['MO'], 'Colgate-Palmolive': ['CL'], Mondelez: ['MDLZ'], Target: ['TGT'],
+  'NextEra Energy': ['NEE'], 'Southern Company': ['SO'], 'Duke Energy': ['DUK'], 'Constellation Energy': ['CEG'], 'American Electric Power': ['AEP'], 'Dominion Energy': ['D'],
+  Sempra: ['SRE'], 'Xcel Energy': ['XEL'], Entergy: ['ETR'], Vistra: ['VST'], Welltower: ['WELL'], Prologis: ['PLD'],
+  Equinix: ['EQIX'], 'American Tower': ['AMT'], 'Simon Property': ['SPG'], 'Vivmark Residential': ['?'], Ventas: ['VTR'], 'Digital Realty': ['DLR'],
+  'Realty Income': ['O'], 'Public Storage': ['PSA'], Linde: ['LIN'], Newmont: ['NEM'], Nucor: ['NUE'], 'Martin Marietta': ['MLM'],
+  'Sherwin-Williams': ['SHW'], Ecolab: ['ECL'], 'Steel Dynamics': ['STLD'], 'Vulcan Materials': ['VMC'], 'Air Products': ['APD'], 'PPG Industries': ['PPG'],
+  AppLovin: ['APP'], 'AT&T': ['T'], Netflix: ['NFLX'], Verizon: ['VZ'], 'T-Mobile US': ['TMUS'], Disney: ['DIS'],
+  Comcast: ['CMCSA'],
 };
 
 export type Overlap = {

@@ -1,0 +1,43 @@
+/* /updates ("What's new", features/updates) and the dot on the Updates bubble of "/". Tokens only. Phone first. */
+
+a.bub{text-decoration:none}
+.upd-dot{position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:var(--r-pill);background:var(--accent);box-shadow:0 0 0 2px var(--solid)}
+
+.wn{width:min(760px,var(--page-w));margin-inline:auto;padding-bottom:var(--sp-6);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sec-gap)}
+html.rh .wn .wn-back{justify-self:start;min-height:44px}
+.wn-back .ic{rotate:180deg}
+
+.wn .wn-card{width:100%;align-items:stretch;gap:var(--sp-5);padding:20px;overflow-wrap:anywhere}
+@media (min-width:700px){.wn .wn-card{padding:40px}}
+.wn-card>.eyebrow{justify-content:center}
+.wn-card>.display{max-width:none;margin-top:calc(-1 * var(--sp-3));font-size:clamp(2rem,6vw,2.6rem)}
+.wn h2{margin:0;font-size:1.05rem;font-weight:var(--w-semibold);letter-spacing:-.01em;line-height:1.35;text-wrap:balance}
+
+.wn-alerts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-3) var(--sp-4);padding:var(--sp-4);border-radius:var(--r-lg);background:var(--card);box-shadow:inset 0 0 0 var(--bw) var(--hair)}
+.wn-alerts>div:first-child{flex:1 1 220px;min-width:0;display:grid;gap:var(--sp-1)}
+.wn-alerts p{margin:0;color:var(--muted);font-size:.88rem;line-height:1.5}
+.wn-alerts>.dash-radio{width:min(100%,168px)}
+html.rh .wn-alerts .dash-radio button.pill{min-height:44px}
+
+.wn-list,.wn-patches{margin:0;padding:0;list-style:none}
+.wn-list{display:grid;gap:var(--sp-5)}
+
+.wn-big{display:grid;gap:var(--sp-3);padding:20px 22px;border-radius:var(--r-lg);border:var(--bw) solid color-mix(in oklab,var(--accent) 32%,transparent);background:color-mix(in oklab,var(--accent) 10%,var(--solid))}
+.wn-big ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--sp-2);line-height:1.5}
+.wn-big li{position:relative;padding-left:var(--sp-5)}
+.wn-big li::before{content:"";position:absolute;left:var(--sp-1);top:calc(.75em - 4px);width:8px;height:8px;border-radius:var(--r-pill);border:1.5px solid var(--accent)}
+
+.wn-meta{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3);min-height:24px}
+.wn-v{padding:0 var(--sp-3);border-radius:var(--r-pill);font-size:.8rem;font-weight:var(--w-semibold);line-height:24px}
+.wn-big .wn-v{background:var(--accent-fill);color:#fff}
+.wn-tag{color:var(--accent);font-size:.75rem;font-weight:var(--w-semibold);letter-spacing:.14em;text-transform:uppercase}
+.wn-meta time{color:var(--muted);font-size:.82rem}
+.wn-big time{margin-left:auto}
+
+/* small updates hang under their big one on a thin L-shaped tree line */
+.wn-patches{margin-left:var(--sp-4)}
+.wn-patches li{--line:1.5px solid color-mix(in oklab,var(--muted) 45%,var(--solid));position:relative;display:grid;gap:var(--sp-1);padding:var(--sp-3) 0 0 var(--sp-5)}
+.wn-patches li::before{content:"";position:absolute;left:0;top:0;width:var(--sp-4);height:calc(var(--sp-3) + 12px);border-left:var(--line);border-bottom:var(--line);border-bottom-left-radius:10px}
+.wn-patches li:not(:last-child)::after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:var(--line)}
+.wn-patches p:not(.wn-meta){margin:0;line-height:1.5}
+.wn-patches .wn-v{background:color-mix(in oklab,var(--accent) 16%,transparent);color:var(--ink)}

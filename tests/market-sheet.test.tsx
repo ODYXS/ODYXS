@@ -53,6 +53,14 @@ describe('view', () => {
     expect(html).not.toMatch(/null|undefined|NaN/);
   });
 
+  it('shows a sector fund with its P/E and a button for each company', () => {
+    const { name, holdings, sectors, pe } = FUNDS.XLK!;
+    const html = show({ kind: 'sector', symbol: 'XLK', name: 'Technology', fund: { symbol: 'XLK', name, holdings, sectors, pe }, inIndex: { pct: 35.2, asOf: '2026-12-24' } });
+    expect(html).toContain('Price/earnings of XLK');
+    expect(html).not.toContain('Not available');
+    expect(html.match(/<button[^>]*tick-link/g)).toHaveLength(11); // ten companies and the fund
+  });
+
   it('names and dates the fund that stands in, with a button for each company', () => {
     const { name, holdings, sectors } = FUNDS.SPY!;
     const html = show({ symbol: '^GSPC', name: 'S&P 500', fund: { symbol: 'SPY', name, holdings, sectors } });

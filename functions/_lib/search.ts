@@ -59,7 +59,8 @@ export const matchSymbol = (results: SearchResult[], symbol: string): SearchResu
 export const SECTOR_MAX = 40;
 
 // What /api/names keeps per symbol: the company name and a short English sector label (absent when Yahoo gives none).
-export type SymbolInfo = { name: string; sector?: string };
+// industry: Yahoo's finer label, only read by the expected growth benchmark.
+export type SymbolInfo = { name: string; sector?: string; industry?: string };
 
 // ETFs have no sector on Yahoo's side: they are labelled "ETF". Otherwise the display sector, else the plain one.
 const sectorOf = (item: Record<string, unknown>): string | undefined =>
@@ -73,7 +74,8 @@ export const lookupSymbol = (body: unknown, symbol: string): SymbolInfo | undefi
     const result = toResult(item, true);
     if (result?.symbol !== symbol.toUpperCase()) continue;
     const sector = sectorOf(item);
-    return { name: result.name, ...(sector ? { sector } : {}) };
+    const industry = clean(item?.industry, SECTOR_MAX);
+    return { name: result.name, ...(sector ? { sector } : {}), ...(industry ? { industry } : {}) };
   }
   return undefined;
 };

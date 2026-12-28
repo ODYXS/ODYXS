@@ -98,7 +98,7 @@ export const buildDetail = ({ symbol, name, kind }: Market, own: Bars, income: B
   const last = own.bars[own.bars.length - 1];
   const yields = kind === 'sector' ? { symbol, from: own } : income && standInOf(symbol) ? { symbol: standInOf(symbol)!, from: income } : null;
   const paid = yields && dividendYield(yields.from.dividends, yields.from.bars[yields.from.bars.length - 1].c, now);
-  const fund = standInOf(symbol);
+  const fund = kind === 'sector' ? symbol : standInOf(symbol); // a sector row is a fund itself
   const spy = FUNDS.SPY;
   const weight = kind === 'sector' ? spy.sectors?.rows.find(([s]) => s === (name === 'Technology' ? 'Information Technology' : name))?.[1] : undefined;
   return {
@@ -107,7 +107,7 @@ export const buildDetail = ({ symbol, name, kind }: Market, own: Bars, income: B
     opened: last.o, dayLow: last.l, dayHigh: last.h,
     ...statsOf(symbol, own),
     dividend: yields && paid !== null ? { pct: paid!, of: yields.symbol } : null,
-    fund: fund ? { symbol: fund, name: FUNDS[fund].name, ofIndex: FUNDS[fund].ofIndex, holdings: FUNDS[fund].holdings, sectors: FUNDS[fund].sectors } : null,
+    fund: fund ? { symbol: fund, name: FUNDS[fund].name, ofIndex: FUNDS[fund].ofIndex, holdings: FUNDS[fund].holdings, sectors: FUNDS[fund].sectors, pe: FUNDS[fund].pe } : null,
     inIndex: weight === undefined || !spy.sectors ? null : { pct: weight, asOf: spy.sectors.asOf },
     // the ten largest of every fund in the table, so the overlap is worked out in the browser
     weights: kind === 'index' ? Object.fromEntries(Object.entries(FUNDS).map(([s, f]) => [s, f.holdings])) : {},

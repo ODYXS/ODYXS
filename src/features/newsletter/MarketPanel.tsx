@@ -112,15 +112,39 @@ const Regime = ({ detail: d }: { detail: MarketDetail }) => {
   );
 };
 
+const Companies = ({ rows, note }: { rows: [string, number][]; note: string }) => {
+  const most = rows[0]?.[1] || 1;
+  return (
+    <Section title="Ten largest companies" note={note}>
+      <ul className="fin-hold">
+        {rows.map(([name, weight]) => {
+          const ticker = LISTINGS[name]?.[0];
+          const cells = <><span>{name}</span><span className="fin-track" aria-hidden="true"><i style={{ width: `${(weight / most) * 100}%` }} /></span><b>{pct(weight, 2)}</b></>;
+          return <li key={name}>{ticker ? <TickerLink ticker={ticker} className="ms-row" label={`${name}, ${pct(weight, 2)}, open ${ticker}`}>{cells}<Icon name="chevronRight" /></TickerLink> : <div>{cells}</div>}</li>;
+        })}
+      </ul>
+    </Section>
+  );
+};
+
 const Inside = ({ detail: d }: { detail: MarketDetail }) => {
   const { fund } = d;
   if (d.kind === 'sector') {
     return (
-      <Section title="In the S&P 500">
-        {d.inIndex ? <p>This sector is <b>{pct(d.inIndex.pct)}</b> of the S&amp;P 500, by the weights SPY published for {fullDate(d.inIndex.asOf)}.</p> : <p>Its weight in the S&amp;P 500 is not available.</p>}
-        <p><TickerLink ticker={d.symbol}>Open {d.symbol} as a fund</TickerLink></p>
-        <p className="st-note">Not available from a source open to ODYXS: its P/E, its largest companies and their weights.</p>
-      </Section>
+      <>
+        <Section title="In the S&P 500">
+          {d.inIndex ? <p>This sector is <b>{pct(d.inIndex.pct)}</b> of the S&amp;P 500, by the weights SPY published for {fullDate(d.inIndex.asOf)}.</p> : <p>Its weight in the S&amp;P 500 is not available.</p>}
+          {fund?.pe && <p>Price/earnings of {d.symbol} on next year&rsquo;s forecast: <b>{amount(fund.pe.value, 1)}</b>, published by State Street for {fullDate(fund.pe.asOf)}.</p>}
+          <p><TickerLink ticker={d.symbol}>Open {d.symbol} as a fund</TickerLink></p>
+          {!fund && <p className="st-note">Not available from a source open to ODYXS: its P/E, its largest companies and their weights.</p>}
+        </Section>
+        {fund && (
+          <>
+            <Companies rows={fund.holdings.rows} note={`${fund.symbol}, ${fullDate(fund.holdings.asOf)}`} />
+            <p className="st-note">{fund.name} holds the S&amp;P 500 companies of this sector. Weights copied by hand on the date shown.</p>
+          </>
+        )}
+      </>
     );
   }
   const us = fund && indexOf(fund.symbol)?.us;
@@ -128,19 +152,10 @@ const Inside = ({ detail: d }: { detail: MarketDetail }) => {
   const none = <p className="st-note">Not available from a source open to ODYXS: {missing.join(', ')}.</p>;
   if (!fund) return <Section title="What is inside">{none}</Section>;
   const about = (asOf: string) => `${fund.symbol}, ${fullDate(asOf)}`;
-  const most = fund.holdings.rows[0]?.[1] || 1;
   const widest = Math.max(...(fund.sectors?.rows.map(([, p]) => p) ?? [1]));
   return (
     <>
-      <Section title="Ten largest companies" note={about(fund.holdings.asOf)}>
-        <ul className="fin-hold">
-          {fund.holdings.rows.map(([name, weight]) => {
-            const ticker = LISTINGS[name]?.[0];
-            const cells = <><span>{name}</span><span className="fin-track" aria-hidden="true"><i style={{ width: `${(weight / most) * 100}%` }} /></span><b>{pct(weight, 2)}</b></>;
-            return <li key={name}>{ticker ? <TickerLink ticker={ticker} className="ms-row" label={`${name}, ${pct(weight, 2)}, open ${ticker}`}>{cells}<Icon name="chevronRight" /></TickerLink> : <div>{cells}</div>}</li>;
-          })}
-        </ul>
-      </Section>
+      <Companies rows={fund.holdings.rows} note={about(fund.holdings.asOf)} />
       {fund.sectors && (
         <Section title="Sectors" note={about(fund.sectors.asOf)}>
           <dl className="fin-bars">

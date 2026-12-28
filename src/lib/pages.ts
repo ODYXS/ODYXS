@@ -10,6 +10,7 @@ export const PAGE_META: Record<string, PageMeta> = {
   '/dashboard': { title: 'Dashboard | ODYXS', description: 'Your portfolio and watchlist with live prices, risk check and performance, in the currency you choose.' },
   '/brief': { title: 'Daily Brief | ODYXS', description: 'The last 24 hours of financial news in a two-minute brief with sources, and the earnings dates coming up.' },
   '/legal': { title: 'Legal notice | ODYXS', description: 'Informational disclaimer, data sources, cookies and local storage, and how ODYXS handles your data.' },
+  '/updates': { title: "What's new | ODYXS", description: 'Patch notes for ODYXS: what changed and when, newest first.' },
 };
 
 export const NOT_FOUND_META: PageMeta = { title: 'Page not found | ODYXS', description: 'This page does not exist on ODYXS.' };

@@ -1,10 +1,10 @@
-// The one open overlay of the shell: the Tools (dock or tray), the Account sheet or the Updates dialog. Opening one replaces the other and closes the search panel,
+// The one open overlay of the shell: the Tools (dock or tray) or the Account sheet. Opening one replaces the other and closes the search panel,
 // and opening the search closes them; useOverlayRules (mounted once, in Layout) closes them when the cookie panel opens or the page changes.
 import { useEffect, useSyncExternalStore } from 'react';
 import { closeConsentPreferences, useConsent } from '../cookies/consentStore';
 import { closeQuickJump, onQuickJumpOpen } from '../search/quickJumpStore';
 
-export type Overlay = 'tools' | 'account' | 'updates' | null;
+export type Overlay = 'tools' | 'account' | null;
 
 let current: Overlay = null;
 const listeners = new Set<() => void>();

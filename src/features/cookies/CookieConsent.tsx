@@ -1,9 +1,10 @@
 // Cookie consent, Revision Hub's (base/cookies.js): a glass card floating bottom right, never in the page flow (a bar on the first visit, then the
-// preferences panel). Once a choice exists it collapses into the round Cookies bubble on "/" and disappears elsewhere; "Cookies" in the footer
+// preferences panel; on phones the bar is one row with two equal answers, and Customise is left to the footer's "Cookies" and /legal). Once a choice exists it collapses into the round Cookies bubble on "/" and disappears elsewhere; "Cookies" in the footer
 // reopens it on every page. Choices live in consentStore. Styles: theme/cookies.css. Reduced motion: the new face only fades.
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Icon } from '../../components/icons';
+import { usePhone } from '../../components/usePhone';
 import { pageKey } from '../../lib/pages';
 import '../../theme/cookies.css';
 import { closeConsentPreferences, openConsentPreferences, saveConsent, useConsent } from './consentStore';
@@ -15,9 +16,9 @@ const token = (name: string) => getComputedStyle(document.documentElement).getPr
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // already on the Legal page the link only scrolls (no page transition); from another page the route transition runs first
-const DetailsLink = () => {
+const DetailsLink = ({ children = 'What is stored' }: { children?: string }) => {
   const { pathname } = useLocation();
-  return <Link to="/legal#cookies" viewTransition={pathname !== '/legal'}>What is stored</Link>;
+  return <Link to="/legal#cookies" viewTransition={pathname !== '/legal'}>{children}</Link>;
 };
 
 type SwitchProps = { id: string; on: boolean; onToggle: () => void };
@@ -28,6 +29,7 @@ const Switch = ({ id, on, onToggle }: SwitchProps) => (
 export const CookieConsent = () => {
   const { consent, panel, opener } = useConsent();
   const home = pageKey(useLocation().pathname) === '/';
+  const phone = usePhone();
   const view = panel ? 'panel' : consent ? (home ? 'dot' : null) : 'bar';
   const [prefs, setPrefs] = useState(consent?.preferences ?? false);
   const surface = useRef<HTMLDivElement>(null);
@@ -92,12 +94,14 @@ export const CookieConsent = () => {
     <div ref={surface} className="cc lg" data-view={view}>
       {view === 'bar' && (
         <div className="cc-face cc-bar" role="dialog" aria-modal="false" aria-label="Cookie choices">
-          <p className="cc-msg">No analytics, ad or tracking cookies. Saving currency and display choices is optional. <DetailsLink />.</p>
+          <p className="cc-msg">
+            {phone ? <DetailsLink>Save your choices? No tracking.</DetailsLink> : <>No analytics, ad or tracking cookies. Saving currency and display choices is optional. <DetailsLink />.</>}
+          </p>
           <div className="cc-actions">
             {/* a plain button, not Pill: it needs a ref to get focus back when the panel closes */}
-            <button ref={customise} type="button" className="cc-b ghost" onClick={openConsentPreferences}>Customise</button>
-            <button type="button" className="cc-b" onClick={() => save(false)}>Reject all</button>
-            <button type="button" className="cc-b" onClick={() => save(true)}>Accept all</button>
+            {!phone && <button ref={customise} type="button" className="cc-b ghost" onClick={openConsentPreferences}>Customise</button>}
+            <button type="button" className="cc-b" onClick={() => save(false)}>{phone ? 'Essential' : 'Reject all'}</button>
+            <button type="button" className="cc-b" onClick={() => save(true)}>{phone ? 'Accept' : 'Accept all'}</button>
           </div>
         </div>
       )}

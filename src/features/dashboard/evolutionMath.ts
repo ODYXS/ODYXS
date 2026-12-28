@@ -97,6 +97,9 @@ export const ONCE_MONTHS = 12; // "one-time" is money paid today: never more tha
 // the contribution day of a month (month0 may run past 11); a day the month does not have becomes its last one
 export const contributionDate = (year: number, month0: number, day: number): number => Date.UTC(year, month0, Math.min(day, new Date(Date.UTC(year, month0 + 1, 0)).getUTCDate()));
 
+// a planned Buy Next purchase: contributions fill it first, and that money grows at its own rate; spread: percentage points either side
+export type QueuedBuy = { amount: number; rate: number; spread: number };
+
 export type ProjectionInput = {
   monthly: number;
   gap: number; // what the safety buffer still misses
@@ -107,13 +110,14 @@ export type ProjectionInput = {
   today: string; // YYYY-MM-DD
   logged: boolean; // this month's amount is already in: the next one is next month's
   range: HistoryRange;
+  auto?: { spread: number; queue: QueuedBuy[] }; // rates taken from the tickers: adds low and high to every projected point
 };
-export type ProjectedPoint = { t: string; value?: number; invested?: number; planned?: number; projected?: number };
+export type ProjectedPoint = { t: string; value?: number; invested?: number; planned?: number; projected?: number; low?: number; high?: number };
 // past: the history points at the start of `points`; added: all the money the plan puts in over the window; toBuffer: the part of it that stays cash
 export type Projection = { past: PortfolioPoint[]; points: ProjectedPoint[]; added: number; toBuffer: number };
 
 // The history, then the plan from its last close, as far ahead as the range. planned = money in (invested so far plus what is added), stepping on each date
-// something is added; projected (rate above 0) = the holdings at the rate, compounded monthly, plus what is added, plus the buffer cash.
+// something is added; projected (rate above 0, or auto) = the holdings at the rate, compounded monthly, plus what is added, plus the buffer cash.
 export const projectPlan = (history: PortfolioPoint[], o: ProjectionInput): Projection => {
   if (history.length < 2 || !(o.monthly > 0)) return { past: history, points: history, added: 0, toBuffer: 0 };
   const last = history[history.length - 1];
@@ -147,25 +151,39 @@ export const projectPlan = (history: PortfolioPoint[], o: ProjectionInput): Proj
   const shown = new Set(exact ? [...adds.keys(), ...grid.filter((g) => g === end || ![...adds.keys()].some((t) => Math.abs(t - g) < (step / 2) * DAY))] : grid);
   const dates = [...new Set([...adds.keys(), ...grid])].sort((a, b) => a - b);
 
-  const factor = monthlyGrowthFactor(o.rate, 'annually');
-  const line = (planned: number, projected: number) => (o.rate > 0 ? { planned, projected } : { planned });
-  let invested = last.value;
+  // what is invested, in pots with a rate each: the holdings, then the queued buys. Auto runs them three times: base, low, high.
+  const queue = o.auto?.queue ?? [];
+  const pots = [{ rate: o.rate, spread: o.auto?.spread ?? 0 }, ...queue];
+  const cases = (o.auto ? [0, -1, 1] : [0]).map((side) => ({
+    factors: pots.map((p) => monthlyGrowthFactor(p.rate + side * p.spread, 'annually')),
+    worth: [last.value, ...queue.map(() => 0)],
+  }));
+  const room = queue.map((q) => q.amount); // what each queued buy still takes
+  const line = (planned: number, [projected, low, high]: number[]) => (o.auto ? { planned, projected, low, high } : o.rate > 0 ? { planned, projected } : { planned });
   let cash = 0;
   let added = 0;
   let gap = lump ? 0 : o.gap;
   let before = from;
   const future = dates.flatMap((t): ProjectedPoint[] => {
-    invested *= factor ** ((t - before) / MONTH);
+    for (const c of cases) c.worth = c.worth.map((w, i) => w * c.factors[i] ** ((t - before) / MONTH));
     before = t;
     const amount = adds.get(t) ?? 0;
     const toBuffer = Math.min(amount, gap);
     gap -= toBuffer;
-    invested += amount - toBuffer;
+    let left = amount - toBuffer;
+    const put = (pot: number, n: number) => cases.forEach((c) => { c.worth[pot] += n; });
+    room.forEach((space, i) => {
+      const n = Math.min(space, left);
+      room[i] -= n;
+      left -= n;
+      put(i + 1, n);
+    });
+    put(0, left);
     const atOnce = t === now ? lump : 0;
     cash += toBuffer + atOnce;
     added += amount + atOnce;
-    return shown.has(t) ? [{ t: new Date(t).toISOString().slice(0, 10), ...line(last.invested + added, invested + cash) }] : [];
+    return shown.has(t) ? [{ t: new Date(t).toISOString().slice(0, 10), ...line(last.invested + added, cases.map((c) => c.worth.reduce((a, b) => a + b, cash))) }] : [];
   });
-  const junction: ProjectedPoint = { ...last, ...line(last.invested, last.value) };
+  const junction: ProjectedPoint = { ...last, ...line(last.invested, [last.value, last.value, last.value]) };
   return { past, points: [...past.slice(0, -1), junction, ...future], added, toBuffer: cash };
 };

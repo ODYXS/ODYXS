@@ -129,6 +129,8 @@ describe('the endpoints', () => {
       const d = (await (await get(detail, `symbol=${s}`)).json()) as MarketDetail;
       expect(d.inIndex?.pct, s).toBeGreaterThan(0);
       expect(d.dividend?.of).toBe(s);
+      expect(d.fund?.holdings.rows, s).toHaveLength(10);
+      expect(d.fund?.pe?.value, s).toBeGreaterThan(0);
     }
   });
 

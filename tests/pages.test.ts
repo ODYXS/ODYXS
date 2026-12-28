@@ -14,6 +14,7 @@ describe('page metadata', () => {
     for (const t of titles) expect(t).toContain('ODYXS');
     expect(pageKey('/Dashboard/')).toBe('/dashboard');
     expect(pageKey('/')).toBe('/');
+    expect(PAGE_META[pageKey('/Updates/')].title).toContain('new');
   });
 
   it('treats /newsletter as an old address of /brief', () => {

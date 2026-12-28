@@ -5,14 +5,11 @@
 import { ProviderError } from '../_lib/backoff';
 import { cached, TTL } from '../_lib/cache';
 import { errorJson, json } from '../_lib/http';
-import { fetchYahooSearch } from '../_lib/providers/yahooSearch';
+import { lookupInfo, NoMatch } from '../_lib/providers/yahooSearch';
 import { searchRateLimited } from '../_lib/ratelimit';
-import { lookupSymbol } from '../_lib/search';
 import type { SymbolInfo } from '../_lib/search';
 import { parseSymbols } from '../_lib/symbols';
 import type { Env } from '../_lib/types';
-
-class NoMatch extends Error {}
 
 const BROWSER_TTL = 86400; // the response as a whole stays a day in the browser; a partial answer is not kept
 
@@ -24,11 +21,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const settled = await Promise.allSettled(
     parsed.symbols.map((symbol) =>
       // v2: the entry holds name and sector. Old name-only entries (key `name:SYMBOL`) are never read, so they cannot hide a sector.
-      cached<SymbolInfo>(env, `name:v2:${symbol}`, TTL.names, async () => {
-        const hit = lookupSymbol(await fetchYahooSearch(symbol), symbol);
-        if (!hit) throw new NoMatch(); // not cached: a miss may be a ranking glitch
-        return hit;
-      }),
+      cached<SymbolInfo>(env, `name:v2:${symbol}`, TTL.names, () => lookupInfo(symbol)),
     ),
   );
   const names: Record<string, string> = {};

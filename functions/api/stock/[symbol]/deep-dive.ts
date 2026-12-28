@@ -3,18 +3,15 @@
 // overlap are worked out in the browser.
 import { cached, TTL } from '../../../_lib/cache';
 import { buildDeepDive, fundSpan, RISK_FREE_PCT } from '../../../_lib/deepDive';
+import { companySources, softSource, TTL_PARTIAL, TTL_WHOLE } from '../../../_lib/deepDiveData';
 import { FUNDS } from '../../../_lib/funds';
 import { errorJson, json } from '../../../_lib/http';
-import { getFinnhubDeep } from '../../../_lib/providers/finnhub';
-import { getYahooDeepSeries, getYahooDetail, getYahooTotalReturn, getYahooYear } from '../../../_lib/providers/yahoo';
+import { getYahooDetail, getYahooTotalReturn, getYahooYear } from '../../../_lib/providers/yahoo';
 import { rateLimited } from '../../../_lib/ratelimit';
 import { avgVolume } from '../../../_lib/stockMath';
-import { parseSymbols, regionOf } from '../../../_lib/symbols';
+import { parseSymbols } from '../../../_lib/symbols';
 import type { Env } from '../../../_lib/types';
 import type { DeepDiveResponse } from '../../../../src/lib/apiTypes';
-
-const TTL_WHOLE = 21_600;
-const TTL_PARTIAL = 300; // a source failed: ask again soon
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const limited = rateLimited(request);
@@ -32,14 +29,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   let failed = false;
-  const soft = async <T>(key: string, get: () => Promise<T>): Promise<T | null> => {
-    try {
-      return await cached(env, key, TTL_WHOLE, get);
-    } catch {
-      failed = true;
-      return null;
-    }
-  };
+  const soft = softSource(env, () => { failed = true; });
   const base = { symbol, asOf: price.asOf, listing: price.currency };
   let body: DeepDiveResponse;
   if (price.type === 'ETF') {
@@ -50,15 +40,14 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     });
     body = { kind: 'fund', ...base, riskFreePct: RISK_FREE_PCT, ...(past ?? { adjusted: false, y3: null, y5: null }), holdings: Object.fromEntries(Object.entries(FUNDS).map(([s, f]) => [s, f.holdings])) };
   } else {
-    const [year, series, finnhub] = await Promise.all([
+    const [year, sources] = await Promise.all([
       soft(`stock:year:${symbol}`, () => getYahooYear(symbol)), // shared with /api/stock
-      soft(`deep-dive:series:${symbol}`, () => getYahooDeepSeries(symbol)),
-      env.FINNHUB_API_KEY && regionOf(symbol) === 'US' ? soft(`deep-dive:finnhub:${symbol}`, () => getFinnhubDeep(env, symbol)) : null,
+      companySources(env, symbol, soft),
     ]);
-    if (!series) return errorJson(502, 'deep dive unavailable'); // nothing here can be worked out without the accounts
+    if (!sources) return errorJson(502, 'deep dive unavailable'); // nothing here can be worked out without the accounts
     body = {
       kind: 'company', ...base,
-      ...buildDeepDive({ price: price.price, currency: price.currency, sharesPerDay: (year && avgVolume(year.volumes, price.day)) ?? price.volume, series, metrics: finnhub?.multiples ?? null, growth5: finnhub?.growth5 ?? null }),
+      ...buildDeepDive({ price: price.price, currency: price.currency, sharesPerDay: (year && avgVolume(year.volumes, price.day)) ?? price.volume, ...sources }),
     };
   }
   return json(body, failed ? TTL_PARTIAL : TTL_WHOLE);

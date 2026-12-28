@@ -11,7 +11,7 @@ import { curvePath, easeOutCubic, flattenValues, lerp, lerpValues, nearestIndex,
 import type { Curve, Pt } from './chartMath';
 
 export type LinePoint = { key: string | number; label: string; axisLabel?: string; values: Record<string, number> };
-export type LineSeries = { key: string; label: string; color?: string; dashed?: boolean | 'dot'; area?: boolean; step?: boolean }; // step: jumps straight at a point where it changes
+export type LineSeries = { key: string; label: string; color?: string; dashed?: boolean | 'dot'; area?: boolean; step?: boolean; band?: string }; // step: jumps straight at a point where it changes. band: a faint line around the series with that key, shown and hidden with it, without a legend entry, a dot or a tooltip row (tipExtra says it)
 
 export type LineChartProps = {
   data: readonly LinePoint[];
@@ -97,12 +97,12 @@ export const LineChart = ({
   const fmt = (v: number, key: string) => (formatValue ? formatValue(v, key) : `${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}${unit ? ` ${unit}` : ''}`);
   const fmtTick = formatTick ?? ((v: number) => compact.format(v));
   const colorOf = (i: number) => series[i].color ?? PALETTE[i % PALETTE.length];
-  const shownSeries = series.filter((s) => !hidden.includes(s.key));
+  const shownSeries = series.filter((s) => !s.band && !hidden.includes(s.key));
 
   // the value targets: what the chart is heading to (the drawn frame eases there)
   const target = useMemo<Target>(() => {
     const values = series.map((s) => data.map((d) => d.values[s.key] ?? NaN));
-    const vis = series.map((s) => (hidden.includes(s.key) ? 0 : 1));
+    const vis = series.map((s) => (hidden.includes(s.band ?? s.key) ? 0 : 1));
     const live = values.filter((_, i) => vis[i] === 1);
     const pool = (live.length ? live : values).flat().filter(Number.isFinite);
     const lo = pool.length ? Math.min(...pool, ...(zeroBase ? [0] : [])) : 0;
@@ -388,12 +388,12 @@ export const LineChart = ({
                   {series.map((s, i) => (
                     <g key={s.key} ref={(el) => { els.current.groups[i] = el; }}>
                       {(s.area ?? i === 0) && <path className="lc-area" ref={(el) => { els.current.areas[i] = el; }} fill={`url(#${uid}-g${i})`} />}
-                      <path className="lc-line" ref={(el) => { els.current.lines[i] = el; }} style={{ '--c': colorOf(i) } as CSSProperties} data-dashed={dashAttr(s.dashed)} pathLength={s.dashed ? undefined : 1} />
+                      <path className="lc-line" ref={(el) => { els.current.lines[i] = el; }} style={{ '--c': colorOf(i) } as CSSProperties} data-band={s.band ? '' : undefined} data-dashed={dashAttr(s.dashed)} pathLength={s.dashed ? undefined : 1} />
                     </g>
                   ))}
                 </g>
                 <line className="lc-cursor" ref={(el) => { els.current.cursor = el; }} y1={M.top} y2={M.top + plotH} />
-                {series.map((s, i) => <circle key={s.key} className="lc-dot" ref={(el) => { els.current.dots[i] = el; }} style={{ '--c': colorOf(i) } as CSSProperties} />)}
+                {series.map((s, i) => !s.band && <circle key={s.key} className="lc-dot" ref={(el) => { els.current.dots[i] = el; }} style={{ '--c': colorOf(i) } as CSSProperties} />)}
               </>
             ) : (
               <>
@@ -407,7 +407,7 @@ export const LineChart = ({
         {hasData && tipPoint && (
           <div className="lc-tip" ref={(el) => { els.current.tip = el; }} aria-hidden="true">
             <b className="lc-tip-h">{tipPoint.label}</b>
-            {series.map((s, i) => !hidden.includes(s.key) && tipPoint.values[s.key] !== undefined && (
+            {series.map((s, i) => !s.band && !hidden.includes(s.key) && tipPoint.values[s.key] !== undefined && (
               <div key={s.key} className="lc-tip-row">
                 <i className="lc-sw" style={{ '--c': colorOf(i) } as CSSProperties} data-dashed={dashAttr(s.dashed)} />
                 <span>{s.label}</span>
@@ -426,7 +426,7 @@ export const LineChart = ({
 
       {legend && hasData && (
         <ul className="lc-legend">
-          {series.map((s, i) => (
+          {series.map((s, i) => !s.band && (
             <li key={s.key}>
               <button type="button" className="lc-chip" aria-pressed={!hidden.includes(s.key)} onClick={() => toggle(s.key)}>
                 <i className="lc-sw" style={{ '--c': colorOf(i) } as CSSProperties} data-dashed={dashAttr(s.dashed)} aria-hidden="true" />

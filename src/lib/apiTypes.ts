@@ -229,6 +229,7 @@ export type FundFacts = {
   name: string; issuer: string; page: string; read: string; ofIndex?: true; // ofIndex: the weights are the tracked index's
   ter: { pct: number; asOf?: string }; assets: { value: number; currency: string; asOf?: string };
   holdings: FundWeights; sectors: FundWeights | null;
+  pe?: { value: number; asOf: string }; // on next year's forecast earnings (FY1), where the issuer publishes one
 };
 export type FundDetails = { kind: 'fund'; symbol: string; asOf: string; dividendYield: number | null; facts: FundFacts | null };
 export type FinancialsResponse = CompanyFinancials | FundDetails;
@@ -259,6 +260,16 @@ export type FundDeepDive = {
 };
 export type DeepDiveResponse = CompanyDeepDive | FundDeepDive;
 
+// /api/portfolio/expected-growth: an indicative yearly rate per ticker, from past returns, company growth and sector benchmarks. Never a forecast.
+export type GrowthEstimate = {
+  symbol: string; price: number; currency: string;
+  rate: number; // % a year, one decimal
+  sigma: number | null; // annualised volatility, %
+  basis: 'history' | 'cash' | 'blend' | 'benchmark'; label: string; // label: the basis in a few words
+  years: number; // of price history used; a benchmark's own when it stands in
+};
+export type ExpectedGrowthResponse = { estimates: GrowthEstimate[]; errors: HistoryError[]; asOf: string };
+
 // /api/markets/overview (the Markets tab of /brief). Percentages are price changes: day since the close before, month since a month back,
 // ytd since the last close of the year before. change is day's difference in the figure's own unit (the 10-year yield is in percent, so
 // change x 100 = basis points). value null = that symbol did not answer. open = its exchange is in session right now.
@@ -280,7 +291,7 @@ export type MarketDetail = {
   previous: number | null; opened: number | null; dayLow: number | null; dayHigh: number | null; low52: number | null; high52: number | null;
   percentile: number | null; volatility: number | null;
   dividend: { pct: number; of: string } | null; // paid over the last 12 months by the ETF `of`
-  fund: { symbol: string; name: string; ofIndex?: true; holdings: FundWeights; sectors: FundWeights | null } | null; // stands in for an index
+  fund: { symbol: string; name: string; ofIndex?: true; holdings: FundWeights; sectors: FundWeights | null; pe?: FundFacts['pe'] } | null; // stands in for an index; a sector's own
   inIndex: { pct: number; asOf: string } | null; // the sector's share of the S&P 500, as SPY publishes it
   weights: Record<string, FundWeights>; // the ten largest holdings of every known fund, for the overlap; empty but for an index
   asOf: string | null; open: boolean; // open: in session right now

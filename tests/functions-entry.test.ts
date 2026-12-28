@@ -10,7 +10,7 @@ const get = (path: string, init?: RequestInit) => new Request(`https://example.t
 
 describe('worker entry', () => {
   it('lists every API endpoint under /api/', () => {
-    expect(Object.keys(ROUTES).sort()).toEqual(['/api/ask', '/api/brief', '/api/digest', '/api/earnings', '/api/fx', '/api/health', '/api/history', '/api/intraday', '/api/markets/chart', '/api/markets/detail', '/api/markets/overview', '/api/names', '/api/positions/parse-screenshot', '/api/profiles', '/api/quotes', '/api/recommendations', '/api/risk-advice', '/api/search', '/api/stock', '/api/stress-test']);
+    expect(Object.keys(ROUTES).sort()).toEqual(['/api/ask', '/api/brief', '/api/digest', '/api/earnings', '/api/fx', '/api/health', '/api/history', '/api/intraday', '/api/markets/chart', '/api/markets/detail', '/api/markets/overview', '/api/names', '/api/portfolio/expected-growth', '/api/positions/parse-screenshot', '/api/profiles', '/api/quotes', '/api/recommendations', '/api/risk-advice', '/api/search', '/api/stock', '/api/stress-test']);
   });
 
   it('answers /api/health and tolerates a trailing slash', async () => {

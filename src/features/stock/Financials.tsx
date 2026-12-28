@@ -206,6 +206,7 @@ const Fund = ({ data, onOpen }: { data: FundDetails; onOpen?: (ticker: string) =
         <dl className="fin-grid">
           <Figure name="Expense ratio (TER)" sub={dated(f.ter.asOf)}>{percent(f.ter.pct, 2, 4)}</Figure>
           <Figure name="Assets (AUM)" sub={dated(f.assets.asOf)}>{compactMoney(f.assets.value, f.assets.currency)}</Figure>
+          {f.pe && <Figure name="P/E, forward" sub={dated(f.pe.asOf)}>{f.pe.value.toLocaleString(undefined, { maximumFractionDigits: 1 })}</Figure>}
           {income}
         </dl>
       </Section>

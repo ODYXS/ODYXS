@@ -18,6 +18,7 @@ import * as marketsDetail from './api/markets/detail';
 import * as marketsOverview from './api/markets/overview';
 import * as names from './api/names';
 import * as parseScreenshot from './api/positions/parse-screenshot';
+import * as expectedGrowth from './api/portfolio/expected-growth';
 import * as profiles from './api/profiles';
 import * as quotes from './api/quotes';
 import * as recommendations from './api/recommendations';
@@ -51,6 +52,7 @@ export const ROUTES: Record<string, Route | undefined> = {
   '/api/markets/detail': read(marketsDetail.onRequestGet),
   '/api/markets/overview': read(marketsOverview.onRequestGet),
   '/api/names': read(names.onRequestGet),
+  '/api/portfolio/expected-growth': read(expectedGrowth.onRequestGet),
   '/api/positions/parse-screenshot': { allow: 'POST', handler: parseScreenshot.onRequestPost as unknown as Handler },
   '/api/profiles': read(profiles.onRequestGet),
   '/api/quotes': read(quotes.onRequestGet),

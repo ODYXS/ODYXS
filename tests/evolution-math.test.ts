@@ -1,13 +1,13 @@
 // Evolution card maths: range -> request, downsampling, headline at the active point, agreement with the stats band, last-month trend.
 import { describe, expect, it } from 'vitest';
-import type { HistorySeries, Quote } from '../src/lib/apiTypes';
+import type { GrowthEstimate, HistorySeries, Quote } from '../src/lib/apiTypes';
 import { portfolioSeries } from '../src/lib/portfolioSeries';
 import type { PortfolioPoint } from '../src/lib/portfolioSeries';
 import { summarise } from '../src/lib/portfolio';
 import type { Position } from '../src/lib/portfolio';
 import { stepPath } from '../src/components/charts/chartMath';
 import type { ProjectionInput } from '../src/features/dashboard/evolutionMath';
-import { AUTO_MAX, AUTO_MIN, autoGrowth } from '../src/features/dashboard/autoGrowth';
+import { autoGrowth, MAX_SPREAD } from '../src/features/dashboard/autoGrowth';
 import { changeTone, chartPoints, DEFAULT_RANGE, headlineAt, historyPath, lastMonthValues, MAX_POINTS, parseGrowth, projectPlan, contributionDate, RANGE_OPTIONS, toLinePoints, trendTone } from '../src/features/dashboard/evolutionMath';
 
 const pt = (t: string, value: number, invested = 100): PortfolioPoint => ({ t, value, invested });
@@ -259,29 +259,65 @@ describe('the plan after the last close', () => {
   });
 });
 
-describe('growth from holdings', () => {
-  const position = (ticker: string, quantity: number, currency = 'EUR'): Position => ({ id: ticker, ticker, region: 'EU', currency, quantity, buy_price: 1, buy_date: '2026-10-01', created_at: '' });
-  const history = (symbol: string, closes: [string, number][], currency = 'EUR'): [string, HistorySeries] => [symbol, { symbol, currency, points: closes.map(([t, c]) => ({ t, c })) }];
-  const run = (positions: Position[], entries: [string, HistorySeries][]) => autoGrowth(positions, Object.fromEntries(entries), { EUR: 1, USD: 2 }, 'EUR');
-  const tenPct = history('A', [['2024-12-28', 100], ['2026-12-28', 121]]); // 10% a year over two years
+describe('auto: buys from the queue, and a range', () => {
+  const history = days('2025-12-25', 366);
+  const last = history[history.length - 1];
+  const input: ProjectionInput = { monthly: 100, gap: 0, bufferNow: false, style: 'monthly', day: 5, rate: 10, today: '2026-12-27', logged: false, range: '1y' };
+  const run = (over: Partial<ProjectionInput> = {}) => projectPlan(history, { ...input, ...over });
+  const yearsTo = (p: { t: string }, from: string) => (Date.parse(p.t) - Date.parse(from)) / 86400000 / 365.25;
 
-  it('is the yearly price return, weighted by what each holding is worth now', () => {
-    expect(run([position('A', 1)], [tenPct])).toMatchObject({ rate: 10, since: '2024-12-28', counted: 1, short: 0 });
-    const five = history('B', [['2024-12-28', 200], ['2026-12-28', 220.5]], 'USD'); // 5% a year, worth 110.25 EUR
-    const rate = run([position('A', 1), position('B', 1, 'USD')], [tenPct, five])!.rate;
-    expect(rate).toBeCloseTo((121 * 10 + 110.25 * 5) / 231.25, 1);
+  it('is the plain projection when nothing is queued', () => {
+    const [plain, auto] = [run(), run({ auto: { spread: 0, queue: [] } })];
+    expect(auto.points.map((p) => p.projected)).toEqual(plain.points.map((p) => p.projected));
+    expect(plain.points.some((p) => 'low' in p)).toBe(false);
   });
-  it('keeps each holding between the two limits', () => {
-    expect(run([position('A', 1)], [history('A', [['2024-12-28', 100], ['2026-12-28', 900]])])!.rate).toBe(AUTO_MAX);
-    expect(run([position('A', 1)], [history('A', [['2024-12-28', 100], ['2026-12-28', 10]])])!.rate).toBe(AUTO_MIN);
+  it('fills the queue in order at each rate, then the holdings, and never with the buffer part', () => {
+    // 1200 in: 150 stays cash, 250 buys the first, 100 the second, the other 700 joins the holdings. Only the first two earn something.
+    const only = (queue: [number, number][], rate = 0) => run({ rate, gap: 150, auto: { spread: 0, queue: queue.map(([amount, r]) => ({ amount, rate: r, spread: 0 })) } });
+    const { added, toBuffer, points } = only([[250, 20], [100, 5]]);
+    expect([added, toBuffer]).toEqual([1200, 150]);
+    // each month's 100 by date: Feb 50 + Mar 100 + Apr 100 into the first, May 100 into the second
+    const end = points.at(-1)!;
+    const grown = (amount: number, date: string, rate: number) => amount * (1 + rate / 100) ** yearsTo(end, date);
+    const queue = grown(50, '2027-02-05', 20) + grown(100, '2027-03-05', 20) + grown(100, '2027-04-05', 20) + grown(100, '2027-05-05', 5);
+    expect(end.projected!).toBeCloseTo(last.value + 150 + queue + 700, 6);
   });
-  it('does not annualise under a year of history: the baseline stands in', () => {
-    const fresh = history('A', [['2026-10-01', 100], ['2026-12-28', 150]]);
-    expect(run([position('A', 1)], [fresh])).toMatchObject({ rate: 7, counted: 1, short: 1 });
+  it('gives low and high from each spread, around the base, starting at the last close', () => {
+    const { points, past } = run({ auto: { spread: 4, queue: [{ amount: 200, rate: 15, spread: 10 }] } });
+    expect(points[past.length - 1]).toMatchObject({ projected: last.value, low: last.value, high: last.value });
+    points.slice(past.length).forEach((p) => {
+      expect(p.low!).toBeLessThan(p.projected!);
+      expect(p.high!).toBeGreaterThan(p.projected!);
+    });
+    const idle = run({ auto: { spread: 4, queue: [] }, monthly: 0.0001 }).points.at(-1)!; // next to no money added: the holdings alone
+    expect(idle.low!).toBeCloseTo(last.value * 1.06 ** yearsTo(idle, last.t), 1);
+    expect(idle.high!).toBeCloseTo(last.value * 1.14 ** yearsTo(idle, last.t), 1);
   });
-  it('is null when nothing held has a usable history', () => {
-    expect(run([position('A', 1)], [])).toBeNull();
-    expect(run([position('A', 1)], [history('A', [['2024-12-28', 1], ['2026-12-28', 2]], 'USD')])).toBeNull();
+  it('grows a little on every point between two contributions', () => {
+    const { points, past } = run({ auto: { spread: 0, queue: [{ amount: 500, rate: 20, spread: 0 }] } });
+    const future = points.slice(past.length - 1);
+    const between = future.slice(1).flatMap((p, i) => (p.planned === future[i].planned ? [p.projected! / future[i].projected! - 1] : []));
+    expect(between.length).toBeGreaterThan(20);
+    expect(Math.min(...between)).toBeGreaterThan(0);
+  });
+});
+
+describe('growth from the tickers', () => {
+  const est = (symbol: string, rate: number, sigma: number | null): [string, GrowthEstimate] => [symbol, { symbol, price: 1, currency: 'USD', rate, sigma, basis: 'history', label: 'Past return, 10 years', years: 10 }];
+
+  it('weights rate and spread by value, and lists the next buys apart', () => {
+    const auto = autoGrowth([{ ticker: 'A', value: 300 }, { ticker: 'B', value: 100 }], [{ ticker: 'C', amount: 50 }], Object.fromEntries([est('A', 10, 12), est('B', 20, 60), est('C', 4, null)]))!;
+    expect([auto.rate, auto.spread]).toEqual([12.5, 7]); // spreads: 6, and 30 kept at 10
+    expect(auto.queue).toEqual([{ amount: 50, rate: 4, spread: MAX_SPREAD }]);
+    expect(auto.rows.map((r) => [r.ticker, r.weight])).toEqual([['A', 75], ['B', 25], ['C', null]]);
+  });
+  it('counts a ticker without an estimate at 7% and says so; without any, or without a price, there is nothing', () => {
+    const holdings = [{ ticker: 'A', value: 100 }, { ticker: 'B', value: 100 }];
+    const auto = autoGrowth(holdings, [], Object.fromEntries([est('A', 11, 10)]))!;
+    expect(auto.rate).toBe(9);
+    expect(auto.rows[1].label).toContain('7% assumed');
+    expect(autoGrowth(holdings, [], {})).toBeNull();
+    expect(autoGrowth([], [], Object.fromEntries([est('A', 11, 10)]))).toBeNull();
   });
 });
 

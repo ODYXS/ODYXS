@@ -2,7 +2,7 @@
 
 Market discovery, a personal dashboard (positions, watchlist, recommendations), a monthly plan and a Daily Brief of macro and market news. Informational only: nothing here is financial advice, and projections are illustrative.
 
-Routes: `/` (Discover), `/dashboard` (needs sign-in), `/brief` (alias `/newsletter`), `/legal`. The old `/savings` address redirects to `/dashboard`.
+Routes: `/` (Discover), `/dashboard` (needs sign-in), `/brief` (alias `/newsletter`), `/updates`, `/legal`. The old `/savings` address redirects to `/dashboard`.
 
 ## Contents
 
@@ -109,7 +109,7 @@ All server variables are optional: a missing one skips that source, it never bre
 
 ## Market data providers
 
-`GET /api/quotes?symbols=AAPL,MC.PA` and `GET /api/fx?base=EUR` run in Pages Functions behind provider interfaces (`functions/_lib/types.ts`), so the browser never knows which provider answered. Symbols are Yahoo-style: no dot or a dash (`BRK-B`) is US, a euro-area suffix (`PA DE AS MI MC BR LS HE VI IR`) is EU, anything else is rejected with 400. Max 25 symbols per request. Currency comes from the region (USD or EUR). `/api/fx` serves 15 currencies (EUR USD GBP JPY KRW CHF CAD AUD CNY INR SEK NOK DKK SGD HKD), all from Frankfurter, and answers 502 rather than inventing a rate when one is missing. Other endpoints: `/api/history`, `/api/search`, `/api/names`, `/api/profiles`, `/api/recommendations`, `/api/digest`, `/api/earnings`, `/api/health`, all GET (and HEAD), and `POST /api/ask` (see Ask AI) and `POST /api/risk-advice` (see Risk check and the daily AI check). `/api/brief` answers GET and POST (see Grok brief) and `POST /api/stress-test` is described under Stress test. Any other method is 405 with an `Allow` header.
+`GET /api/quotes?symbols=AAPL,MC.PA` and `GET /api/fx?base=EUR` run in Pages Functions behind provider interfaces (`functions/_lib/types.ts`), so the browser never knows which provider answered. Symbols are Yahoo-style: no dot or a dash (`BRK-B`) is US, a euro-area suffix (`PA DE AS MI MC BR LS HE VI IR`) is EU, anything else is rejected with 400. Max 25 symbols per request. Currency comes from the region (USD or EUR). `/api/fx` serves 15 currencies (EUR USD GBP JPY KRW CHF CAD AUD CNY INR SEK NOK DKK SGD HKD), all from Frankfurter, and answers 502 rather than inventing a rate when one is missing. Other endpoints: `/api/history`, `/api/search`, `/api/names`, `/api/profiles`, `/api/recommendations`, `/api/digest`, `/api/earnings`, `/api/health`, `/api/portfolio/expected-growth` (described below), all GET (and HEAD), and `POST /api/ask` (see Ask AI) and `POST /api/risk-advice` (see Risk check and the daily AI check). `/api/brief` answers GET and POST (see Grok brief) and `POST /api/stress-test` is described under Stress test. Any other method is 405 with an `Allow` header.
 
 Fallback order (`functions/_lib/chain.ts`, `functions/api/fx.ts`):
 
@@ -156,6 +156,8 @@ When you add a rule id on the server, add its label in `ruleLabel.ts`; `tests/ru
 ### History
 
 `GET /api/history?symbols=AAPL,MC.PA&range=1m|3m|6m|1y|5y` (default `1y`; a bad range or symbol, or more than 25 symbols, is 400) returns `{ series: [{ symbol, currency, points: [{ t, c }] }], errors: [{ symbol, reason }], range, asOf }`. `t` is the exchange's local date (`YYYY-MM-DD`, ascending), `c` the close rounded to 4 decimals, `currency` comes from the region rule (USD or EUR). Source: the keyless Yahoo chart endpoint (`interval=1d` with `range=1mo|3mo|6mo|1y`, `interval=1wk&range=5y`, via `getYahooHistory` in `providers/yahoo.ts`), one request per symbol. Null or NaN closes are dropped. A symbol that fails goes to `errors` (fixed reason such as `yahoo: HTTP 404`, never an upstream body or URL) and the rest still answer; 502 only when nothing came back. Each symbol+range is cached 6 h, and the per-IP rate limit is the same as the other endpoints.
+
+`GET /api/portfolio/expected-growth?tickers=NVDA,VOO` (at most 8) returns `{ estimates: [{ symbol, price, currency, rate, sigma, basis, label, years }], errors, asOf }`: an indicative yearly rate per ticker for the "Auto" growth of the Portfolio evolution card. The model is in `functions/_lib/expectedGrowth.ts`: ten years of total return pulled towards 7%, blended for a company with its sales growth and the growth its price implies (40/40/20), the last 12 months for a cash-like fund, and a sector benchmark ETF for a listing under a year old. No analyst target or forward estimate is used. Only ticker symbols are sent; the browser does the weighting. Each estimate is cached 24 h.
 
 On the client, `usePortfolioSeries(positions, range)` (`src/features/dashboard/data/usePortfolioHistory.ts`) fetches the history once per symbol set and range (no polling) and feeds `portfolioSeries` (`src/lib/portfolioSeries.ts`): `value` is quantity times the close of each date, `invested` is the cost basis stepping up on buy dates. It is an approximation and says so in `approximations`: daily closes only, today's exchange rates for every past date, and the last close carried over holidays. Positions without history or without an FX rate are listed in `staleSymbols`, not counted as zero.
 

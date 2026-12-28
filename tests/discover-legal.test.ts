@@ -1,11 +1,16 @@
 // Proves the editable identity data is well formed (https LinkedIn, mailto email), the Legal page lists every upstream data source
-// (the Ask AI and daily AI check processors included), and its storage list matches the keys the app really uses.
+// (the Ask AI and daily AI check processors included), its storage list matches the keys the app really uses, and every section renders
+// under its link id with a number badge and a summary line.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { contactEmail, PROFILE } from '../src/features/discover/profile';
 import { CONSENT_KEY, CURRENCY_KEY } from '../src/features/cookies/consentStore';
 import { AI_NOTICE, formatDate, LAST_UPDATED, SOURCES, STORAGE_ITEMS } from '../src/features/legal/legalContent';
+import { LegalPage } from '../src/features/legal/LegalPage';
 
 describe('profile links', () => {
   it('uses https for web links and mailto for email', () => {
@@ -56,5 +61,23 @@ describe('legal storage list', () => {
     expect(byName[CURRENCY_KEY]).toBe('preferences');
     expect(byName['site-mood']).toBe('necessary');
     expect(STORAGE_ITEMS.every((i) => i.why)).toBe(true);
+  });
+});
+
+describe('legal page', () => {
+  const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(LegalPage)));
+  const ids = ['informational', 'liability', 'data', 'infrastructure', 'accounts', 'cookies', 'publisher', 'copyright'];
+
+  it('keeps the eight linked sections in order, each numbered once and summed up', () => {
+    expect([...html.matchAll(/<section id="([^"]+)" class="lgl-sec"/g)].map((m) => m[1])).toEqual(ids);
+    expect([...html.matchAll(/<span class="lgl-num">(\d\d)<\/span>/g)].map((m) => m[1])).toEqual(ids.map((_, i) => `0${i + 1}`));
+    expect(html.match(/<p class="lgl-sum">[^<]/g)).toHaveLength(ids.length);
+    for (const id of ids) expect(html).toContain(`href="/#${id}"`);
+  });
+
+  it('offers the preferences panel, the way back and the hidden notice', () => {
+    expect(html).toContain('Manage cookie preferences');
+    expect(html).toContain('Back to Discover');
+    expect(html).toContain('class="ai-note" aria-hidden="true"');
   });
 });

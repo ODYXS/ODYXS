@@ -5,7 +5,8 @@
 // Empty with no positions (no request is made), skeleton while the first data loads, a plain message and a retry on error.
 // With a monthly amount in My Plan, the chart carries on from the last close, as far ahead as the selected range, with the planned money in as steps
 // and, above 0%, the value it could reach at one assumed rate (projectPlan in evolutionMath.ts). The plan bar under the chart picks how the money
-// goes in and the rate; "Auto" takes the rate from five years of closes of what is held (autoGrowth.ts), fetched only while the plan is shown.
+// goes in and the rate. The default, "Auto", blends an estimate per ticker by what each holding is worth (autoGrowth.ts), sends new money through the
+// Buy Next queue first, and draws a faint low and high line; the estimates are fetched only while the plan is shown.
 import { useId, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Pill } from '../../components/Pill';
@@ -15,21 +16,23 @@ import type { LineSeries } from '../../components/charts/LineChart';
 import '../../theme/evolution.css';
 import { maskMoney } from '../../lib/currency';
 import { parisDay } from '../../lib/macroDates';
+import type { PortfolioRow } from '../../lib/portfolio';
 import { monthProgress } from '../buynext/buyNextView';
 import { monthOf } from '../portfolio/monthLog';
 import { usePortfolio } from '../portfolio/PortfolioContext';
-import { AUTO_MAX, AUTO_MIN, autoGrowth } from './autoGrowth';
+import { autoGrowth } from './autoGrowth';
 import { useCurrency } from './data/CurrencyContext';
-import { useSymbolHistory } from './data/usePortfolioHistory';
+import { useExpectedGrowth } from './data/useExpectedGrowth';
 import type { Evolution } from './data/usePortfolioHistory';
 import type { RowsStatus } from './data/useOwnedRows';
 import { chartPoints, DEFAULT_GROWTH, fullDate, headlineAt, MAX_GROWTH, ONCE_MONTHS, parseGrowth, projectPlan, RANGE_NAME, RANGE_OPTIONS, STYLE_OPTIONS, toLinePoints } from './evolutionMath';
 import type { AddStyle } from './evolutionMath';
+import { pricedHoldings } from './holdingsMath';
 import { RadioGroup } from './RadioGroup';
 import { Money, SignedMoney, SignedPct } from './Signed';
 
 // plan: what is saved monthly and what the safety buffer still needs, in the display currency; null = no monthly amount; undefined = not known
-type EvolutionCardProps = { evo: Evolution; positionCount: number; positionsStatus: RowsStatus; plan: { monthly: number; gap: number } | null | undefined; day: number; onDay: (day: number) => void };
+type EvolutionCardProps = { evo: Evolution; rows: PortfolioRow[]; positionCount: number; positionsStatus: RowsStatus; plan: { monthly: number; gap: number } | null | undefined; day: number; onDay: (day: number) => void };
 
 const ROLL_MS = 400; // the headline follows the marker, so it rolls faster than a stat
 const SERIES: LineSeries[] = [
@@ -38,17 +41,17 @@ const SERIES: LineSeries[] = [
 ];
 const MONEY_IN: LineSeries = { key: 'planned', label: 'Plan: money in', color: 'var(--ink)', dashed: 'dot', area: false, step: true };
 // not a step line: it grows between two contributions too
-const projectedLine = (rate: number): LineSeries => ({ key: 'projected', label: `Projected value at ${rate}% a year`, color: 'var(--accent)', dashed: true, area: false });
+const projectedLine = (rate: number, auto: boolean): LineSeries => ({ key: 'projected', label: auto ? 'Base estimate' : `Projected value at ${rate}% a year`, color: 'var(--accent)', dashed: true, area: false });
+const RANGE_LINES = [{ key: 'low', label: 'Low estimate' }, { key: 'high', label: 'High estimate' }].map((s): LineSeries => ({ ...s, band: 'projected', color: 'color-mix(in oklab, var(--accent) 45%, transparent)', area: false }));
 
 const DAY_OPTIONS = Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: i === 30 ? 'Last day' : `Day ${i + 1}` }));
 const BUFFER_OPTIONS = [{ value: 'monthly', label: 'Monthly' }, { value: 'now', label: 'Add now' }] as const;
-const GROWTH_VALUES = ['0', 'auto', '5', '7', '10', 'custom'] as const;
+const GROWTH_VALUES = ['auto', '0', '5', '7', '10', 'custom'] as const;
 const GROWTH_LABELS: Partial<Record<(typeof GROWTH_VALUES)[number], string>> = { '0': '0%, money in', custom: 'Custom' };
-const monthYear = (t: string) => new Date(`${t}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-export const EvolutionCard = ({ evo, positionCount, positionsStatus, plan, day, onDay: setDay }: EvolutionCardProps) => {
-  const { currency, format, hidden, convert, rates } = useCurrency();
-  const { monthLog, positions } = usePortfolio();
+export const EvolutionCard = ({ evo, rows, positionCount, positionsStatus, plan, day, onDay: setDay }: EvolutionCardProps) => {
+  const { currency, format, hidden, convert } = useCurrency();
+  const { monthLog, buyNext } = usePortfolio();
   const { range, setRange, series, shownRange, status, refresh } = evo;
   const rateId = useId();
   const [active, setActive] = useState<number | null>(null);
@@ -57,26 +60,33 @@ export const EvolutionCard = ({ evo, positionCount, positionsStatus, plan, day, 
   const [showPlan, setShowPlan] = useState(true);
   const [style, setStyle] = useState<AddStyle>('monthly');
   const [bufferNow, setBufferNow] = useState(false);
-  const [growth, setGrowth] = useState<(typeof GROWTH_VALUES)[number]>(`${DEFAULT_GROWTH}`);
+  const [growth, setGrowth] = useState<(typeof GROWTH_VALUES)[number]>('auto');
   const [custom, setCustom] = useState('');
 
   const planned = showPlan && !!plan && points.length > 1;
-  const long = useSymbolHistory(planned ? positions.items.map((p) => p.ticker) : [], '5y');
-  const auto = useMemo(() => autoGrowth(positions.items, long.histories, rates ?? {}, currency), [positions.items, long.histories, rates, currency]);
+  const holdings = useMemo(() => pricedHoldings(rows), [rows]);
+  // the ideas with an amount of their own, in the order they are to be bought
+  const queued = useMemo(() => buyNext.items.flatMap(({ ticker, amount, currency: code }) => {
+    const worth = amount !== null && code ? convert(amount, code, currency) : null;
+    return worth !== null && worth > 0 ? [{ ticker, amount: worth }] : [];
+  }), [buyNext.items, convert, currency]);
+  const { estimates, loading: estimating } = useExpectedGrowth(planned ? [...rows.map((r) => r.position.ticker), ...queued.map((q) => q.ticker)] : []);
+  const auto = useMemo(() => autoGrowth(holdings, queued, estimates), [holdings, queued, estimates]);
+  const blended = growth === 'auto' ? auto : null; // null: a fixed rate, or nothing to work from yet
   const rate = growth === 'custom' ? (parseGrowth(custom) ?? DEFAULT_GROWTH) : growth === 'auto' ? (auto?.rate ?? DEFAULT_GROWTH) : Number(growth);
-  const growthOptions = GROWTH_VALUES.map((value) => ({ value, label: value === 'auto' ? (auto ? `Auto (${auto.rate}%)` : 'Auto (from holdings)') : (GROWTH_LABELS[value] ?? `${value}%`) }));
+  const growthOptions = GROWTH_VALUES.map((value) => ({ value, label: value === 'auto' ? `Auto (${auto ? `${auto.rate}% · from your tickers` : `${DEFAULT_GROWTH}% ${estimating ? 'while loading' : 'assumed'}`})` : (GROWTH_LABELS[value] ?? `${value}%`) }));
   const monthly = plan?.monthly ?? 0;
   const gap = plan?.gap ?? 0;
   const now = new Date();
   const today = parisDay(now);
   const logged = monthProgress(monthLog.rows.find((r) => r.month === monthOf(now)), monthly, currency, convert).done;
   const projection = useMemo(
-    () => (planned ? projectPlan(series?.points ?? [], { monthly, gap, bufferNow, style, day, rate, today, logged, range: shownRange }) : null),
-    [series, planned, monthly, gap, bufferNow, style, day, rate, today, logged, shownRange],
+    () => (planned ? projectPlan(series?.points ?? [], { monthly, gap, bufferNow, style, day, rate, today, logged, range: shownRange, ...(blended && { auto: blended }) }) : null),
+    [series, planned, monthly, gap, bufferNow, style, day, rate, today, logged, shownRange, blended],
   );
   const past = projection?.past ?? points; // the history points on the chart: thinned to the plan's spacing when there is one
   const data = useMemo(() => toLinePoints(projection?.points ?? points), [projection, points]);
-  const lines = useMemo(() => (planned ? [...SERIES, MONEY_IN, ...(rate > 0 ? [projectedLine(rate)] : [])] : SERIES), [planned, rate]);
+  const lines = useMemo(() => (planned ? [...SERIES, MONEY_IN, ...(blended ? [projectedLine(rate, true), ...RANGE_LINES] : rate > 0 ? [projectedLine(rate, false)] : [])] : SERIES), [planned, rate, blended]);
   const fromPurchase = series?.fromPurchase ?? false;
   const head = headlineAt(past, active, fromPurchase);
   const last = points[points.length - 1];
@@ -137,7 +147,7 @@ export const EvolutionCard = ({ evo, positionCount, positionsStatus, plan, day, 
                 emptyLabel="No price history to chart yet"
                 formatValue={(v) => format(v)}
                 formatTick={(v) => (hidden ? maskMoney(v, currency, true) : compact.format(v))}
-                tipExtra={(d) => (d.values.value === undefined ? { label: 'Assumed', value: 'not a forecast' } : { label: 'Net P&L', value: signed(d.values.value - d.values.invested) })}
+                tipExtra={(d) => (d.values.value === undefined ? (d.values.low === undefined ? { label: 'Assumed', value: 'not a forecast' } : { label: 'Range', value: `${format(d.values.low)} to ${format(d.values.high)}` }) : { label: 'Net P&L', value: signed(d.values.value - d.values.invested) })}
                 onActiveChange={(i) => setActive(i !== null && i < past.length ? i : null)}
               />
               {plan !== undefined && points.length > 1 && (
@@ -170,17 +180,32 @@ export const EvolutionCard = ({ evo, positionCount, positionsStatus, plan, day, 
                         {style === 'once' ? `${format(projection.added)} put in today, ${onceCapped ? `${ONCE_MONTHS} months of your monthly amount at most, nothing more until ${fullDate(end.t)}` : `for the months up to ${fullDate(end.t)}`}`
                           : style === 'weekly' ? `${format((monthly * 12) / 52)} a week, ${format(projection.added)} by ${fullDate(end.t)}`
                           : `${format(projection.added)} added by ${fullDate(end.t)}`}
-                        {projection.toBuffer > 0 && `, ${format(projection.toBuffer)} of it to your safety buffer (cash, no growth)`}.{growth !== 'auto' && ' Assumptions, not a forecast.'}
+                        {projection.toBuffer > 0 && `, ${format(projection.toBuffer)} of it to your safety buffer (cash, no growth)`}.{!blended && ' Assumptions, not a forecast.'}
                       </p>
-                      {growth === 'auto' && (
-                        <p className="dash-note-sm">
-                          Based on your current holdings' historical profile. Assumptions, not a forecast.{' '}
-                          {auto
-                            ? auto.short === auto.counted
-                              ? `Nothing held has a year of price history yet, so ${DEFAULT_GROWTH}% is assumed.`
-                              : `Price returns over up to 5 years of weekly closes (the oldest from ${monthYear(auto.since)}), dividends left out, weighted by value, each kept between ${AUTO_MIN}% and ${AUTO_MAX}% a year.${auto.short > 0 ? ` ${auto.short === 1 ? '1 holding' : `${auto.short} holdings`} with under a year of history counted at ${DEFAULT_GROWTH}%.` : ''}`
-                            : long.status === 'loading' ? `Loading your price history, ${DEFAULT_GROWTH}% meanwhile.` : `No price history to work from, so ${DEFAULT_GROWTH}% is assumed.`}
+                      {growth === 'auto' && !blended && (
+                        <p className="dash-note-sm" role="status">
+                          {estimating ? 'Working out the estimates for your tickers' : holdings.length === 0 ? 'Waiting for live prices' : 'No estimate could be worked out for your tickers'}: {DEFAULT_GROWTH}% a year is used {estimating || holdings.length === 0 ? 'meanwhile' : 'instead'}.
                         </p>
+                      )}
+                      {blended && (
+                        <>
+                          <details className="evo-est">
+                            <summary>How {blended.rate}%/yr is estimated</summary>
+                            <table>
+                              <thead>
+                                <tr><th scope="col">Ticker</th><th scope="col">Weight</th><th scope="col">Est. / yr</th><th scope="col">Basis</th></tr>
+                              </thead>
+                              <tbody>
+                                {blended.rows.map((r, i) => (
+                                  <tr key={i}><th scope="row">{r.ticker}</th><td>{r.weight === null ? 'Next buy' : `${r.weight.toFixed(1)}%`}</td><td>{r.rate}%</td><td>{r.label}</td></tr>
+                                ))}
+                              </tbody>
+                            </table>
+                            {blended.queue.length > 0 && <p className="dash-note-sm">New money first fills your next buys, in order, at their own rates. After that it grows at {blended.rate}% a year, like what you hold.</p>}
+                            <p className="dash-note-sm">Range: up to 10 points either side of each estimate, less for steadier tickers.</p>
+                          </details>
+                          <p className="dash-note-sm">Indicative model from past returns, company growth and sector benchmarks. Not a forecast or guarantee.</p>
+                        </>
                       )}
                     </>
                   )}

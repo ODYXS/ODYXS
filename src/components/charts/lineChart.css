@@ -13,6 +13,7 @@
 .lc-line{fill:none;stroke:var(--c);stroke-width:var(--bw-strong);stroke-linejoin:round;stroke-linecap:round}
 .lc-line[data-dashed]{stroke-dasharray:6 5}
 .lc-line[data-dashed="dot"]{stroke-dasharray:1 5}
+.lc-line[data-band]{stroke-width:var(--bw)}
 .lc-area{stroke:none}
 .lc-plot[data-phase="wait"] .lc-series{opacity:0}
 .lc[data-loading] .lc-series{opacity:.6;animation:lc-pulse 1.4s ease-in-out infinite}

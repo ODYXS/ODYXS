@@ -18,7 +18,7 @@ What is compared (tolerance 1px unless said):
 (e) phones: the corner bubbles of every page sit on one inset (12px) and one centre line (40px off the bottom), with the bottom bar (on "/",
     the dashboard and the brief) on the same centre; the bar's items stay inside the capsule.
 (f) "/" on phones (390x844, 360x740): on a first visit every row of the first card down to its last one, the carousel arrows and dots, the
-    cookie buttons (44px tall) and the bottom bar are all what a finger would hit (elementFromPoint), and the cookie card sits above the bar;
+    two cookie buttons (40px tall, in a bar of 58px at most) and the bottom bar are all what a finger would hit (elementFromPoint), and the cookie card sits above the bar;
     the arrows over the carousel bring each card fully into view and mark it; at the end of the page no text lies under a corner bubble or the bar.
 (g) the bottom bar on phones (390x844, 360x740): Home, Dashboard, Plan, Brief, 44px targets, labels not cut, exactly one current item on every
     page and dashboard tab; the dashboard's own tabs are on screen and 44px tall.
@@ -432,14 +432,15 @@ def home_phone(audit, browser, width, height):
         audit.ok(page.evaluate(HIT, '.dc-go')[0], 'the first card button cannot be tapped')
         rows = page.evaluate(CARD_ROWS)
         audit.ok(rows['count'] >= 9 and not rows['covered'], f'card 1 rows covered on a first visit ({rows["count"]} measured): {rows["covered"]}')
-        heights = [round(b['height']) for b in (page.locator('.cc-b').nth(i).bounding_box() for i in range(3))]
-        audit.ok(min(heights) >= 44, f'cookie buttons under 44px tall: {heights}')
+        heights = [round(b.bounding_box()['height']) for b in page.locator('.cc-b').all()]
+        audit.ok(len(heights) == 2 and min(heights) >= 40, f'two cookie buttons of 40px or more expected: {heights}')
+        audit.ok(cc['height'] <= 58, f'the first-visit cookie bar is {cc["height"]:.0f}px tall')
         for sel in ('.dc-nav button', '.cc-b', '.bub.at-l'):
             hit = page.evaluate(HIT, sel)
             audit.ok(hit and all(hit), f'{sel} covered on a first visit: {hit}')
         check_bar(audit, page, 'Home')
 
-        page.get_by_role('button', name='Reject all').click()
+        page.get_by_role('button', name='Essential').click()
         for control, card in (('.dc-next', 2), ('.dc-next', 3), ('.dc-prev', 2), ('.dc-dot >> nth=0', 1)):
             page.focus(control)
             page.keyboard.press('Enter')

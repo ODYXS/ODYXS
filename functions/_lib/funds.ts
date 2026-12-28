@@ -94,4 +94,71 @@ export const FUNDS: Record<string, FundFacts> = {
     holdings: { asOf: '2026-11-30', rows: [['Apple', 8.16], ['NVIDIA', 5.83], ['Microsoft', 5.72], ['Amazon', 4.01], ['Alphabet A', 2.74], ['Broadcom', 2.44], ['Meta Platforms', 2.21], ['Alphabet C', 2.19], ['Tesla', 1.84], ['Eli Lilly', 1.76]] },
     sectors: { asOf: '2026-11-30', rows: [['Information Technology', 34.95], ['Financials', 12.62], ['Health Care', 10.47], ['Consumer Discretionary', 9.79], ['Communication Services', 9.21], ['Industrials', 8.37], ['Consumer Staples', 5.24], ['Energy', 3.56], ['Utilities', 2.15], ['Materials', 1.77], ['Other', 1.87], ['Cash', 0.01]] },
   },
+  // The eleven Select Sector SPDR funds behind the sector rows of the Markets tab: each one's own page. pe: price/earnings on next year's forecast (FY1).
+  XLK: {
+    name: 'State Street Technology Select Sector SPDR ETF', issuer: 'State Street', page: 'https://www.ssga.com/us/en/intermediary/etfs/state-street-technology-select-sector-spdr-etf-xlk', read: READ,
+    ter: { pct: 0.08 }, assets: { value: 115_197_700_000, currency: 'USD', asOf: '2026-12-24' }, pe: { value: 18.95, asOf: '2026-12-24' },
+    holdings: { asOf: '2026-12-24', rows: [['Apple', 16.36], ['Microsoft', 11.29], ['NVIDIA', 11.13], ['Broadcom', 6.19], ['Advanced Micro Devices', 4.73], ['Micron Technology', 4.43], ['Cisco Systems', 3.38], ['Palantir', 3.1], ['Palo Alto Networks', 2.65], ['Intel', 1.84]] },
+    sectors: { asOf: '2026-12-24', rows: [['Information Technology', 100]] },
+  },
+  XLF: {
+    name: 'State Street Financial Select Sector SPDR ETF', issuer: 'State Street', page: 'https://www.ssga.com/us/en/intermediary/etfs/state-street-financial-select-sector-spdr-etf-xlf', read: READ,
+    ter: { pct: 0.08 }, assets: { value: 49_450_820_000, currency: 'USD', asOf: '2026-12-24' }, pe: { value: 15.53, asOf: '2026-12-24' },
+    holdings: { asOf: '2026-12-24', rows: [['Berkshire Hathaway B', 13.78], ['JPMorgan Chase', 10.49], ['Visa', 9.78], ['Mastercard', 6.99], ['Bank of America', 3.86], ['Wells Fargo', 3.04], ['Goldman Sachs', 3], ['Morgan Stanley', 2.54], ['Citigroup', 2.36], ['BlackRock', 2.08]] },
+    sectors: { asOf: '2026-12-24', rows: [['Financials', 100]] },
+  },
+  XLV: {
+    name: 'State Street Health Care Select Sector SPDR ETF', issuer: 'State Street', page: 'https://www.ssga.com/us/en/intermediary/etfs/state-street-health-care-select-sector-spdr-etf-xlv', read: READ,
+    ter: { pct: 0.08 }, assets: { value: 47_375_830_000, currency: 'USD', asOf: '2026-12-24' }, pe: { value: 21.58, asOf: '2026-12-24' },
+    holdings: { asOf: '2026-12-24', rows: [['Eli Lilly', 16.37], ['Johnson & Johnson', 9.41], ['AbbVie', 7.84], ['Merck', 5.19], ['UnitedHealth', 4.76], ['Thermo Fisher Scientific', 4.09], ['Amgen', 3.91], ['Gilead Sciences', 3.07], ['Abbott Laboratories', 2.84], ['Pfizer', 2.31]] },
+    sectors: { asOf: '2026-12-24', rows: [['Health Care', 100]] },
+  },
+  XLE: {
+    name: 'State Street Energy Select Sector SPDR ETF', issuer: 'State Street', page: 'https://www.ssga.com/us/en/intermediary/etfs/state-street-energy-select-sector-spdr-etf-xle', read: READ,
+    ter: { pct: 0.08 }, assets: { value: 38_776_940_000, currency: 'USD', asOf: '2026-12-24' }, pe: { value: 11.01, asOf: '2026-12-24' },
+    holdings: { asOf: '2026-12-24', rows: [['ExxonMobil', 22.62], ['Chevron', 17.82], ['ConocoPhillips', 6.96], ['Valero Energy', 4.75], ['Williams', 4.6], ['Phillips 66', 4.57], ['Marathon Petroleum', 4.52], ['EOG Resources', 3.79], ['SLB', 3.44], ['Targa Resources', 3.36]] },
+    sectors: { asOf: '2026-12-24', rows: [['Energy', 100]] },
+  },
+  XLY: {
+    name: 'State Street Consumer Discretionary Select Sector SPDR ETF', issuer: 'State Street', page: 'https://www.ssga.com/us/en/intermediary/etfs/state-street-consumer-discretionary-select-sector-spdr-etf-xly', read: READ,
+    ter: { pct: 0.08 }, assets: { value: 23_389_890_000, currency: 'USD', asOf: '2026-12-24' }, pe: { value: 23.88, asOf: '2026-12-24' },
+    holdings: { asOf: '2026-12-24', rows: [['Amazon', 23.92], ['Tesla', 18.03], ['Home Depot', 5.39], ["McDonald's", 4.47], ['TJX', 3.88], ["Lowe's", 3.11], ['Starbucks', 3.07], ['Booking Holdings', 2.88], ['Marriott', 2.15], ['Hilton', 2.01]] },
+    sectors: { asOf: '2026-12-24', rows: [['Consumer Discretionary', 100]] },
+  },
+  XLI: {
+    name: 'State Street Industrial Select Sector SPDR ETF', issuer: 'State Street', page: 'https://www.ssga.com/us/en/intermediary/etfs/state-street-industrial-select-sector-spdr-etf-xli', read: READ,
+    ter: { pct: 0.08 }, assets: { value: 30_407_950_000, currency: 'USD', asOf: '2026-12-24' }, pe: { value: 24.32, asOf: '2026-12-24' },
+    holdings: { asOf: '2026-12-24', rows: [['GE Aerospace', 6.91], ['RTX', 5.3], ['Caterpillar', 5.01], ['GE Vernova', 4], ['Union Pacific', 3.2], ['Deere', 2.99], ['Eaton', 2.42], ['Boeing', 2.39], ['Lockheed Martin', 2.36], ['Uber', 2.34]] },
+    sectors: { asOf: '2026-12-24', rows: [['Industrials', 100]] },
+  },
+  XLP: {
+    name: 'State Street Consumer Staples Select Sector SPDR ETF', issuer: 'State Street', page: 'https://www.ssga.com/us/en/intermediary/etfs/state-street-consumer-staples-select-sector-spdr-etf-xlp', read: READ,
+    ter: { pct: 0.08 }, assets: { value: 15_581_620_000, currency: 'USD', asOf: '2026-12-24' }, pe: { value: 21.1, asOf: '2026-12-24' },
+    holdings: { asOf: '2026-12-24', rows: [['Walmart', 11.01], ['Costco', 9.26], ['Procter & Gamble', 8.13], ['Coca-Cola', 7.24], ['Philip Morris', 5.71], ['PepsiCo', 4.75], ['Altria', 4.44], ['Colgate-Palmolive', 4.41], ['Mondelez', 4.39], ['Target', 4.13]] },
+    sectors: { asOf: '2026-12-24', rows: [['Consumer Staples', 100]] },
+  },
+  XLU: {
+    name: 'State Street Utilities Select Sector SPDR ETF', issuer: 'State Street', page: 'https://www.ssga.com/us/en/intermediary/etfs/state-street-utilities-select-sector-spdr-etf-xlu', read: READ,
+    ter: { pct: 0.08 }, assets: { value: 23_154_880_000, currency: 'USD', asOf: '2026-12-24' }, pe: { value: 18.37, asOf: '2026-12-24' },
+    holdings: { asOf: '2026-12-24', rows: [['NextEra Energy', 12.79], ['Southern Company', 7.98], ['Duke Energy', 7.31], ['Constellation Energy', 6.66], ['American Electric Power', 5.01], ['Dominion Energy', 4.28], ['Sempra', 3.77], ['Xcel Energy', 3.71], ['Entergy', 3.7], ['Vistra', 3.45]] },
+    sectors: { asOf: '2026-12-24', rows: [['Utilities', 100]] },
+  },
+  XLRE: {
+    name: 'State Street Real Estate Select Sector SPDR ETF', issuer: 'State Street', page: 'https://www.ssga.com/us/en/intermediary/etfs/state-street-real-estate-select-sector-spdr-etf-xlre', read: READ,
+    ter: { pct: 0.08 }, assets: { value: 8_844_090_000, currency: 'USD', asOf: '2026-12-24' }, pe: { value: 35.88, asOf: '2026-12-24' },
+    holdings: { asOf: '2026-12-24', rows: [['Welltower', 13.5], ['Prologis', 8.72], ['Equinix', 7.33], ['American Tower', 6.54], ['Simon Property', 4.97], ['Vivmark Residential', 4.57], ['Ventas', 4.57], ['Digital Realty', 4.46], ['Realty Income', 4.4], ['Public Storage', 4.24]] },
+    sectors: { asOf: '2026-12-24', rows: [['Real Estate', 100]] },
+  },
+  XLB: {
+    name: 'State Street Materials Select Sector SPDR ETF', issuer: 'State Street', page: 'https://www.ssga.com/us/en/intermediary/etfs/state-street-materials-select-sector-spdr-etf-xlb', read: READ,
+    ter: { pct: 0.08 }, assets: { value: 7_752_840_000, currency: 'USD', asOf: '2026-12-24' }, pe: { value: 16.58, asOf: '2026-12-24' },
+    holdings: { asOf: '2026-12-24', rows: [['Linde', 13.79], ['Newmont', 6.68], ['Nucor', 4.82], ['Martin Marietta', 4.75], ['Sherwin-Williams', 4.65], ['Ecolab', 4.61], ['Steel Dynamics', 4.6], ['Vulcan Materials', 4.58], ['Air Products', 4.46], ['PPG Industries', 4.42]] },
+    sectors: { asOf: '2026-12-24', rows: [['Materials', 100]] },
+  },
+  XLC: {
+    name: 'State Street Communication Services Select Sector SPDR ETF', issuer: 'State Street', page: 'https://www.ssga.com/us/en/intermediary/etfs/state-street-communication-services-select-sector-spdr-etf-xlc', read: READ,
+    ter: { pct: 0.08 }, assets: { value: 24_425_800_000, currency: 'USD', asOf: '2026-12-24' }, pe: { value: 15.42, asOf: '2026-12-24' },
+    holdings: { asOf: '2026-12-24', rows: [['Meta Platforms', 24.44], ['Alphabet A', 12.41], ['Alphabet C', 9.99], ['AppLovin', 4.89], ['AT&T', 4.62], ['Netflix', 4.62], ['Verizon', 4.48], ['T-Mobile US', 4.48], ['Disney', 4.32], ['Comcast', 4.26]] },
+    sectors: { asOf: '2026-12-24', rows: [['Communication Services', 100]] },
+  },
 };

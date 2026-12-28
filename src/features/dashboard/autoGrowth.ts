@@ -1,41 +1,33 @@
-// "Auto (from holdings)": the yearly rate the projection assumes, taken from the price history of what is held. Pure: it runs in the browser, so only
-// ticker symbols ever leave it (the /api/history request). Cash is not part of it: the projection already counts cash at 0%.
-import type { HistorySeries } from '../../lib/apiTypes';
-import { convert } from '../../lib/currency';
-import type { Rates } from '../../lib/currency';
-import type { Position } from '../../lib/portfolio';
+// "Auto (from your tickers)": the yearly rate the projection assumes, the per-ticker estimates of /api/portfolio/expected-growth weighted by what
+// each holding is worth now. Pure: it runs in the browser, so only ticker symbols ever leave it. Cash is not part of it: the projection counts it at 0%.
+import type { GrowthEstimate } from '../../lib/apiTypes';
 import { DEFAULT_GROWTH } from './evolutionMath';
+import type { QueuedBuy } from './evolutionMath';
 
-export const AUTO_MIN = 4;
-export const AUTO_MAX = 15;
+export const MAX_SPREAD = 10; // percentage points either side of an estimate
 
-const YEAR = 365.25 * 86_400_000;
+// weight: % of the priced holdings; null = a next buy, not held money
+export type GrowthRow = { ticker: string; weight: number | null; rate: number; label: string };
+export type AutoGrowth = { rate: number; spread: number; queue: QueuedBuy[]; rows: GrowthRow[] };
 
-// rate: % a year, one decimal; since: the oldest close used; counted: tickers in the figure; short: those of them taken at the baseline
-export type AutoGrowth = { rate: number; since: string; counted: number; short: number };
+const round1 = (n: number) => Math.round(n * 10) / 10;
 
-export const autoGrowth = (positions: Position[], histories: Record<string, HistorySeries>, rates: Rates, displayCurrency: string): AutoGrowth | null => {
-  let total = 0;
-  let weighted = 0;
-  let since = '';
-  const counted = new Set<string>();
-  const short = new Set<string>();
-  for (const p of positions) {
-    const symbol = p.ticker.toUpperCase();
-    const h = histories[symbol];
-    const first = h?.points[0];
-    const last = h?.points[h.points.length - 1];
-    const worth = h && last && h.currency === p.currency ? convert(p.quantity * last.c, p.currency, displayCurrency, rates) : null;
-    if (!first || !last || !worth || !(first.c > 0)) continue; // no price: it has no weight either
-    const years = (Date.parse(last.t) - Date.parse(first.t)) / YEAR;
-    // under a year, annualising turns a good month into a wild yearly figure (a day short of 365 still counts: weekly closes)
-    const enough = years >= 0.99;
-    const yearly = enough ? Math.min(AUTO_MAX, Math.max(AUTO_MIN, ((last.c / first.c) ** (1 / years) - 1) * 100)) : DEFAULT_GROWTH;
-    total += worth;
-    weighted += worth * yearly;
-    counted.add(symbol);
-    if (!enough) short.add(symbol);
-    if (!since || first.t < since) since = first.t;
-  }
-  return total > 0 ? { rate: Math.round((weighted / total) * 10) / 10, since, counted: counted.size, short: short.size } : null;
+// holdings and queue amounts in one currency. null: no holding has an estimate. A ticker without one counts at the default rate, and its row says so.
+export const autoGrowth = (holdings: { ticker: string; value: number }[], queued: { ticker: string; amount: number }[], estimates: Record<string, GrowthEstimate>): AutoGrowth | null => {
+  const of = (ticker: string) => {
+    const e = estimates[ticker.toUpperCase()];
+    return e
+      ? { rate: e.rate, spread: e.sigma === null ? MAX_SPREAD : Math.min(e.sigma / 2, MAX_SPREAD), label: e.label }
+      : { rate: DEFAULT_GROWTH, spread: MAX_SPREAD, label: `No estimate: ${DEFAULT_GROWTH}% assumed` };
+  };
+  const total = holdings.reduce((sum, h) => sum + h.value, 0);
+  if (!(total > 0) || !holdings.some((h) => estimates[h.ticker.toUpperCase()])) return null;
+  const blend = (key: 'rate' | 'spread') => round1(holdings.reduce((sum, h) => sum + h.value * of(h.ticker)[key], 0) / total);
+  const row = (ticker: string, weight: number | null): GrowthRow => ({ ticker, weight, rate: of(ticker).rate, label: of(ticker).label });
+  return {
+    rate: blend('rate'),
+    spread: blend('spread'),
+    queue: queued.map(({ ticker, amount }) => ({ amount, rate: of(ticker).rate, spread: of(ticker).spread })),
+    rows: [...holdings.map((h) => row(h.ticker, (h.value / total) * 100)), ...queued.map((q) => row(q.ticker, null))],
+  };
 };
