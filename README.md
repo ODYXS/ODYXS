@@ -464,7 +464,7 @@ The site deploys as one Cloudflare **Worker with static assets**: `wrangler.toml
 |---|---|
 | Build command | `npm run build` |
 | Deploy command | `npx wrangler deploy` (the default for a Workers project) |
-| Worker name | Must match `name` in `wrangler.toml` (`financial-hub`), or the build warns and may fail |
+| Worker name | Must match `name` in `wrangler.toml` (`odyxs`), or the build warns and may fail |
 | Build variables (the project's build settings) | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. These are inlined at build time, so redeploy after changing them |
 | Runtime secrets (the Worker's Variables and Secrets, type Secret) | Any of `FINNHUB_API_KEY`, `TWELVE_DATA_API_KEY`, `X_BEARER_TOKEN`, `GROK_DIGEST_URL`, `X_RSS_URLS`, `X_CASHTAGS`, `IMF_RSS_URL`, `OECD_RSS_URL`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `GEMINI_MODEL`, `GROQ_MODEL`, `BRIEF_INGEST_TOKEN` (at least 32 characters, only if the bot publishes by itself) |
 | Runtime variables (type Text) for the daily AI risk check, the stress test and the bot brief | `SUPABASE_URL` and `SUPABASE_ANON_KEY`: the same public values as the two `VITE_` build variables, set again on the Worker because the build variables only reach the browser bundle |
@@ -534,7 +534,7 @@ Check these now and then (monthly is a reasonable rhythm), and after any provide
 
 ## Brand and logo
 
-The product is called ODYXS (the GitHub organisation is ODYXS; the repository, `package.json` name and `wrangler.toml` name keep the older `financial-hub` on purpose, they are technical identifiers). The logo is the owner's artwork, redrawn as flat vector paths.
+The product is called ODYXS (the GitHub organisation is ODYXS; the Worker is `odyxs` and the site is https://odyxs.fr; the repository and `package.json` name keep the older `financial-hub` on purpose, they are technical identifiers). The logo is the owner's artwork, redrawn as flat vector paths.
 
 | File (`src/assets/logo/`) | Use |
 |---|---|

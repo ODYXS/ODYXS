@@ -2,7 +2,7 @@
 # The assets layer serves the files in dist. functions/entry.ts answers /api/*, / and every path that matches no file: index.html with 200 for
 # the pages listed in src/lib/pages.ts (so /dashboard works on a direct visit or refresh), and with 404 for anything else, each with its own
 # title and sharing tags.
-name = "financial-hub"
+name = "odyxs"
 main = "functions/entry.ts"
 compatibility_date = "2026-11-24"
 # Variables and secrets added in the Cloudflare dashboard are kept when a Git build runs `wrangler deploy` (without this, dashboard text
