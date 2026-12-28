@@ -1,0 +1,6 @@
+/* The market sheet (features/newsletter/MarketPanel.tsx). It reuses the stock sheet's look (stock.css, financials.css, deep-dive.css). Tokens only. */
+
+.ms-regime{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3)}
+.fin-hold .tick-link.ms-row{font-weight:var(--w-regular)}
+.st-sec p>.tick-link{display:inline-flex;align-items:center;min-height:32px;text-decoration:underline;text-underline-offset:3px}
+@media (max-width:640px){.st-sec p>.tick-link{min-height:44px}}

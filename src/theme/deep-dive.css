@@ -1,0 +1,27 @@
+/* The third tab of the stock sheet (features/stock/DeepDive.tsx, PortfolioFit.tsx). Tokens only. It reuses the .fin-* figures of financials.css.
+   The marker on a range repeats figures written next to it. */
+
+#stock-panel-deep>.st-sec~.st-sec{padding-top:var(--sp-4);border-top:var(--bw) solid var(--hair)}
+#stock-panel-deep .st-sec p{font-size:.92rem;line-height:1.5}
+#stock-panel-deep .st-sec p:is(.st-note,.st-sub){font-size:.82rem;line-height:1.4}
+#stock-panel-deep .st-sec p>a{color:var(--ink);text-underline-offset:3px}
+
+.dd-table{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}
+.dd-table :is(th,td){padding:var(--sp-2) 0 var(--sp-2) var(--sp-2);text-align:right;font-weight:var(--w-regular);vertical-align:baseline}
+.dd-table :is(th,td):first-child{padding-left:0;text-align:left;overflow-wrap:anywhere}
+.dd-table thead th{color:var(--muted);font-size:.82rem}
+.dd-table td{font-weight:var(--w-semibold);white-space:nowrap}
+.dd-table tbody tr{border-top:var(--bw) solid var(--hair)}
+
+.dd-bands{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-4)}
+.dd-band{display:grid;align-content:start;gap:var(--sp-2)}
+.dd-now{font-weight:var(--w-semibold)}
+.dd-track{position:relative;height:6px;margin-block:5px;border-radius:var(--r-pill);background:linear-gradient(90deg,color-mix(in oklab,var(--ink) 9%,transparent) 0 33.3%,color-mix(in oklab,var(--ink) 18%,transparent) 33.3% 66.6%,color-mix(in oklab,var(--ink) 9%,transparent) 66.6%)}
+.dd-track i{position:absolute;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--accent)}
+.dd-ends{display:flex;justify-content:space-between;gap:var(--sp-2)}
+
+@media (max-width:640px){
+  .dd-bands{grid-template-columns:minmax(0,1fr)}
+  .dd-table{font-size:.86rem}
+  #stock-panel-deep .st-sec p>a{display:inline-block;padding-block:var(--sp-3);margin-block:calc(-1*var(--sp-3))}
+}

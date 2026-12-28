@@ -9,6 +9,7 @@ import type { MutationResult } from '../dashboard/data/useOwnedRows';
 import { sendable } from '../dashboard/data/usePositions';
 import { PositionDialogHost } from '../dashboard/PositionDialogHost';
 import { DEFAULT_PLAN, NOT_AVAILABLE, validPlan } from '../plan/planData';
+import { MarketSheet } from '../newsletter/MarketSheet';
 import { StockSheet } from '../stock/StockSheet';
 import { devSeed, FAKE } from './devSeeds';
 import { addToMonth, monthOf, needsSnapshot, putMonth } from './monthLog';
@@ -143,5 +144,5 @@ export const DevPortfolioProvider = ({ scenario = 'seed', signedIn = true, child
   };
 
   // the sheet and the dialog that App mounts over the real pages, here over the in-memory data
-  return <PortfolioContext.Provider value={value}>{children}<StockSheet /><PositionDialogHost /></PortfolioContext.Provider>;
+  return <PortfolioContext.Provider value={value}>{children}<MarketSheet /><StockSheet /><PositionDialogHost /></PortfolioContext.Provider>;
 };

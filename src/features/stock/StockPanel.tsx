@@ -1,92 +1,37 @@
-// The Stock Deep-Dive view: a floating glass sheet from the right, a bottom sheet on a phone (its top bar drags it down to close). Header, then two
-// tabs: the chart, the market figures and what the rest of the site knows about this stock (StockContext.tsx);
-// and its accounts, asked for when first opened (Financials.tsx). Tab stays inside, Escape and the scrim close it, the page behind does not scroll, and the focus goes back to whatever opened it.
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { PointerEvent, ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import { Link, useSearchParams } from 'react-router-dom';
+// The Stock Deep-Dive view, in the shared sheet (SheetShell.tsx). Header, then three tabs: the chart, the market figures and what the rest of the site knows about this stock (StockContext.tsx);
+// its accounts (Financials.tsx) and a closer look (DeepDive.tsx), each asked for when first opened.
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { LiquidTabs } from '../../components/LiquidTabs';
 import { Pill } from '../../components/Pill';
-import { isPhone } from '../../components/usePhone';
 import { formatPct } from '../../lib/currency';
-import type { Quote, StockDetail } from '../../lib/apiTypes';
+import type { StockDetail } from '../../lib/apiTypes';
 import { regionOfTicker } from '../../lib/portfolio';
 import { readPrefs, STOCK_RANGES, useRemember } from '../../lib/prefs';
 import type { StockRange } from '../../lib/prefs';
-import '../../theme/stock.css';
 import { useCurrency } from '../dashboard/data/CurrencyContext';
 import { useNames } from '../dashboard/data/useNames';
 import { publicPrice, toneOf } from '../dashboard/dashboardMath';
 import { fullDate } from '../dashboard/evolutionMath';
 import { RadioGroup } from '../dashboard/RadioGroup';
-import { Signed, SignedPct } from '../dashboard/Signed';
-import { positionDialogOpen, usePositionDialog } from '../dashboard/usePositionDialog';
+import { Signed } from '../dashboard/Signed';
+import { usePositionDialog } from '../dashboard/usePositionDialog';
 import { useLivePrices, usePortfolio } from '../portfolio/PortfolioContext';
+import { DeepDive } from './DeepDive';
 import { Financials } from './Financials';
-import { StockChart } from './StockChart';
+import { PriceChart } from './PriceChart';
+import { SheetShell } from './SheetShell';
 import { StockContext } from './StockContext';
 import type { StockPanelProps } from './StockSheet';
-import { chartSpan, compactCount, compactMoney, HOUR_TEXT, isIntraday, pointLabel, RANGE_WORDS, rangePct, scrubAt, shownPrice, volumeMultiple, withLatest, zoneLabel } from './stockMath';
+import { compactCount, compactMoney, HOUR_TEXT, rangePct, shownPrice, volumeMultiple } from './stockMath';
 import { useStockDetail, useStockSeries } from './useStockData';
-import type { StockSeries } from './useStockData';
 import { stockOpener, useStockSheet } from './useStockSheet';
+import type { SheetState } from './useStockSheet';
 
 const RANGE_OPTIONS = STOCK_RANGES.map((value) => ({ value, label: value.toUpperCase() }));
-const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled),[tabindex="0"]';
-const CLOSE_AT = 0.25; // dragged past this share of its height the sheet closes
-const FLICK = 0.5; // or let go while moving down faster than this (px per ms)
 
 const NA = ({ why = 'not available' }: { why?: string }) => <span className="dash-na">&mdash;<span className="sr"> {why}</span></span>;
-
-const Chart = ({ ticker, series, range, loading, failed, retry, target, quote }: { ticker: string; series: StockSeries | null; range: StockRange; loading: boolean; failed: boolean; retry: () => void; target: number | null; quote: Pick<Quote, 'price' | 'asOf'> | null }) => {
-  const { convert, currency } = useCurrency();
-  const [active, setActive] = useState<number | null>(null);
-  const rate = series ? convert(1, series.currency) : null;
-  const shown = rate === null ? series?.currency ?? currency : currency;
-  const points = useMemo(() => withLatest(series, quote).map((p) => ({ t: p.t, c: p.c * (rate ?? 1) })), [series, rate, quote?.price, quote?.asOf]);
-  const drawn = series?.range ?? range;
-  const previous = drawn === '1d' && series?.previousClose != null ? series.previousClose * (rate ?? 1) : null;
-  const goal = target === null ? null : target * (rate ?? 1);
-  const at = scrubAt(points, active, previous);
-
-  if (failed) {
-    return (
-      <div className="st-chart st-empty">
-        <p role="alert">No chart for this range right now.</p>
-        <Pill size="compact" onClick={retry}>Try again</Pill>
-      </div>
-    );
-  }
-  if (!series || !at) {
-    return (
-      <div className="st-chart" role="status" aria-label={loading ? 'Loading the chart' : undefined}>
-        <p className="st-read">{loading ? <i className="dash-bone" aria-hidden="true" /> : 'No prices for this range.'}</p>
-        <div className="st-plot st-plot-skel" aria-hidden="true"><i className="dash-bone" /></div>
-      </div>
-    );
-  }
-  const when = pointLabel(at.t, drawn, series.timeZone);
-  const since = previous === null ? `since ${isIntraday(drawn) ? pointLabel(points[0].t, drawn, series.timeZone) : fullDate(points[0].t)}` : 'since the previous close';
-  const change = at.pct === null ? '' : `, ${at.pct >= 0 ? 'up' : 'down'} ${Math.abs(at.pct).toFixed(2)}% ${since}`;
-  const notes = [
-    isIntraday(drawn) ? zoneLabel(series.timeZone) : drawn === '5y' ? 'Weekly closes' : 'Daily closes',
-    shown !== series.currency && "converted at today's rate",
-    goal !== null && !chartSpan(points, previous, goal).targetFits && `your target, ${publicPrice(goal, shown)}, is outside this chart`,
-  ].filter(Boolean).join(' · ');
-  return (
-    <div className="st-chart" aria-busy={loading}>
-      <p className="st-read">
-        <b>{publicPrice(at.price, shown)}</b>
-        {at.pct !== null && <SignedPct value={at.pct} />}
-        <span>{active === null ? since : when}</span>
-      </p>
-      <StockChart points={points} range={drawn} timeZone={series.timeZone} previousClose={previous} target={goal} tone={toneOf(at.pct ?? 0)} active={active} onActive={setActive} dim={loading}
-        label={`${ticker} price over ${RANGE_WORDS[drawn]}. Use the arrow keys to move between points.`} valueText={`${when}: ${publicPrice(at.price, shown)}${change}`}
-        tip={{ price: publicPrice(at.price, shown), when }} />
-      <p className="st-note">{notes}</p>
-    </div>
-  );
-};
 
 const Metric = ({ name, children, sub }: { name: string; children: ReactNode; sub?: ReactNode }) => (
   <div>
@@ -131,6 +76,8 @@ const Metrics = ({ detail, price }: { detail: StockDetail; price: number }) => {
   );
 };
 
+type StockTab = 'overview' | 'more' | 'deep';
+
 const Body = ({ ticker }: { ticker: string }) => {
   const { signedIn, watchlist, buyNext, quotes, extras8 } = usePortfolio();
   useLivePrices();
@@ -141,8 +88,9 @@ const Body = ({ ticker }: { ticker: string }) => {
   const chart = useStockSeries(ticker, range, status !== 'unknown');
   const known = useNames([])[ticker]; // a name some list already asked for: shown while the rest loads
   const positionDialog = usePositionDialog();
-  const [tab, setTab] = useState<'overview' | 'more'>('overview');
-  const [opened, setOpened] = useState(false); // the second tab asks for its figures the first time it is opened
+  const first = (useLocation().state as SheetState)?.tab ?? 'overview'; // back from a holding: the fund's details again
+  const [tab, setTab] = useState<StockTab>(first);
+  const [opened, setOpened] = useState<StockTab[]>(first === 'overview' ? [] : [first]); // the second and third tabs ask for their figures the first time they are opened
   const [busy, setBusy] = useState(false);
   const [prompt, setPrompt] = useState(false); // signed out and asked for something that needs an account
   const [said, setSaid] = useState<{ bad: boolean; text: string } | null>(null);
@@ -223,13 +171,13 @@ const Body = ({ ticker }: { ticker: string }) => {
         </p>
       </header>
 
-      <LiquidTabs kind="tab" label="About this ticker" className="st-tabs" value={tab} onChange={(next) => { setTab(next); if (next === 'more') setOpened(true); }}
-        items={[{ value: 'overview', label: 'Overview', id: 'stock-tab-overview', controls: 'stock-panel-overview' }, { value: 'more', label: fund ? 'Fund Details' : 'Financials', id: 'stock-tab-more', controls: 'stock-panel-more' }]} />
+      <LiquidTabs kind="tab" label="About this ticker" className="st-tabs" value={tab} onChange={(next) => { setTab(next); if (!opened.includes(next)) setOpened([...opened, next]); }}
+        items={[{ value: 'overview', label: 'Overview', id: 'stock-tab-overview', controls: 'stock-panel-overview' }, { value: 'more', label: fund ? 'Fund Details' : 'Financials', id: 'stock-tab-more', controls: 'stock-panel-more' }, { value: 'deep', label: 'Deep Dive', id: 'stock-tab-deep', controls: 'stock-panel-deep' }]} />
 
-      <div role="tabpanel" id="stock-panel-overview" aria-labelledby="stock-tab-overview" className="st-tab" data-enter={opened || undefined} hidden={tab !== 'overview'}>
+      <div role="tabpanel" id="stock-panel-overview" aria-labelledby="stock-tab-overview" className="st-tab" data-enter={opened.length > 0 || undefined} hidden={tab !== 'overview'}>
         <section className="st-sec" aria-label="Price chart">
           <RadioGroup label="Time range" value={range} options={RANGE_OPTIONS} onChange={setRange} />
-          <Chart key={range} ticker={ticker} series={chart.series} range={range} loading={chart.loading} failed={chart.failed} retry={chart.retry} target={target} quote={quote} />
+          <PriceChart key={range} name={ticker} series={chart.series} range={range} loading={chart.loading} failed={chart.failed} retry={chart.retry} target={target} quote={quote} />
         </section>
 
         {detail && quote ? <Metrics detail={detail} price={quote.price} /> : (
@@ -241,106 +189,24 @@ const Body = ({ ticker }: { ticker: string }) => {
 
         {quote && <p className="st-note">Price of {new Date(quote.asOf).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, your time. Not financial advice.</p>}
       </div>
-      <div role="tabpanel" id="stock-panel-more" aria-labelledby="stock-tab-more" className="st-tab" data-enter hidden={tab !== 'more'}>{opened && <Financials ticker={ticker} />}</div>
+      <div role="tabpanel" id="stock-panel-more" aria-labelledby="stock-tab-more" className="st-tab" data-enter hidden={tab !== 'more'}>{opened.includes('more') && <Financials ticker={ticker} />}</div>
+      <div role="tabpanel" id="stock-panel-deep" aria-labelledby="stock-tab-deep" className="st-tab" data-enter hidden={tab !== 'deep'}>{opened.includes('deep') && <DeepDive ticker={ticker} />}</div>
     </>
   );
 };
 
 export const StockPanel = ({ ticker, open, onGone }: StockPanelProps) => {
-  const { close } = useStockSheet();
+  const { close, open: show } = useStockSheet();
+  const from = (useLocation().state as SheetState)?.from; // the fund whose holdings led here
   const [params] = useSearchParams();
-  const panel = useRef<HTMLElement>(null);
-  const scroller = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ y: number; at: number; last: number; speed: number } | null>(null);
-  const latest = useRef(close);
-  latest.current = close;
   const fromWatchlist = params.get('tab') === 'watchlist' || !!stockOpener()?.closest('#dash-panel-watchlist');
   const [back, setBack] = useState(''); // fixed on opening: the address has already changed while the panel slides out
   if (open && !back) setBack(fromWatchlist ? 'Back to Watchlist' : 'Back');
-
-  useEffect(() => {
-    const el = panel.current;
-    if (!open || !el) return;
-    // pin the page behind; on the way out it is put back, unless a link of the sheet has gone to another page
-    const root = document.documentElement;
-    const [y, path] = [window.scrollY, window.location.pathname];
-    document.body.style.top = `${-y}px`;
-    root.classList.add('st-lock');
-    el.style.transform = ''; // reopened while a dragged sheet was still leaving
-    scroller.current?.focus({ preventScroll: true }); // the arrow and page keys scroll it
-    const keys = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || positionDialogOpen()) return; // the chart, or the dialog above, took this key
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        return latest.current();
-      }
-      if (e.key !== 'Tab') return;
-      const items = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null && x.tabIndex >= 0);
-      const [first, last] = [items[0], items[items.length - 1]];
-      const now = document.activeElement;
-      if (!el.contains(now)) { e.preventDefault(); first.focus(); }
-      else if (e.shiftKey && (now === first || now === el)) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && now === last) { e.preventDefault(); first.focus(); }
-    };
-    document.addEventListener('keydown', keys);
-    return () => {
-      document.removeEventListener('keydown', keys);
-      root.classList.remove('st-lock');
-      document.body.style.top = '';
-      if (window.location.pathname === path) window.scrollTo({ top: y, behavior: 'instant' });
-      const opener = stockOpener();
-      (opener?.isConnected ? opener : document.getElementById('main'))?.focus({ preventScroll: true });
-    };
-  }, [open]);
-
-  // without motion there is no animationend to wait for
-  useEffect(() => {
-    if (!open && panel.current && getComputedStyle(panel.current).animationName === 'none') onGone();
-  }, [open, onGone]);
-
-  // phones: the top bar (handle and Back) pulls the sheet down. The content under it scrolls as usual.
-  const down = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button || !isPhone() || (e.target as Element).closest('button')) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { y: e.clientY, at: e.timeStamp, last: e.clientY, speed: 0 };
-  };
-  const move = (e: PointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    if (!d || !panel.current) return;
-    d.speed = (e.clientY - d.last) / Math.max(1, e.timeStamp - d.at);
-    [d.last, d.at] = [e.clientY, e.timeStamp];
-    panel.current.style.transform = `translateY(${Math.max(0, e.clientY - d.y)}px)`;
-  };
-  const up = (e: PointerEvent<HTMLDivElement>) => {
-    const [d, el] = [drag.current, panel.current];
-    drag.current = null;
-    if (!d || !el) return;
-    const by = Math.max(0, d.last - d.y);
-    // the transform stays on the way out: the closing motion starts from where the finger left the sheet
-    if (e.type === 'pointerup' && (by > el.offsetHeight * CLOSE_AT || (by > 0 && d.speed > FLICK))) return close();
-    const from = el.style.transform;
-    el.style.transform = '';
-    if (by > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{ transform: from }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
-  };
-
-  return createPortal(
-    <div className="st-ov" data-open={open || undefined} onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <section ref={panel} className="st-panel" role="dialog" aria-modal="true" aria-labelledby="stock-title" tabIndex={-1} onAnimationEnd={(e) => e.target === e.currentTarget && !open && onGone()}>
-        <div className="st-bar-top" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-          <i className="st-grip" aria-hidden="true" />
-          <button type="button" className="st-back" onClick={close}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>{back}
-          </button>
-          <button type="button" className="st-close" aria-label="Close" onClick={close}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>
-        </div>
-        <div ref={scroller} className="st-scroll" tabIndex={-1}>
-          <Body key={ticker} ticker={ticker} />
-        </div>
-      </section>
-    </div>,
-    document.body,
+  return (
+    <SheetShell open={open} onGone={onGone} onClose={close} titleId="stock-title" view={ticker} opener={stockOpener}
+      back={from ? `Back to ${from}` : back} onBack={from ? () => show(from, stockOpener(), { tab: 'more' }) : undefined}>
+      <Body key={ticker} ticker={ticker} />
+    </SheetShell>
   );
 };
 

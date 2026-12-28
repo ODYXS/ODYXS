@@ -98,6 +98,14 @@
   html:has(.cc[data-view="bar"]) .dc-rows>div{padding-block:2px}
   html:has(.cc[data-view="bar"]) .dc-line{height:28px}
 }
+/* first visit: the cookie card must not lie over the portrait. Phones read the name and bio first, which puts the photo below the first
+   screen; two-column widths narrow the card to the room beside the photo (300px column). Both end once a choice is made. */
+@media (max-width:699.98px){
+  html:has(.cc[data-view="bar"]) .dc-photo{order:1}
+}
+@media (min-width:700px) and (max-width:1199.98px){
+  html.rh:has(.dc-who) .cc[data-view="bar"]{width:min(560px,100% - 380px)}
+}
 
 @media (min-width:768px){
   .dc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -107,6 +115,8 @@
   .dc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .dc .dc-card:last-child{grid-column:auto;width:100%}
 }
+/* the narrowest three columns: a smaller title keeps all three on one line, so the three descriptions start level */
+@media (min-width:1025px) and (max-width:1099.98px){.dc-head h2{font-size:1.05rem}}
 
 /* identity block: portrait on top (phones, 16:10) or on the left (700px and up, square), never collapsed, the full page column.
    The photo is black and white by filter, so a new colour file stays black and white. Its corner radius is the card's minus the card padding

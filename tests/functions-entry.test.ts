@@ -10,7 +10,7 @@ const get = (path: string, init?: RequestInit) => new Request(`https://example.t
 
 describe('worker entry', () => {
   it('lists every API endpoint under /api/', () => {
-    expect(Object.keys(ROUTES).sort()).toEqual(['/api/ask', '/api/brief', '/api/digest', '/api/earnings', '/api/fx', '/api/health', '/api/history', '/api/intraday', '/api/markets/overview', '/api/names', '/api/positions/parse-screenshot', '/api/profiles', '/api/quotes', '/api/recommendations', '/api/risk-advice', '/api/search', '/api/stock', '/api/stress-test']);
+    expect(Object.keys(ROUTES).sort()).toEqual(['/api/ask', '/api/brief', '/api/digest', '/api/earnings', '/api/fx', '/api/health', '/api/history', '/api/intraday', '/api/markets/chart', '/api/markets/detail', '/api/markets/overview', '/api/names', '/api/positions/parse-screenshot', '/api/profiles', '/api/quotes', '/api/recommendations', '/api/risk-advice', '/api/search', '/api/stock', '/api/stress-test']);
   });
 
   it('answers /api/health and tolerates a trailing slash', async () => {
@@ -23,12 +23,13 @@ describe('worker entry', () => {
     expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   });
 
-  it('routes /api/stock/:symbol/financials and nothing around it, and refuses a bad symbol or a write', async () => {
+  it('routes the two tabs under /api/stock/:symbol and nothing around them, and refuses a bad symbol or a write', async () => {
     const env = { ASSETS: assets() };
     const status = async (path: string, init?: RequestInit) => (await route(get(path, init), env)).status;
     for (const bad of ['VOD.L', 'AAPL,MSFT', '%3Cx%3E', '%2e%2e%2fx', 'TOOLONGSYMBOL']) expect(await status(`/api/stock/${bad}/financials`), bad).toBe(400);
-    expect(await status('/api/stock/AAPL/financials', { method: 'POST' })).toBe(405);
-    for (const path of ['/api/stock/AAPL', '/api/stock/AAPL/x/financials', '/api/stock//financials']) expect(await status(path), path).toBe(404);
+    expect(await status('/api/stock/VOD.L/deep-dive')).toBe(400);
+    for (const tab of ['financials', 'deep-dive']) expect(await status(`/api/stock/AAPL/${tab}`, { method: 'POST' })).toBe(405);
+    for (const path of ['/api/stock/AAPL', '/api/stock/AAPL/x/financials', '/api/stock//financials', '/api/stock/AAPL/deep-dive/x', '/api/stock/AAPL/constructor']) expect(await status(path), path).toBe(404);
   });
 
   it('is 404 for an unknown API path and 405 for a write', async () => {

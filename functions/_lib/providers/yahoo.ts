@@ -42,7 +42,7 @@ export const HISTORY_PARAMS: Record<HistoryRange, { range: string; interval: str
 const dayFormats = new Map<string, Intl.DateTimeFormat>();
 
 // The exchange's local calendar date for a bar, DST-correct (meta.gmtoffset is only today's offset).
-const localDay = (seconds: number, timeZone: unknown, gmtoffset: number | null): string => {
+export const localDay = (seconds: number, timeZone: unknown, gmtoffset: number | null): string => {
   try {
     if (typeof timeZone === 'string' && timeZone) {
       let fmt = dayFormats.get(timeZone);
@@ -82,7 +82,7 @@ export const getYahooHistory = async (symbol: string, range: HistoryRange): Prom
 };
 
 // Stock detail and intraday. Verified live 2026-12-26: all keyless with HEADERS; v7 quote and v10 quoteSummary answer 401 and are not used.
-type ChartResult = { meta?: Record<string, unknown>; timestamp?: unknown; indicators?: { quote?: { close?: unknown; volume?: unknown }[] }; events?: { dividends?: Record<string, { amount?: unknown; date?: unknown }> } };
+type ChartResult = { meta?: Record<string, unknown>; timestamp?: unknown; indicators?: { quote?: { close?: unknown; volume?: unknown }[]; adjclose?: { adjclose?: unknown }[] }; events?: { dividends?: Record<string, { amount?: unknown; date?: unknown }> } };
 const chartResult = (body: unknown): ChartResult | undefined => (body as { chart?: { result?: ChartResult[] | null } })?.chart?.result?.[0];
 const fetchChart = (symbol: string, query: string) => fetchJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?${query}`, { headers: HEADERS });
 
@@ -166,11 +166,17 @@ const SERIES = [
   ...FLOWS.flatMap((t) => [`trailing${t}`, `annual${t}`]), ...FLOWS.slice(0, 2).map((t) => `quarterly${t}`),
   ...BALANCES.flatMap((t) => [`quarterly${t}`, `annual${t}`]), 'quarterlyPeRatio', 'quarterlyPsRatio', 'quarterlyPbRatio',
 ];
+// What the Deep Dive tab adds. Probed 2026-12-28 on ten listings: annual figures go back four years, never more. The trailing EV / EBITDA series
+// is not asked for: it holds single days far from the readings around them.
+const DEEP_SERIES = [
+  ...['CapitalExpenditure', 'StockBasedCompensation', 'InterestExpense', 'TaxRateForCalcs'].flatMap((t) => [`trailing${t}`, `annual${t}`]),
+  ...['InvestedCapital', 'Receivables', 'AccountsReceivable', 'EnterprisesValueEBITDARatio'].flatMap((t) => [`quarterly${t}`, `annual${t}`]), 'annualPeRatio',
+];
 export const parseYahooSeries = (body: unknown): YahooSeries => {
   const results = (body as { timeseries?: { result?: Record<string, unknown>[] | null } })?.timeseries?.result;
   if (!Array.isArray(results)) throw new ProviderError('no data');
   const out: YahooSeries = {};
-  for (const type of SERIES) {
+  for (const type of [...SERIES, ...DEEP_SERIES]) {
     const raw = results.find((r) => Array.isArray(r?.[type]))?.[type] as ({ asOfDate?: unknown; currencyCode?: unknown; reportedValue?: { raw?: unknown } } | null)[] | undefined;
     const points = (raw ?? []).flatMap((e): SeriesPoint[] => {
       const value = num(e?.reportedValue?.raw);
@@ -180,12 +186,33 @@ export const parseYahooSeries = (body: unknown): YahooSeries => {
   }
   return out;
 };
-export const getYahooSeries = async (symbol: string, now = Date.now()) => {
+const fetchSeries = async (symbol: string, types: string[], now = Date.now()) => {
   const end = Math.floor(now / 1000);
   return parseYahooSeries(
-    await fetchJson(`https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(symbol)}?type=${SERIES.join(',')}&period1=${end - 1900 * 86400}&period2=${end}`, { headers: HEADERS }),
+    await fetchJson(`https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(symbol)}?type=${types.join(',')}&period1=${end - 1900 * 86400}&period2=${end}`, { headers: HEADERS }),
   );
 };
+export const getYahooSeries = (symbol: string) => fetchSeries(symbol, SERIES);
+export const getYahooDeepSeries = (symbol: string) => fetchSeries(symbol, [...SERIES, ...DEEP_SERIES]);
+
+// Five years of daily closes, oldest first. adjusted: Yahoo's closes with dividends put back in; false when it sent none (splits are in both).
+export type PriceHistory = { adjusted: boolean; points: { t: string; c: number }[] };
+export const parseYahooTotalReturn = (body: unknown): PriceHistory => {
+  const result = chartResult(body);
+  const stamps = result?.timestamp;
+  const own = result?.indicators?.adjclose?.[0]?.adjclose;
+  const adjusted = Array.isArray(own) && own.some((c) => positive(c) !== null);
+  const closes = adjusted ? own : result?.indicators?.quote?.[0]?.close;
+  if (!result || !Array.isArray(stamps) || !Array.isArray(closes)) throw new ProviderError('no data');
+  const byDay = new Map<string, number>();
+  stamps.forEach((ts, i) => {
+    const [seconds, close] = [num(ts), positive(closes[i])];
+    if (seconds !== null && close !== null) byDay.set(localDay(seconds, result.meta?.exchangeTimezoneName, num(result.meta?.gmtoffset)), close);
+  });
+  if (byDay.size === 0) throw new ProviderError('no data');
+  return { adjusted, points: [...byDay].map(([t, c]) => ({ t, c })).sort((a, b) => a.t.localeCompare(b.t)) };
+};
+export const getYahooTotalReturn = async (symbol: string) => parseYahooTotalReturn(await fetchChart(symbol, 'interval=1d&range=5y'));
 
 const INTRADAY_PARAMS: Record<IntradayRange, string> = { '1d': 'interval=5m&range=1d', '1w': 'interval=30m&range=5d' };
 
@@ -194,14 +221,14 @@ export const parseYahooIntraday = (symbol: string, range: IntradayRange, body: u
   const result = chartResult(body);
   const stamps = result?.timestamp;
   const closes = result?.indicators?.quote?.[0]?.close;
-  const region = regionOf(symbol);
-  if (!result || !region || !Array.isArray(stamps) || !Array.isArray(closes)) throw new ProviderError('no data');
+  const region = regionOf(symbol); // null for an index, a rate or a future, which only /api/markets/chart asks for
+  if (!result || !Array.isArray(stamps) || !Array.isArray(closes)) throw new ProviderError('no data');
   const points = stamps.flatMap((ts, i) => {
     const seconds = num(ts);
     const close = positive(closes[i]);
     return seconds === null || close === null ? [] : [{ t: isoFromUnix(seconds), c: round4(close) }];
   });
   if (points.length === 0) throw new ProviderError('no data');
-  return { symbol, currency: currencyIn(result.meta?.currency, currencyOf(region)), range, previousClose: positive(result.meta?.chartPreviousClose), timeZone: text(result.meta?.exchangeTimezoneName) ?? 'UTC', points };
+  return { symbol, currency: currencyIn(result.meta?.currency, region ? currencyOf(region) : 'USD'), range, previousClose: positive(result.meta?.chartPreviousClose), timeZone: text(result.meta?.exchangeTimezoneName) ?? 'UTC', points };
 };
 export const getYahooIntraday = async (symbol: string, range: IntradayRange) => parseYahooIntraday(symbol, range, await fetchChart(symbol, INTRADAY_PARAMS[range]));

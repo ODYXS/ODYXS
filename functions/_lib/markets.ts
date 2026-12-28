@@ -23,11 +23,20 @@ const MOVERS = 5;
 const MIN_PRICED = Math.ceil(SP500.length * 0.9); // fewer than this and the list would not be the S&P 500's movers
 const LIVE_MS = 30 * 60_000; // quotes can be 20 minutes late; older than this inside session hours means a holiday or a halt
 
-type Series = { points: [string, number][]; time: number; session: [number, number] | null; name: string | null };
+// previous: the close the day is measured from, when the source gives it; else the bar before
+export type Series = { points: [string, number][]; time: number; session: [number, number] | null; name: string | null; previous?: number };
 // a figure before "is its market open", which depends on the moment it is asked
 export type Timed<T> = T & { time: number; session: [number, number] | null };
 
 type SparkResult = { symbol?: unknown; response?: { meta?: Record<string, unknown>; timestamp?: unknown; indicators?: { quote?: { close?: unknown }[] } }[] };
+
+// The close Yahoo itself measures the day from. The last daily bar can be another one: a future's bars change contract on a roll, and the bar of a
+// short or just ended session can be empty or cut short (seen on 2026-12-28: Brent -2.3% from the bars, +0.6% in truth; Euro Stoxx 50 +0.2%, -0.1%).
+// Not for crypto, where the change is over 24 hours, nor when the two are about an after-hours price: the bars are used then.
+export const settledBefore = (meta: Record<string, unknown> | undefined, price: number): number | undefined => {
+  const change = num(meta?.fulldayChange);
+  return meta?.instrumentType !== 'CRYPTOCURRENCY' && change !== null && num(meta?.fulldayPrice) === price && price > change ? price - change : undefined;
+};
 
 // Each symbol's daily closes by exchange date, the latest price standing for its own day (the day's bar can be empty or behind).
 export const parseSpark = (body: unknown): Map<string, Series> => {
@@ -60,15 +69,16 @@ export const parseSpark = (body: unknown): Map<string, Series> => {
       time: time * 1000,
       session: start === null || end === null ? null : [start * 1000, end * 1000],
       name: typeof name === 'string' && name.trim() ? name.trim() : null,
+      previous: settledBefore(meta, price),
     });
   }
   return out;
 };
 
-const monthBefore = (day: string): string => {
+export const monthsBefore = (day: string, n: number): string => {
   const [y, m, d] = day.split('-').map(Number);
-  const last = new Date(Date.UTC(y, m - 1, 0)).getUTCDate(); // days in the month before
-  return new Date(Date.UTC(y, m - 2, Math.min(d, last))).toISOString().slice(0, 10);
+  const last = new Date(Date.UTC(y, m - n, 0)).getUTCDate(); // days in the month it lands in
+  return new Date(Date.UTC(y, m - 1 - n, Math.min(d, last))).toISOString().slice(0, 10);
 };
 
 const percent = (now: number, then: number | undefined): number | null => (then ? (now / then - 1) * 100 : null);
@@ -79,14 +89,14 @@ export const figureOf = (symbol: string, name: string, s: Series | undefined): T
   const empty = { symbol, name, value: null, change: null, day: null, month: null, ytd: null, spark: [], asOf: null, open: false, time: 0, session: null };
   if (!s) return empty;
   const [date, value] = s.points[s.points.length - 1];
-  const prev = s.points[s.points.length - 2]?.[1];
+  const prev = s.previous ?? s.points[s.points.length - 2]?.[1];
   const lastBy = (limit: string, inclusive: boolean) => [...s.points].reverse().find(([d]) => d < limit || (inclusive && d === limit))?.[1];
   return {
     ...empty,
     value,
     change: prev === undefined ? null : value - prev,
     day: percent(value, prev),
-    month: percent(value, lastBy(monthBefore(date), true)),
+    month: percent(value, lastBy(monthsBefore(date, 1), true)),
     ytd: percent(value, lastBy(`${date.slice(0, 4)}-01-01`, false)),
     spark: s.points.slice(-SPARK_BARS).map(([, c]) => c),
     asOf: new Date(s.time).toISOString(),

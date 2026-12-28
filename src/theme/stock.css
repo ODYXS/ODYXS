@@ -27,6 +27,10 @@ html.rh .st-scroll:focus-visible{outline:none;box-shadow:none}   /* it holds the
 .st-back{display:none;align-items:center;gap:var(--sp-1);min-height:44px;padding:0 var(--sp-3) 0 var(--sp-1);border:0;border-radius:var(--r-pill);background:none;color:var(--ink);font:inherit;font-weight:var(--w-semibold);cursor:pointer}
 .st-close{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:var(--r-pill);background:var(--solid);box-shadow:inset 0 0 0 var(--bw) var(--hair);color:var(--ink);cursor:pointer}
 .st-bar-top svg{width:var(--ic-md);height:var(--ic-md);fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+/* opened from a fund's holdings: the bar takes its own row, the way back to the fund on the left, Close on the right */
+.st-bar-top.st-from{position:relative;top:auto;right:auto;flex:none;justify-content:space-between;padding:var(--sp-3) var(--sp-4) 0}
+.st-bar-top.st-from .st-back{display:inline-flex}
+.st-bar-top.st-from .st-close{display:grid}
 @media (hover:hover){.st-close:hover{background:color-mix(in oklab,var(--ink) 8%,var(--solid))}}
 
 /* header */

@@ -233,6 +233,32 @@ export type FundFacts = {
 export type FundDetails = { kind: 'fund'; symbol: string; asOf: string; dividendYield: number | null; facts: FundFacts | null };
 export type FinancialsResponse = CompanyFinancials | FundDetails;
 
+// /api/stock/:symbol/deep-dive (third tab of the stock sheet). null = not available, never estimated. listing = the currency the price is in.
+// position: where `current` sits between low and high, 0 to 100, under 0 or over 100 when it is outside them.
+export type ValuationBand = { current: number; asOf?: string; low: number; high: number; position: number; readings: number; from: string; to: string };
+export type GrowthRate = { y3: number | null; y5: number | null }; // percent a year; y3 from the accounts, y5 from Finnhub
+// The yearly growth of free cash flow over `years` that makes its value today equal the market cap. null growth: `why` says what stopped it.
+export type ImpliedGrowth = { growth: number | null; why?: 'negative' | 'missing' | 'range'; freeCashFlow: number | null; marketCap: number | null; years: number; discountPct: number; terminalPct: number };
+export type CompanyDeepDive = {
+  kind: 'company'; symbol: string; asOf: string; listing: string;
+  currency: string | null; // the company reports in it
+  yearEnd: string | null; sheetEnd: string | null; // of the 12 months, and of the balance sheet
+  efficiency: Record<'roic' | 'fcfYield' | 'fcfConversion' | 'capex' | 'sbc' | 'shareChange', number | null>; // percent
+  growth: { from: string | null; to: string | null; revenue: GrowthRate; eps: GrowthRate; fcf: GrowthRate }; // from, to: of y3
+  margins: { end: string; gross: number | null; operating: number | null; fcf: number | null }[]; // percent, oldest first
+  stress: { netDebtToEbitda: number | null; interestCoverage: Multiple; quickRatio: number | null };
+  bands: { pe: ValuationBand | null; evEbitda: ValuationBand | null };
+  implied: ImpliedGrowth;
+};
+export type FundSpan = { from: string; to: string; annualReturn: number; volatility: number; maxDrawdown: number; sharpe: number | null }; // percent, sharpe aside
+export type FundDeepDive = {
+  kind: 'fund'; symbol: string; asOf: string; listing: string;
+  adjusted: boolean; // dividends are counted in the returns
+  riskFreePct: number; y3: FundSpan | null; y5: FundSpan | null;
+  holdings: Record<string, FundWeights>; // the ten largest of every fund in the table, so overlap is worked out in the browser
+};
+export type DeepDiveResponse = CompanyDeepDive | FundDeepDive;
+
 // /api/markets/overview (the Markets tab of /brief). Percentages are price changes: day since the close before, month since a month back,
 // ytd since the last close of the year before. change is day's difference in the figure's own unit (the 10-year yield is in percent, so
 // change x 100 = basis points). value null = that symbol did not answer. open = its exchange is in session right now.
@@ -245,3 +271,20 @@ export type MarketMover = { symbol: string; name: string | null; price: number; 
 // priced: how many of the total constituents the lists were computed over. listDate: when the constituent list was taken.
 export type MarketMovers = { gainers: MarketMover[]; losers: MarketMover[]; priced: number; total: number; listDate: string; asOf: string; open: boolean };
 export type MarketsResponse = { indices: MarketFigure[]; gauges: MarketFigure[]; sectors: MarketFigure[]; movers: MarketMovers | null; asOf: string };
+
+// /api/markets/detail?symbol=^GSPC (the sheet behind a tile of the Markets tab). null = not available. Everything but the fund's weights is worked
+// out from daily prices. volatility: percent a year, basis points a year for the 10-year yield. percentile: of the latest close in its last year.
+export type MarketKind = 'index' | 'gauge' | 'sector';
+export type MarketDetail = {
+  kind: MarketKind; symbol: string; name: string; value: number; change: number | null; day: number | null; ytd: number | null; y1: number | null;
+  previous: number | null; opened: number | null; dayLow: number | null; dayHigh: number | null; low52: number | null; high52: number | null;
+  percentile: number | null; volatility: number | null;
+  dividend: { pct: number; of: string } | null; // paid over the last 12 months by the ETF `of`
+  fund: { symbol: string; name: string; ofIndex?: true; holdings: FundWeights; sectors: FundWeights | null } | null; // stands in for an index
+  inIndex: { pct: number; asOf: string } | null; // the sector's share of the S&P 500, as SPY publishes it
+  weights: Record<string, FundWeights>; // the ten largest holdings of every known fund, for the overlap; empty but for an index
+  asOf: string | null; open: boolean; // open: in session right now
+};
+// /api/markets/chart?symbol=^GSPC&range=1y: t is an ISO instant for 1d and 1w, else a calendar day (5y: the Monday of each week).
+export type MarketRange = IntradayRange | '1m' | '3m' | '1y' | '5y';
+export type MarketSeries = { range: MarketRange; currency: string; previousClose: number | null; timeZone: string; points: { t: string; c: number }[] };

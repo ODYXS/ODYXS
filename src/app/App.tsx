@@ -14,6 +14,7 @@ import { PositionDialogHost } from '../features/dashboard/PositionDialogHost';
 import { DiscoverPage } from '../features/discover/DiscoverPage';
 import { LegalPage } from '../features/legal/LegalPage';
 import { DevNewsletterPage } from '../features/newsletter/DevNewsletterPage';
+import { MarketSheet } from '../features/newsletter/MarketSheet';
 import { NewsletterPage } from '../features/newsletter/NewsletterPage';
 import { PortfolioProvider } from '../features/portfolio/PortfolioProvider';
 import { QuickJump } from '../features/search/QuickJump';
@@ -49,6 +50,7 @@ const Root = () => {
 const WithSheets = () => (
   <>
     <Outlet />
+    <MarketSheet />
     <StockSheet />
     <PositionDialogHost />
   </>

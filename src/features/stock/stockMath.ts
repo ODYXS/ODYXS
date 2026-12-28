@@ -150,7 +150,7 @@ export const chartSpan = (points: ChartPoint[], previous: number | null, target:
 
 // axis numbers: decimals only when the steps need them
 export const tickText = (value: number, step: number): string => {
-  const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
+  const digits = [0, 1, 2, 3, 4, 5].find((d) => Math.abs(step * 10 ** d - Math.round(step * 10 ** d)) < 1e-6) ?? 6; // as many as the step itself has
   return new Intl.NumberFormat(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
 };
 

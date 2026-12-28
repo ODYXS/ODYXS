@@ -24,7 +24,14 @@ html.rh .lc-chip{padding-inline:0;box-shadow:none}
 .evo-plan{display:grid;justify-items:start;gap:var(--sp-2)}
 .evo-plan p{margin:0}
 .evo-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2);width:100%}
+.evo-opts>:last-child:nth-child(odd){grid-column:1/-1}
 .evo-opts .sel-btn{padding-inline:var(--sp-3);font-size:.9rem}
-@media (min-width:641px){.evo-opts{grid-template-columns:repeat(auto-fit,minmax(150px,200px))}}
+@media (max-width:380px){.evo-opts .sel-btn{padding-inline:var(--sp-2);gap:var(--sp-1)}}
+.evo-growth{display:grid;align-content:start;gap:var(--sp-2);min-width:0}   /* the typed rate sits under its select, so the row stays four columns */
+/* one equal column per control, so the row ends where the chart does however many there are (usually four) */
+@media (min-width:768px){
+  .evo-opts{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+  .evo-opts>:last-child:nth-child(odd){grid-column:auto}
+}
 
 /* watchlist row: a small decoration after the day change (the change itself is text) */

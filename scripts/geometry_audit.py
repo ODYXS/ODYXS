@@ -22,6 +22,8 @@ What is compared (tolerance 1px unless said):
     the arrows over the carousel bring each card fully into view and mark it; at the end of the page no text lies under a corner bubble or the bar.
 (g) the bottom bar on phones (390x844, 360x740): Home, Dashboard, Plan, Brief, 44px targets, labels not cut, exactly one current item on every
     page and dashboard tab; the dashboard's own tabs are on screen and 44px tall.
+(h) the first-visit cookie card clear of the portrait, level card descriptions, full and level market tile rows, one baseline for the
+    Overview's figures.
 (d) no horizontal overflow, and no two visible controls overlapping: at the top of the page, everything except page content passing
     under the floating toolbar; at the bottom, everything except page content passing under the top bar (so footer links are measured
     against the fixed toolbar, Tools closed and open). The phone's open tray is a dismissible overlay over the page: only its own
@@ -456,6 +458,103 @@ def home_phone(audit, browser, width, height):
     print(f'phone    / {width}x{height} first visit', flush=True)
 
 
+def rows_click(audit, browser, width, height):
+    # motion on: a press effect once shrank the row's hit area mid-click, which a reduced-motion run cannot see
+    audit.where = f'{width}x{height} watchlist row click'
+    context = browser.new_context(viewport={'width': width, 'height': height})
+    context.add_init_script(CONSENT)
+    context.route(lambda url: urlparse(url).path.startswith('/api/'), api)
+    page = context.new_page()
+    try:
+        page.goto(BASE + '/dev/dashboard?tab=watchlist', wait_until='networkidle')
+        page.wait_for_selector('li.wl-row')
+        for part in ('.wl-go', '.wl-fig'):
+            page.evaluate("document.querySelector('li.wl-row').scrollIntoView({block: 'center'})")
+            page.wait_for_timeout(800)
+            box = page.locator('li.wl-row').first.locator(part).bounding_box()
+            page.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2, delay=200)
+            page.wait_for_timeout(1500)
+            audit.ok(page.locator('[role=dialog]').count() > 0, f'a click on {part} opens nothing')
+            page.keyboard.press('Escape')
+            page.wait_for_timeout(900)
+    except Exception as e:
+        audit.ok(False, f'could not be audited: {str(e).splitlines()[0]}')
+    context.close()
+
+
+# tiles of one card: every row full, and in each row one top for the values and one for the changes
+MK_GRIDS = """() => [...document.querySelectorAll('.mk-grid')].map((g) => {
+  const rows = {};
+  for (const tile of g.children) (rows[Math.round(tile.getBoundingClientRect().top)] ||= []).push(tile);
+  const level = (sel) => Object.values(rows).every((row) => new Set(row.map((t) => Math.round(t.querySelector(sel).getBoundingClientRect().top))).size === 1);
+  return { sizes: Object.values(rows).map((r) => r.length), dead: g.getBoundingClientRect().right - Math.max(...[...g.children].map((c) => c.getBoundingClientRect().right)), level: level('.mk-value') && level('.mk-change') };
+})"""
+
+# the baseline of every headline figure of the Overview, by the row of the band it is in
+KPI_BASELINES = """() => [...document.querySelectorAll('.dash-band .dash-stat')].filter((s) => s.getClientRects().length).map((s) => {
+  const probe = document.createElement('span'); probe.style.cssText = 'display:inline-block;width:0;height:0';
+  s.querySelector('.dash-stat-num').appendChild(probe);
+  const y = probe.getBoundingClientRect().top; probe.remove();
+  return [Math.round(s.getBoundingClientRect().top), y];
+})"""
+
+
+def alignment(audit, browser, width, height):
+    audit.where = f'{width}x{height} alignment'
+    phone = width < 700
+    stamp = NOW.isoformat()
+    figure = lambda s: {'symbol': s, 'name': s, 'value': 123.4, 'change': 0.01, 'day': 0.4, 'month': 1, 'ytd': 2, 'spark': [1, 2, 3], 'asOf': stamp, 'open': False}
+
+    def fake(route):
+        path = urlparse(route.request.url).path
+        if path == '/api/markets/overview':
+            body = {'indices': [figure(s) for s in ('^GSPC', '^NDX', '^FCHI', '^STOXX50E', '^FTSE', '^N225')],
+                    'gauges': [figure(s) for s in ('^TNX', '^VIX', 'EURUSD=X', 'GC=F', 'BZ=F', 'BTC-USD')], 'sectors': [], 'movers': None, 'asOf': stamp}
+        elif path == '/api/fx':  # every currency, or the Overview shows dashes
+            body = {'base': 'EUR', 'rates': dict({k: 1.3 for k in 'USD GBP JPY KRW CHF CAD AUD CNY INR SEK NOK DKK SGD HKD'.split()}, EUR=1), 'asOf': stamp, 'source': 'audit'}
+        else:
+            return api(route)
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+
+    try:
+        context = browser.new_context(viewport={'width': width, 'height': height}, is_mobile=phone, has_touch=phone, reduced_motion='reduce')
+        context.route(lambda url: urlparse(url).path.startswith('/api/'), fake)
+        page = context.new_page()
+
+        # first visit: the cookie card never lies over the portrait on the first screen; on a phone the portrait starts below it
+        page.goto(BASE + '/', wait_until='networkidle')
+        page.wait_for_selector('.cc')
+        page.wait_for_timeout(600)
+        cc, photo = page.locator('.cc').bounding_box(), page.locator('.dc-photo').bounding_box()
+        clear = cc['x'] >= photo['x'] + photo['width'] or cc['y'] >= photo['y'] + photo['height'] or photo['y'] >= height
+        audit.ok(clear and (not phone or photo['y'] >= height), f'the cookie card from {cc["x"]:.0f},{cc["y"]:.0f} and the portrait at {photo["x"]:.0f},{photo["y"]:.0f}')
+        tops = [round(b['y']) for b in (page.locator('.dc-head p').nth(i).bounding_box() for i in range(2 if width < 1025 else 3))] if not phone else []
+        audit.same(tops, 'card descriptions: tops')
+
+        context.add_init_script(CONSENT)
+        page.goto(BASE + '/brief', wait_until='networkidle')
+        page.get_by_role('tab', name='Markets').click()
+        page.wait_for_selector('.mk-grid')
+        columns = 2 if width < 640 else 3 if width < 1121 else 6
+        for grid in page.evaluate(MK_GRIDS):
+            audit.ok(grid['sizes'] == [columns] * (6 // columns), f'market tiles per row {grid["sizes"]}, expected {columns}')
+            audit.ok(grid['dead'] <= 1, f'{grid["dead"]:.0f}px empty right of the market tiles')
+            audit.ok(grid['level'], 'market tile values or changes are not level within a row')
+
+        page.goto(BASE + '/dev/dashboard', wait_until='networkidle')
+        page.wait_for_selector('.dash-band .an')
+        page.wait_for_timeout(600)
+        rows = {}
+        for top, baseline in page.evaluate(KPI_BASELINES):
+            rows.setdefault(top, []).append(baseline)
+        for values in rows.values():
+            audit.same(values, 'Overview figures: baselines')
+        context.close()
+    except Exception as e:
+        audit.ok(False, f'could not be audited: {str(e).splitlines()[0]}')
+    print(f'alignment {width}x{height}', flush=True)
+
+
 def main():
     audit = Audit()
     with sync_playwright() as pw:
@@ -478,6 +577,10 @@ def main():
         for width, height in ((390, 844), (360, 740)):
             home_phone(audit, browser, width, height)
             bar_phone(audit, browser, width, height)
+        for width, height in ((390, 844), (1440, 900)):
+            rows_click(audit, browser, width, height)
+        for width, height in VIEWPORTS.values():
+            alignment(audit, browser, width, height)
         browser.close()
     print()
     for line in audit.fails:

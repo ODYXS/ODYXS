@@ -68,8 +68,9 @@ html.rh :is(a,button).pill:active:not(:is(:disabled,[aria-disabled="true"])){tra
 @media (prefers-reduced-motion:reduce){html.rh :is(a,button).pill,html.rh .irid::before,html.rh .irid::after{animation:none!important;transition:none!important}}
 
 /* press feedback on the controls that are not pills or bubbles (those have their own): the `scale` property, so no element's transform is
-   overwritten. The transition has no specificity: a control with its own keeps it and presses at once */
+   overwritten. The transition has no specificity: a control with its own keeps it and presses at once. Not .wl-open: its ::after is the whole
+   row's hit area, and any scale would shrink that to the button the instant it is pressed, so the release misses and no click fires */
 @media (prefers-reduced-motion:no-preference){
   :where(html.rh button:not(.pill,.bub),html.rh .tabdock a,html.rh .nav-i){transition:scale var(--dur-1) var(--ease)}
-  html.rh :is(button:not(.pill,.bub),.tabdock a,.nav-i):not(:disabled,[aria-disabled="true"]):active{scale:.97}
+  html.rh :is(button:not(.pill,.bub,.wl-open),.tabdock a,.nav-i):not(:disabled,[aria-disabled="true"]):active{scale:.97}
 }

@@ -13,6 +13,8 @@ import * as fx from './api/fx';
 import * as health from './api/health';
 import * as history from './api/history';
 import * as intraday from './api/intraday';
+import * as marketsChart from './api/markets/chart';
+import * as marketsDetail from './api/markets/detail';
 import * as marketsOverview from './api/markets/overview';
 import * as names from './api/names';
 import * as parseScreenshot from './api/positions/parse-screenshot';
@@ -22,6 +24,7 @@ import * as recommendations from './api/recommendations';
 import * as riskAdvice from './api/risk-advice';
 import * as search from './api/search';
 import * as stock from './api/stock';
+import * as stockDeepDive from './api/stock/[symbol]/deep-dive';
 import * as stockFinancials from './api/stock/[symbol]/financials';
 import * as stressTest from './api/stress-test';
 import { botBriefFormatting, latestBotBrief } from './_lib/botBrief';
@@ -44,6 +47,8 @@ export const ROUTES: Record<string, Route | undefined> = {
   '/api/health': read(health.onRequestGet),
   '/api/history': read(history.onRequestGet),
   '/api/intraday': read(intraday.onRequestGet),
+  '/api/markets/chart': read(marketsChart.onRequestGet),
+  '/api/markets/detail': read(marketsDetail.onRequestGet),
   '/api/markets/overview': read(marketsOverview.onRequestGet),
   '/api/names': read(names.onRequestGet),
   '/api/positions/parse-screenshot': { allow: 'POST', handler: parseScreenshot.onRequestPost as unknown as Handler },
@@ -56,9 +61,9 @@ export const ROUTES: Record<string, Route | undefined> = {
   '/api/stock': read(stock.onRequestGet),
 };
 
-// the one route with a value in its path; the handler checks the symbol
-const FINANCIALS = read(stockFinancials.onRequestGet);
-const FINANCIALS_PATH = /^\/api\/stock\/[^/]+\/financials$/;
+// the routes with a value in their path; the handlers check the symbol
+const STOCK_ROUTES: Record<string, Route> = { financials: read(stockFinancials.onRequestGet), 'deep-dive': read(stockDeepDive.onRequestGet) };
+const STOCK_PATH = /^\/api\/stock\/[^/]+\/(financials|deep-dive)$/;
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -100,7 +105,8 @@ export const route = async (request: Request, env: WorkerEnv): Promise<Response>
   if (pageKey(pathname) === '/savings') return Response.redirect(new URL('/dashboard', request.url).href, 301);
   if (!pathname.startsWith('/api/') && pathname !== '/api') return page(request, env, pathname);
   const path = pathname.replace(/\/$/, '');
-  const found = FINANCIALS_PATH.test(path) ? FINANCIALS : ROUTES[path];
+  const tab = STOCK_PATH.exec(path)?.[1];
+  const found = tab ? STOCK_ROUTES[tab] : ROUTES[path];
   if (!found) return errorJson(404, 'Not found');
   if (!found.allow.split(', ').includes(request.method)) return new Response('Method not allowed', { status: 405, headers: { Allow: found.allow } });
   return found.handler({ request, env });

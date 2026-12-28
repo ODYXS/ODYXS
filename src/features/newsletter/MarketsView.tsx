@@ -1,6 +1,7 @@
 // Markets tab of /brief as a view: global indices, macro gauges, S&P 500 sector ETFs and S&P 500 movers. Every block says when its figures
 // are from, and says "Closed" when its market is not in session, so a last close is never read as today's. A missing figure reads "n/a".
 // Gains and losses always carry an arrow and a sign (and the sector bars a side), never colour alone. Sparklines are decoration only.
+// Every tile and row is one button: an index, a gauge or a sector opens the market sheet, a mover the stock sheet.
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Pill } from '../../components/Pill';
@@ -12,26 +13,13 @@ import { formatDate } from '../legal/legalContent';
 import { RadioGroup } from '../dashboard/RadioGroup';
 import { Signed, SignedPct } from '../dashboard/Signed';
 import { TickerLink } from '../stock/TickerLink';
+import { amount, bpsText, GAUGES, vixLabel, YIELD } from './marketMath';
 import { absoluteTime } from './newsletterMath';
 import type { FeedStatus } from './useBrief';
+import { useMarketSheet } from './useMarketSheet';
 import '../../theme/markets.css';
 
 const NA = <span className="dash-muted">n/a</span>;
-
-// the reader's locale, like formatPct next to it
-const amount = (value: number, digits = 2) => new Intl.NumberFormat(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
-
-// the usual reading of the VIX: its long-run middle is just under 20, and 30 and over has come with market stress
-export const vixLabel = (value: number): 'Calm' | 'Elevated' | 'High' => (value < 20 ? 'Calm' : value < 30 ? 'Elevated' : 'High');
-
-const GAUGES: Record<string, { unit: string; show: (v: number) => string }> = {
-  '^TNX': { unit: '', show: (v) => `${amount(v)}%` },
-  '^VIX': { unit: 'volatility index', show: (v) => amount(v) },
-  'EURUSD=X': { unit: 'dollars per euro', show: (v) => amount(v, 4) },
-  'GC=F': { unit: 'USD per ounce', show: (v) => `$${amount(v)}` },
-  'BZ=F': { unit: 'USD per barrel', show: (v) => `$${amount(v)}` },
-  'BTC-USD': { unit: 'USD', show: (v) => `$${amount(v, 0)}` },
-};
 
 const AsOf = ({ asOf, open }: { asOf: string | null; open: boolean }) =>
   asOf ? <span className="mk-asof">{open ? 'Open · as of ' : 'Closed · as of '}<time dateTime={asOf}>{absoluteTime(asOf)}</time></span> : null;
@@ -53,11 +41,21 @@ const Card = ({ id, title, children }: { id: string; title: string; children: Re
   </section>
 );
 
+// named by its own text, so what it shows is also read out
+const OpenMarket = ({ symbol, className, children }: { symbol: string; className: string; children: ReactNode }) => {
+  const { open } = useMarketSheet();
+  return (
+    <button type="button" className={className} aria-haspopup="dialog" onClick={(e) => open(symbol, e.currentTarget)}>
+      {children}<span className="sr"> Open details</span>
+    </button>
+  );
+};
+
 const Indices = ({ figures }: { figures: MarketFigure[] }) => (
   <Card id="mk-indices" title="Global indices">
     <ul className="mk-grid">
       {figures.map((f) => (
-        <li key={f.symbol} className="mk-tile">
+        <li key={f.symbol}><OpenMarket symbol={f.symbol} className="mk-tile">
           <span className="mk-name">{f.name}</span>
           <b className="mk-value">{f.value === null ? NA : amount(f.value)}</b>
           <Change label="1D" value={f.day} />
@@ -68,7 +66,7 @@ const Indices = ({ figures }: { figures: MarketFigure[] }) => (
             </div>
           )}
           <AsOf asOf={f.asOf} open={f.open} />
-        </li>
+        </OpenMarket></li>
       ))}
     </ul>
     <p className="dash-muted mk-note">Price change. YTD is since the last close of the year before. Lines show about three months.</p>
@@ -82,15 +80,17 @@ const Gauges = ({ figures }: { figures: MarketFigure[] }) => (
         const gauge = GAUGES[f.symbol];
         const bps = f.change === null ? 0 : Math.round(f.change * 1000) / 10; // the yield is in percent
         return (
-          <li key={f.symbol} className="mk-tile">
-            <span className="mk-name">{f.name}{gauge?.unit && <small className="dash-muted"> {gauge.unit}</small>}</span>
+          <li key={f.symbol}><OpenMarket symbol={f.symbol} className="mk-tile">
+            <span className="mk-name">{f.name}</span>
             <b className="mk-value">{f.value === null ? NA : gauge ? gauge.show(f.value) : amount(f.value)}</b>
-            {f.symbol === '^TNX' ? (
-              <span className="mk-change"><span className="dash-k">1D</span>{f.change === null ? NA : <Signed tone={toneOf(bps, 1)}>{bps > 0 ? '+' : ''}{amount(bps, 1)} bps</Signed>}</span>
+            {/* under the value, never beside the name: a wrapped name pushed this tile's value off its neighbours' line */}
+            {gauge && <small className="mk-unit dash-muted">{gauge.unit}</small>}
+            {f.symbol === YIELD ? (
+              <span className="mk-change"><span className="dash-k">1D</span>{f.change === null ? NA : <Signed tone={toneOf(bps, 1)}>{bpsText(bps)}</Signed>}</span>
             ) : <Change label="1D" value={f.day} />}
             {f.symbol === '^VIX' && f.value !== null && <span className="bf-tag">{vixLabel(f.value)}</span>}
             <AsOf asOf={f.asOf} open={f.open} />
-          </li>
+          </OpenMarket></li>
         );
       })}
     </ul>
@@ -112,14 +112,14 @@ const Sectors = ({ figures }: { figures: MarketFigure[] }) => {
         {sorted.map((f) => {
           const value = f[period];
           return (
-            <li key={f.symbol}>
+            <li key={f.symbol}><OpenMarket symbol={f.symbol} className="mk-row">
               <span className="mk-sector">{f.name}</span>
-              <TickerLink ticker={f.symbol} />
+              <span className="mk-tick">{f.symbol}</span>
               <span className="mk-bar" aria-hidden="true">
                 {value !== null && max > 0 && <i className={toneOf(value)} style={{ transform: `scaleX(${Math.abs(value) / max})` }} />}
               </span>
               <span className="mk-num">{value === null ? NA : <SignedPct value={value} />}</span>
-            </li>
+            </OpenMarket></li>
           );
         })}
       </ul>
@@ -135,10 +135,12 @@ const MoverList = ({ title, rows }: { title: string; rows: MarketMover[] }) => (
       <ol className="mk-movers">
         {rows.map((m) => (
           <li key={m.symbol}>
-            <TickerLink ticker={m.symbol} />
-            <span className="mk-company dash-muted">{m.name}</span>
-            <span className="mk-num">${amount(m.price)}</span>
-            <span className="mk-num"><SignedPct value={m.day} /><span className="sr"> ({formatPct(m.day)} on the day)</span></span>
+            <TickerLink ticker={m.symbol} className="mk-row" label={`${m.symbol}${m.name ? `, ${m.name}` : ''}, $${amount(m.price)}, ${formatPct(m.day)} on the day, open details`}>
+              <span className="mk-tick">{m.symbol}</span>
+              <span className="mk-company dash-muted">{m.name}</span>
+              <span className="mk-num">${amount(m.price)}</span>
+              <span className="mk-num"><SignedPct value={m.day} /></span>
+            </TickerLink>
           </li>
         ))}
       </ol>

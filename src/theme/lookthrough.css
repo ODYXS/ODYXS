@@ -1,0 +1,17 @@
+/* The "ETF look-through" view of the Composition card (features/dashboard/LookThrough.tsx). Tokens only. While it is open its section takes the
+   whole card and the region map goes under it. Loaded with the view. */
+.dash .dash-pair>.lt-wide,.dash .dash-pair>.lt-wide~.dash-viz{grid-column:1/-1}
+.dash .dash-pair>.lt-wide~.dash-viz{margin:var(--sp-5) 0 0;padding:var(--sp-5) 0 0;border-left:0;border-top:var(--bw) solid var(--hair)}
+
+.lt-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-5)}
+@media (min-width:900px){.lt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.lt-col{display:grid;align-content:start;gap:var(--sp-3);min-width:0}
+.lt-col h3{margin:0;font-size:1rem;font-weight:var(--w-semibold);letter-spacing:-.01em}
+.lt-col ul{display:grid;gap:var(--sp-3);margin:0;padding:0;list-style:none}
+.lt-col li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:var(--sp-1) var(--sp-3);font-size:.9rem;font-variant-numeric:tabular-nums}
+.lt-col li>span{overflow-wrap:anywhere}
+.lt-col small{display:block;color:var(--muted);font-size:.78rem}
+.lt-col b{font-weight:var(--w-semibold)}
+.lt-col li>i{grid-column:1/-1;height:6px;border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 12%,transparent);overflow:hidden}
+.lt-col li>i>i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+.lt-rest{color:var(--muted)}

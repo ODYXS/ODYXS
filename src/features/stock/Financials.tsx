@@ -2,6 +2,7 @@
 // with nothing to show is left out, and every group carries its date. Amounts are the company's, in its own currency, never the user's.
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { Icon } from '../../components/icons';
 import { Pill } from '../../components/Pill';
 import type { CompanyFinancials, EpsSurprise, FinancialPeriod, FundDetails, FundWeights, Multiple } from '../../lib/apiTypes';
 import '../../theme/financials.css';
@@ -9,8 +10,10 @@ import { publicPrice } from '../dashboard/dashboardMath';
 import { fullDate } from '../dashboard/evolutionMath';
 import { RadioGroup } from '../dashboard/RadioGroup';
 import { SignedPct } from '../dashboard/Signed';
+import { LISTINGS } from './fitMath';
 import { compactMoney } from './stockMath';
 import { useFinancials } from './useFinancials';
+import { stockOpener, useStockSheet } from './useStockSheet';
 
 const NA = <span className="fin-na">n/a</span>;
 const percent = (n: number, digits = 1, most = digits) => `${n.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: most })}%`;
@@ -132,7 +135,7 @@ const Company = ({ data }: { data: CompanyFinancials }) => {
       )}
       {sheet && (
         <Section title="Balance sheet and cash" note={b.asOf && `At ${fullDate(b.asOf)}`}>
-          <dl className="fin-grid">
+          <dl className="fin-grid fin-bal">
             <Figure name="Total cash">{money(b.cash)}</Figure>
             <Figure name="Total debt">{money(b.debt)}</Figure>
             <Figure name={net !== null && net < 0 ? 'Net debt' : 'Net cash'}>{net === null ? NA : <span className={`fin-tag ${net < 0 ? 'loss' : 'gain'}`}>{money(Math.abs(net))}</span>}</Figure>
@@ -164,7 +167,27 @@ const Weights = ({ title, weights, about }: { title: string; weights: FundWeight
   </Section>
 );
 
-const Fund = ({ data }: { data: FundDetails }) => {
+// The ten largest holdings, each a button to that company's own view (a name the app has no listing for stays text).
+const Holdings = ({ weights, about, onOpen }: { weights: FundWeights; about: string; onOpen?: (ticker: string) => void }) => {
+  const max = Math.max(...weights.rows.map(([, pct]) => pct));
+  return (
+    <Section title="Top 10 holdings" note={`${about}${fullDate(weights.asOf)}`}>
+      <ul className="fin-hold">
+        {weights.rows.map(([name, pct]) => {
+          const ticker = LISTINGS[name]?.[0];
+          const cells = <><span>{name}</span><span className="fin-track" aria-hidden="true"><i style={{ width: `${(pct / max) * 100}%` }} /></span><b>{percent(pct, 2)}</b></>;
+          return (
+            <li key={name}>
+              {ticker ? <button type="button" title={`Open ${ticker}`} onClick={() => onOpen?.(ticker)}>{cells}<Icon name="chevronRight" /></button> : <div>{cells}</div>}
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
+  );
+};
+
+const Fund = ({ data, onOpen }: { data: FundDetails; onOpen?: (ticker: string) => void }) => {
   const { facts: f } = data;
   const dated = (asOf?: string) => (asOf ? `as of ${fullDate(asOf)}` : f && `read on ${fullDate(f.read)}`);
   const about = f?.ofIndex ? 'Of the index it tracks, ' : 'As of ';
@@ -179,14 +202,14 @@ const Fund = ({ data }: { data: FundDetails }) => {
   }
   return (
     <>
-      <Section title="Fund details" note={f.name}>
+      <Section title="Fund details" note={f.assets.asOf ? `As of ${fullDate(f.assets.asOf)}` : `Read on ${fullDate(f.read)}`}>
         <dl className="fin-grid">
           <Figure name="Expense ratio (TER)" sub={dated(f.ter.asOf)}>{percent(f.ter.pct, 2, 4)}</Figure>
           <Figure name="Assets (AUM)" sub={dated(f.assets.asOf)}>{compactMoney(f.assets.value, f.assets.currency)}</Figure>
           {income}
         </dl>
       </Section>
-      <Weights title="Top 10 holdings" weights={f.holdings} about={about} />
+      <Holdings weights={f.holdings} about={about} onOpen={onOpen} />
       {f.sectors ? <Weights title="Sectors" weights={f.sectors} about={about} /> : <Section title="Sectors"><p className="st-sub">Not available for this fund.</p></Section>}
       <p className="st-note">
         Figures published by {f.issuer} and copied by hand on {fullDate(f.read)}; they may have moved since. <a href={f.page} target="_blank" rel="noopener noreferrer">See the fund's own page<span className="sr">, opens in a new tab</span></a>. Not financial advice.
@@ -195,11 +218,12 @@ const Fund = ({ data }: { data: FundDetails }) => {
   );
 };
 
-export const FinancialsView = ({ data }: { data: CompanyFinancials | FundDetails }) => (data.kind === 'fund' ? <Fund data={data} /> : <Company data={data} />);
+export const FinancialsView = ({ data, onOpen }: { data: CompanyFinancials | FundDetails; onOpen?: (ticker: string) => void }) => (data.kind === 'fund' ? <Fund data={data} onOpen={onOpen} /> : <Company data={data} />);
 
 export const Financials = ({ ticker }: { ticker: string }) => {
   const { data, failed, retry } = useFinancials(ticker);
-  if (data) return <FinancialsView data={data} />;
+  const { open } = useStockSheet();
+  if (data) return <FinancialsView data={data} onOpen={(next) => open(next, stockOpener(), { from: ticker })} />;
   if (failed) return <div className="st-empty fin-none"><p role="alert">These figures could not be loaded.</p><Pill size="compact" onClick={retry}>Try again</Pill></div>;
   return <div className="fin-skel" role="status" aria-label="Loading the figures">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} className="dash-bone" aria-hidden="true" />)}</div>;
 };

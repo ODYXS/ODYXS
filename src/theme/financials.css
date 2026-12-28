@@ -15,6 +15,7 @@
 .fin-grid dt{color:var(--muted);font-size:.82rem}
 .fin-grid dd{display:grid;justify-items:start;font-weight:var(--w-semibold);overflow-wrap:anywhere}
 .fin-grid .st-sub{font-size:.78rem;font-weight:var(--w-regular)}
+.fin-bal{grid-auto-rows:1fr;align-items:baseline}   /* one row pitch, whether or not a figure carries a date line */
 
 .fin-bars{display:grid;gap:var(--sp-2)}
 .fin-bars>div{display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr) 4.2rem;align-items:center;gap:var(--sp-3);font-size:.9rem}
@@ -22,6 +23,15 @@
 .fin-bars dd:last-child{text-align:right;font-weight:var(--w-semibold)}
 .fin-track{height:6px;border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 12%,transparent);overflow:hidden}
 .fin-track i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+
+/* a fund's ten largest holdings: the whole row opens the company (the button is the row, so its press scale keeps its hit area) */
+.fin-hold{display:grid;padding:0;list-style:none}
+.fin-hold li>*{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr) 4.2rem var(--ic-sm);align-items:center;gap:var(--sp-3);width:100%;min-height:36px;padding:0;border:0;border-radius:var(--r-xs);background:none;color:inherit;font:inherit;font-size:.9rem;text-align:left}
+.fin-hold button{cursor:pointer}
+.fin-hold span:first-child{overflow-wrap:anywhere}
+.fin-hold b{text-align:right;font-weight:var(--w-semibold)}
+.fin-hold .ic{width:var(--ic-sm);height:var(--ic-sm);color:var(--muted)}
+@media (hover:hover){.fin-hold button:hover span:first-child{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}}
 
 .fin-cols{display:grid;gap:var(--sp-2)}
 .fin-cols-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 var(--sp-3);font-size:.9rem}
@@ -51,5 +61,6 @@
   html.rh .st-panel :is(.st-tabs,#stock-panel-more .dash-radio) button.pill{min-height:44px}
   .fin-grid:not(.fin-three){grid-template-columns:repeat(2,minmax(0,1fr))}
   .fin-bars>div{grid-template-columns:minmax(0,8.5rem) minmax(0,1fr) 3.8rem;gap:var(--sp-2)}
+  .fin-hold li>*{grid-template-columns:minmax(0,8.5rem) minmax(0,1fr) 3.8rem var(--ic-sm);gap:var(--sp-2);min-height:44px}
   .st-note a[target]{display:inline-block;padding-block:var(--sp-3)}
 }

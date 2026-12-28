@@ -132,6 +132,8 @@ describe('chartSpan', () => {
   });
   it('axis decimals follow the step', () => {
     expect([tickText(5, 1), tickText(5, 0.5), tickText(5, 0.05)].map((t) => t.replace(',', '.'))).toEqual(['5', '5.0', '5.00']);
+    // a currency pair moves in ten-thousandths, and a quarter step needs both its decimals
+    expect([tickText(1.0702, 0.0002), tickText(1.25, 0.25)].map((t) => t.replace(',', '.'))).toEqual(['1.0702', '1.25']);
   });
 });
 

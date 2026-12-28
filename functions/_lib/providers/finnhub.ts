@@ -116,6 +116,14 @@ export const parseFinnhubMetrics = (body: unknown): FinnhubMetrics => {
   return { pe: over0('peTTM'), forwardPe: over0('forwardPE'), peg: over0('pegTTM'), ps: over0('psTTM'), pb: over0('pbQuarterly'), evEbitda: over0('evEbitdaTTM') };
 };
 
+// The Deep Dive tab: the same answer, read for the multiples and for five-year growth (percent a year), which Yahoo's four years cannot give.
+// The names are unchecked for the reason above.
+export type FinnhubGrowth = Record<'revenue' | 'eps' | 'fcf', number | null>;
+export const parseFinnhubDeep = (body: unknown): { multiples: FinnhubMetrics; growth5: FinnhubGrowth } => {
+  const m = (body as { metric?: Record<string, unknown> } | null)?.metric ?? {};
+  return { multiples: parseFinnhubMetrics(body), growth5: { revenue: num(m.revenueGrowth5Y), eps: num(m.epsGrowth5Y), fcf: num(m.focfCagr5Y) } };
+};
+
 // Counts of analysts, the latest month. strongBuy and strongSell are joined to buy and sell.
 export const parseFinnhubAnalysts = (body: unknown): Analysts | null => {
   const rows = (Array.isArray(body) ? (body as (Record<string, unknown> | null)[]) : []).flatMap((r) => (typeof r?.period === 'string' ? [{ r, period: r.period }] : []));
@@ -136,5 +144,6 @@ export const parseFinnhubSurprises = (body: unknown): EpsSurprise[] =>
 const getFor = <T>(path: string, parse: (body: unknown) => T) => async (env: Env, symbol: string): Promise<T> =>
   parse(await fetchJson(`${BASE}${path}?${new URLSearchParams({ symbol: toFinnhub(symbol), ...(path === '/stock/metric' && { metric: 'all' }) })}`, { headers: { 'X-Finnhub-Token': env.FINNHUB_API_KEY ?? '' } }));
 export const getFinnhubMetrics = getFor('/stock/metric', parseFinnhubMetrics);
+export const getFinnhubDeep = getFor('/stock/metric', parseFinnhubDeep);
 export const getFinnhubAnalysts = getFor('/stock/recommendation', parseFinnhubAnalysts);
 export const getFinnhubSurprises = getFor('/stock/earnings', parseFinnhubSurprises);

@@ -7,6 +7,7 @@ import { summarise } from '../src/lib/portfolio';
 import type { Position } from '../src/lib/portfolio';
 import { stepPath } from '../src/components/charts/chartMath';
 import type { ProjectionInput } from '../src/features/dashboard/evolutionMath';
+import { AUTO_MAX, AUTO_MIN, autoGrowth } from '../src/features/dashboard/autoGrowth';
 import { changeTone, chartPoints, DEFAULT_RANGE, headlineAt, historyPath, lastMonthValues, MAX_POINTS, parseGrowth, projectPlan, contributionDate, RANGE_OPTIONS, toLinePoints, trendTone } from '../src/features/dashboard/evolutionMath';
 
 const pt = (t: string, value: number, invested = 100): PortfolioPoint => ({ t, value, invested });
@@ -159,10 +160,10 @@ describe('changeTone', () => {
 describe('the plan after the last close', () => {
   const history = days('2025-12-25', 366); // daily, one year, to 2026-12-25
   const last = history[history.length - 1];
-  const input: ProjectionInput = { monthly: 120, gap: 0, bufferNow: false, style: 'monthly', day: 5, rate: 0, today: '2026-12-27', logged: false };
+  const input: ProjectionInput = { monthly: 120, gap: 0, bufferNow: false, style: 'monthly', day: 5, rate: 0, today: '2026-12-27', logged: false, range: '1y' };
   const run = (over: Partial<ProjectionInput> = {}) => {
     const out = projectPlan(history, { ...input, ...over });
-    const future = out.points.slice(history.length);
+    const future = out.points.slice(out.past.length);
     // the dates money in steps up, and by how much
     let before = last.invested;
     const steps = future.flatMap((p) => {
@@ -174,12 +175,12 @@ describe('the plan after the last close', () => {
   };
 
   it('steps up once a month on the chosen day, flat in between', () => {
-    const { steps, end, added, points } = run();
+    const { steps, end, added, points, past } = run();
     expect(steps).toHaveLength(12);
     expect(steps.slice(0, 3)).toEqual([['2027-01-05', 120], ['2027-02-05', 120], ['2027-03-05', 120]]);
     expect([end.t, end.planned, added]).toEqual(['2027-12-25', last.invested + 1440, 1440]);
     expect(end.projected).toBeUndefined(); // 0%: money in only
-    expect(points[history.length - 1]).toEqual({ ...last, planned: last.invested }); // the junction
+    expect(points[past.length - 1]).toEqual({ ...last, planned: last.invested }); // the junction
   });
   it('clamps the day to a short month, and leaves a logged month out', () => {
     expect(new Date(contributionDate(2027, 1, 31)).toISOString().slice(0, 10)).toBe('2027-02-28');
@@ -216,6 +217,71 @@ describe('the plan after the last close', () => {
     const weekly = days('2021-12-27', 261, 7);
     const out = projectPlan(weekly, { ...input, today: weekly[260].t });
     expect(out.points.filter((p) => p.t.endsWith('-05') && p.value === undefined)).toHaveLength(12);
+  });
+
+  const DAY_MS = 86400000;
+  const gaps = (points: { t: string }[]) => points.slice(1).map((p, i) => (Date.parse(p.t) - Date.parse(points[i].t)) / DAY_MS);
+  const young = days('2026-10-12', 11, 7); // eleven weekly closes, to 2026-12-21
+  const youngNow = { ...input, today: '2026-12-27' };
+
+  it('looks as far ahead as the selected range', () => {
+    const ends = (['1m', '3m', '6m', '1y', '5y'] as const).map((range) => projectPlan(young, { ...youngNow, range }).points.at(-1)!.t);
+    expect(ends).toEqual(['2027-01-21', '2027-03-21', '2027-06-21', '2027-12-21', '2031-12-21']);
+    expect(projectPlan(young, { ...youngNow, range: '5y' }).added).toBe(120 * 60);
+  });
+  it('keeps the points bounded and spaced by time, so a short history is not stretched over a long plan', () => {
+    for (const style of ['monthly', 'weekly'] as const) {
+      const out = projectPlan(young, { ...youngNow, range: '5y', style, rate: 7 });
+      expect(out.points.length).toBeLessThanOrEqual(MAX_POINTS + 12);
+      expect(out.past[0]).toEqual(young[0]);
+      expect(out.past.at(-1)).toEqual(young.at(-1));
+      const spanShare = 70 / ((Date.parse('2031-12-21') - Date.parse('2026-10-12')) / DAY_MS);
+      expect((out.past.length - 1) / (out.points.length - 1)).toBeLessThan(spanShare * 2);
+    }
+  });
+  it('keeps one spacing on both sides of the last close', () => {
+    const month = days('2026-11-21', 31); // daily
+    const out = projectPlan(month, { ...input, monthly: 120, range: '1m', today: '2026-12-22' });
+    const pastStep = gaps(out.past).reduce((a, b) => a + b, 0) / (out.past.length - 1);
+    const future = gaps(out.points.slice(out.past.length - 1));
+    const futureStep = future.reduce((a, b) => a + b, 0) / future.length;
+    expect(futureStep / pastStep).toBeGreaterThan(0.6);
+    expect(futureStep / pastStep).toBeLessThan(1.6);
+  });
+  it('compounds on every projected point, even between two contributions', () => {
+    const out = projectPlan(young, { ...youngNow, range: '5y', rate: 7 });
+    const future = out.points.slice(out.past.length - 1);
+    future.slice(1).forEach((p, i) => expect(p.projected!).toBeGreaterThan(future[i].projected!));
+  });
+  it('covers at most 12 months when it is all put in today', () => {
+    expect(projectPlan(young, { ...youngNow, range: '5y', style: 'once' }).added).toBe(1440);
+    expect(projectPlan(young, { ...youngNow, range: '6m', style: 'once' }).added).toBe(720);
+  });
+});
+
+describe('growth from holdings', () => {
+  const position = (ticker: string, quantity: number, currency = 'EUR'): Position => ({ id: ticker, ticker, region: 'EU', currency, quantity, buy_price: 1, buy_date: '2026-10-01', created_at: '' });
+  const history = (symbol: string, closes: [string, number][], currency = 'EUR'): [string, HistorySeries] => [symbol, { symbol, currency, points: closes.map(([t, c]) => ({ t, c })) }];
+  const run = (positions: Position[], entries: [string, HistorySeries][]) => autoGrowth(positions, Object.fromEntries(entries), { EUR: 1, USD: 2 }, 'EUR');
+  const tenPct = history('A', [['2024-12-28', 100], ['2026-12-28', 121]]); // 10% a year over two years
+
+  it('is the yearly price return, weighted by what each holding is worth now', () => {
+    expect(run([position('A', 1)], [tenPct])).toMatchObject({ rate: 10, since: '2024-12-28', counted: 1, short: 0 });
+    const five = history('B', [['2024-12-28', 200], ['2026-12-28', 220.5]], 'USD'); // 5% a year, worth 110.25 EUR
+    const rate = run([position('A', 1), position('B', 1, 'USD')], [tenPct, five])!.rate;
+    expect(rate).toBeCloseTo((121 * 10 + 110.25 * 5) / 231.25, 1);
+  });
+  it('keeps each holding between the two limits', () => {
+    expect(run([position('A', 1)], [history('A', [['2024-12-28', 100], ['2026-12-28', 900]])])!.rate).toBe(AUTO_MAX);
+    expect(run([position('A', 1)], [history('A', [['2024-12-28', 100], ['2026-12-28', 10]])])!.rate).toBe(AUTO_MIN);
+  });
+  it('does not annualise under a year of history: the baseline stands in', () => {
+    const fresh = history('A', [['2026-10-01', 100], ['2026-12-28', 150]]);
+    expect(run([position('A', 1)], [fresh])).toMatchObject({ rate: 7, counted: 1, short: 1 });
+  });
+  it('is null when nothing held has a usable history', () => {
+    expect(run([position('A', 1)], [])).toBeNull();
+    expect(run([position('A', 1)], [history('A', [['2024-12-28', 1], ['2026-12-28', 2]], 'USD')])).toBeNull();
   });
 });
 

@@ -5,7 +5,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import type { Brief, MarketFigure, MarketsResponse } from '../src/lib/apiTypes';
 import { BriefView } from '../src/features/newsletter/BriefView';
-import { MarketsView, vixLabel } from '../src/features/newsletter/MarketsView';
+import { vixLabel } from '../src/features/newsletter/marketMath';
+import { MarketsView } from '../src/features/newsletter/MarketsView';
 
 const figure = (symbol: string, name: string, value: number | null, extra: Partial<MarketFigure> = {}): MarketFigure => ({
   symbol, name, value, change: null, day: null, month: null, ytd: null, spark: [], asOf: value === null ? null : '2026-12-24T18:00:00Z', open: false, ...extra,

@@ -1,8 +1,9 @@
 // One card under the positions: Composition (a donut of market value by ticker) and, after a hairline, Where your holdings sit (a treemap, Region >
 // holding, sized by market value and shaded by unrealised gain %; up to 640px it waits behind one press). Both read the same priced holdings in the display currency, so they match the
 // summary: positions without a live price stay out. While data loads they show bones like the stats band; with nothing to show, a line.
+// "ETF look-through" opens the funds (LookThrough.tsx, loaded when first chosen).
 // With every holding in one region the treemap would be one giant box: it gives way to a one-line note under the donut.
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DonutChart } from '../../components/charts/DonutChart';
 import { Treemap } from '../../components/charts/Treemap';
@@ -16,6 +17,11 @@ import { useCurrency } from './data/CurrencyContext';
 import type { QuotesStatus } from './data/useLiveQuotes';
 import type { RowsStatus } from './data/useOwnedRows';
 import { donutData, holdingsTree, pricedHoldings, REGION_LABEL } from './holdingsMath';
+import { holdingKinds } from './ideas';
+import { RadioGroup } from './RadioGroup';
+
+const LookThrough = lazy(() => import('./LookThrough'));
+const VIEWS = [{ value: 'holding', label: 'By holding' }, { value: 'inside', label: 'ETF look-through' }] as const;
 
 type HoldingsCompositionProps = { rows: PortfolioRow[]; quotes: Record<string, Quote>; positionsStatus: RowsStatus; quotesStatus: QuotesStatus };
 
@@ -39,14 +45,22 @@ export const HoldingsComposition = ({ rows, quotes, positionsStatus, quotesStatu
   const foreign = rows.some((r) => !r.valuation.stale && r.position.currency !== currency);
   const phone = usePhone();
   const [map, setMap] = useState(false); // phones: the region map is open
+  const [view, setView] = useState<'holding' | 'inside'>('holding');
+  const inside = view === 'inside';
+  const kinds = useMemo(() => holdingKinds(null, quotes, rows), [quotes, rows]);
 
   return (
     <div className="glass-card lg dash-card dash-pair">
-      <section className="dash-viz" aria-labelledby="comp-title" aria-busy={loading}>
+      <section className={`dash-viz${inside ? ' lt-wide' : ''}`} aria-labelledby="comp-title" aria-busy={loading}>
         <h2 id="comp-title" className="dash-h">Composition</h2>
+        <RadioGroup label="Composition view" value={view} options={VIEWS} onChange={setView} />
         <div className="dash-viz-body">
           {loading ? (
             <Bones what="composition"><i className="dash-bone dash-bone-ring" /><i className="dash-bone" /><i className="dash-bone dash-bone-sm" /></Bones>
+          ) : inside ? (
+            <Suspense fallback={<Bones what="look-through"><i className="dash-bone" /><i className="dash-bone dash-bone-sm" /></Bones>}>
+              <LookThrough holdings={holdings} kinds={kinds} />
+            </Suspense>
           ) : (
             <DonutChart data={data} label="Composition by market value" unit={currency} numberStyle={numberStyle} formatValue={format} plainTotal={hidden} emptyLabel={emptyLabel} />
           )}
@@ -54,7 +68,7 @@ export const HoldingsComposition = ({ rows, quotes, positionsStatus, quotesStatu
         {!loading && left > 0 && <p className="dash-note-sm">{left} {left === 1 ? 'position is' : 'positions are'} left out until a live price is available.</p>}
         {!loading && foreign && <p className="dash-note-sm">Other currencies are converted at today's exchange rates.</p>}
         {oneRegion && <p className="dash-note-sm">All your priced holdings are in one region ({oneRegion}), so there is no region map to show.</p>}
-        {!loading && <ExposureLine rows={rows} quotes={quotes} />}
+        {!loading && !inside && <ExposureLine rows={rows} quotes={quotes} />}
       </section>
 
       {!oneRegion && phone && (

@@ -68,7 +68,7 @@ const STEPS: Step[] = [
     ),
   },
   {
-    title: 'Understand what moves markets',
+    title: 'See what moves markets',
     copy: 'A 24h brief written by AI from linked sources, an Earnings calendar and Ask AI from the search bar.',
     to: '/brief',
     cta: 'Read the Daily Brief',

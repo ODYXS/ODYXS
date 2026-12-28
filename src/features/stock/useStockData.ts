@@ -70,7 +70,8 @@ const fetchSeries = async (ticker: string, range: StockRange, signal: AbortSigna
 const charts = new Map<string, { at: number; series: StockSeries }>();
 
 // series: the range asked for, or the last one shown while it loads (compare series.range). Mount once per ticker.
-export const useStockSeries = (ticker: string, range: StockRange, enabled: boolean) => {
+// load: a module-level function; the market sheet reads its own endpoint.
+export const useStockSeries = (ticker: string, range: StockRange, enabled: boolean, load = fetchSeries) => {
   const key = `${ticker} ${range}`;
   const [series, setSeries] = useState<StockSeries | null>(() => charts.get(key)?.series ?? null);
   const [failed, setFailed] = useState(false);
@@ -85,7 +86,7 @@ export const useStockSeries = (ticker: string, range: StockRange, enabled: boole
       if (Date.now() - hit.at < REFRESH_MS) return;
     }
     const ctrl = new AbortController();
-    fetchSeries(ticker, range, ctrl.signal).then(
+    load(ticker, range, ctrl.signal).then(
       (next) => {
         if (ctrl.signal.aborted) return;
         remember(charts, key, { at: Date.now(), series: next });

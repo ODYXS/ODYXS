@@ -1,12 +1,20 @@
 /* Markets tab of /brief (MarketsView.tsx). Builds on dashboard.css (cards, signed figures) and newsletter.css (.bf stack, ticker pills, tags).
    Tokens only; phone first; nothing runs at rest. A sector bar is half a track, scaled from the middle: gains to the right, losses to the left. */
 
-.mk .tick-link{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:32px;padding:var(--sp-1) var(--sp-3);border:0;border-radius:var(--r-pill);background:none;box-shadow:inset 0 0 0 var(--bw) var(--hair);color:var(--ink);font:inherit;font-size:.82rem;font-weight:var(--w-semibold);letter-spacing:.04em;cursor:pointer}
-@media (hover:hover){.mk .tick-link:hover{color:var(--accent)}}
-.mk-grid{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,7.5rem),1fr));gap:var(--sp-3)}
+/* a ticker inside a row: a tag, the row is the button */
+.mk-tick{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:32px;box-sizing:border-box;padding:var(--sp-1) var(--sp-3);border-radius:var(--r-pill);box-shadow:inset 0 0 0 var(--bw) var(--hair);font-size:.82rem;font-weight:var(--w-semibold);letter-spacing:.04em}
+.mk :is(.mk-tile,.mk-row){box-sizing:border-box;width:100%;border:0;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.mk :is(.mk-tile,.mk-row):focus-visible{outline:var(--bw-strong) solid color-mix(in oklab,var(--ink) 75%,transparent);outline-offset:2px}
+.mk-row{position:relative;min-height:44px;padding:0;border-radius:var(--r-xs);background:none}
+@media (hover:hover){.mk-tile:hover{background:color-mix(in oklab,var(--accent) 10%,transparent)}.mk-row:hover .mk-tick{color:var(--accent)}}
+/* each card holds six tiles: 2, 3 or 6 columns, so no row is ever left short; equal rows */
+.mk-grid{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:var(--sp-3)}
+@media (min-width:640px){.mk-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1121px){.mk-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.mk-grid>li{display:grid;min-width:0}
 .mk-tile{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-1);padding:var(--sp-3);border-radius:var(--r-in);background:color-mix(in oklab,var(--ink) 5%,transparent);overflow-wrap:anywhere}
 .mk-name{font-size:.86rem;font-weight:var(--w-semibold)}
-.mk-name small{font-weight:var(--w-medium)}
+.mk-unit{font-size:.76rem}
 .mk-value{font-size:1.2rem;font-weight:var(--w-semibold);font-variant-numeric:tabular-nums}
 .mk-change{display:flex;align-items:center;gap:var(--sp-1);font-size:.86rem;font-variant-numeric:tabular-nums}
 .mk-change .dash-k{min-width:2.2em}
@@ -18,9 +26,9 @@
 .mk-sectors,.mk-movers{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-3)}
 .mk-num{justify-self:end;font-size:.9rem;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* phones: name and figure over ticker and bar; from 600px one line */
-.mk-sectors>li{display:grid;grid-template-columns:4.5rem minmax(0,1fr) auto;grid-template-areas:"name name num" "tick bar bar";align-items:center;gap:var(--sp-1) var(--sp-3);min-width:0}
+.mk-sectors .mk-row{display:grid;grid-template-columns:4.5rem minmax(0,1fr) auto;grid-template-areas:"name name num" "tick bar bar";align-items:center;gap:var(--sp-1) var(--sp-3);min-width:0}
 .mk-sector{grid-area:name;min-width:0;font-size:.92rem;overflow-wrap:anywhere}
-.mk-sectors .tick-link{grid-area:tick;justify-self:start}
+.mk-sectors .mk-tick{grid-area:tick;justify-self:start}
 .mk-sectors .mk-num{grid-area:num}
 .mk-bar{grid-area:bar;position:relative;height:var(--sp-3);min-width:0;border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 6%,transparent)}
 .mk-bar::after{content:"";position:absolute;inset:-3px auto -3px 50%;width:var(--bw);background:var(--muted)}   /* zero */
@@ -29,22 +37,16 @@
 .mk-bar i.loss{right:50%;transform-origin:right;background:var(--loss)}
 @media (prefers-reduced-motion:no-preference){.mk-bar i{transition:transform var(--dur-2) var(--ease)}}
 @media (min-width:600px){
-  .mk-sectors>li{grid-template-columns:13rem 4.5rem minmax(0,1fr) 6rem;grid-template-areas:"name tick bar num"}
+  .mk-sectors .mk-row{grid-template-columns:13rem 4.5rem minmax(0,1fr) 6rem;grid-template-areas:"name tick bar num"}
 }
 
 .mk-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:var(--sp-5)}
 .mk-cols>div{min-width:0}
 .mk-cols h3{margin:0 0 var(--sp-3)}
-.mk-movers>li{display:grid;grid-template-columns:4.5rem minmax(0,1fr) auto;grid-template-areas:"tick company move" "tick price move";align-items:center;column-gap:var(--sp-3);min-width:0}
-.mk-movers .tick-link{grid-area:tick;justify-self:start}
+.mk-movers .mk-row{display:grid;grid-template-columns:4.5rem minmax(0,1fr) auto;grid-template-areas:"tick company move" "tick price move";align-items:center;column-gap:var(--sp-3);min-width:0}
+.mk-movers .mk-tick{grid-area:tick;justify-self:start}
 .mk-company{grid-area:company;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mk-movers .mk-num:nth-of-type(2){grid-area:price;justify-self:start;color:var(--muted)}
+.mk-movers .mk-num:nth-of-type(3){grid-area:price;justify-self:start;color:var(--muted)}
 .mk-movers .mk-num:last-child{grid-area:move}
 
 @media (max-width:479.98px){.mk-tile{padding:var(--sp-2)}}
-
-/* phones: the 32px ticker pills answer over 44px; rows are 12px apart, so two hit areas never meet */
-@media (max-width:767.98px){
-  .mk .tick-link{position:relative}
-  .mk .tick-link::after{content:"";position:absolute;inset:-6px 0}
-}
