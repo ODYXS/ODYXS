@@ -159,7 +159,7 @@ export const PositionsSection = ({ rows, quotes, status, error, extras, onUpdate
     <section className="glass-card lg dash-card" aria-labelledby="positions-title">
       <div className="dash-sec-head">
         <h2 id="positions-title" className="dash-h">Positions</h2>
-        <div className="dash-sec-acts">
+        <div className="dash-sec-acts positions-acts">
           {status === 'ready' && <Pill size="compact" className="dash-add" aria-haspopup="dialog" onClick={(e) => positionDialog.open({ opener: e.currentTarget as HTMLElement })}><Icon name="plus" /><span>Add position</span></Pill>}
           {cash}
         </div>

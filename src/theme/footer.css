@@ -40,3 +40,12 @@ html.rh[data-pointer] footer.foot .foot-links .pill:focus-visible{outline:none;b
   html.rh footer.foot .foot-links .pill svg{display:none}
   .foot-copy{padding-inline:4px;font-size:clamp(8.5px,2.65vw,10.5px);letter-spacing:-.02em}
 }
+/* phones, last so it wins over the block above: the copyright gets its own height and air instead of what is left of the bubble, three equal pills
+   end where it ends; 6px between the rows clears the 5px the pills' targets reach past them */
+@media (max-width:767.98px){
+  html.rh footer.foot .foot-in{width:min(100%,280px);height:auto;margin-inline:auto;gap:6px}
+  html.rh footer.foot .foot-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
+  html.rh footer.foot .foot-links .pill{box-sizing:border-box;width:100%;height:28px;padding:0 6px;font-size:12px;text-align:center}
+  html.rh footer.foot .foot-copy{height:20px;padding:0 var(--sp-2);font-size:11px;font-weight:var(--w-medium);letter-spacing:0;line-height:1.2}
+}
+@media (max-width:379.98px){html.rh footer.foot .foot-copy{font-size:10.5px}}

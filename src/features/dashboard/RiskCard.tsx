@@ -290,7 +290,7 @@ const RiskBody = ({ rows, quotes, evo, positionsStatus, quotesStatus, extras, on
       )}
 
       <div className="risk-acts">
-        {alert && <Link to={ADDRESS_RISK} className="risk-go">Address this in My Plan<Icon name="arrowRight" /></Link>}
+        {alert && <Link to={ADDRESS_RISK} className="risk-go"><span>Address this in <span className="risk-my">My </span>Plan</span><Icon name="arrowRight" /></Link>}
         <button type="button" className={`hold-more${full ? ' open' : ''}`} aria-expanded={full} aria-controls={fullId} onClick={() => setFull(!full)}>
           <span className="hold-more-t">Details<span className="sr"> of the risk check</span></span>
           <Icon name="chevronRight" />

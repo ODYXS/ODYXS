@@ -1,13 +1,14 @@
 // The one Ask AI and search bar, mounted once in App: Ctrl+K / Cmd+K, the toolbar button, the account sheet and the stock sheet open it.
 // Holdings, watchlist, pages and, from two characters, stock search, in one combobox; a ticker gets its actions; a question is answered in
 // the same sheet. It rises from the bottom over a frosted scrim: the input at its foot, the best result right above it. Escape, the close
-// button or a press outside closes it. While another dialog is open the shortcut is left to the browser.
+// button or a press outside closes it. On a touch screen the sheet takes the focus, not the input, so the keyboard waits for a tap. While another dialog is open the shortcut is left to the browser.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/icons';
 import { watchKeyboard } from '../../components/usePhone';
+import { shouldAutoFocusInput } from '../dashboard/autoFocus';
 import { useNames, seedName } from '../dashboard/data/useNames';
 import { useSymbolSearch } from '../dashboard/data/useSymbolSearch';
 import { usePositionDialog } from '../dashboard/usePositionDialog';
@@ -58,7 +59,7 @@ const Panel = ({ opener, prefill = '' }: { opener: HTMLElement | null; prefill?:
     : search.status === 'loading' ? 'Searching' : search.status === 'error' ? down : items.length === 0 ? 'No match' : '';
 
   useEffect(() => {
-    input.current?.focus({ preventScroll: true });
+    (shouldAutoFocusInput() ? input.current : panel.current)?.focus({ preventScroll: true });
     return watchKeyboard((shown, covered) => setKeyboard({ open: shown, covered }));
   }, []);
 
@@ -79,7 +80,9 @@ const Panel = ({ opener, prefill = '' }: { opener: HTMLElement | null; prefill?:
       if (e.key !== 'Tab' || (e.target as Element).closest?.('.po')) return;
       e.preventDefault();
       const stops = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)];
-      const next = stops.indexOf(document.activeElement as HTMLElement) + (e.shiftKey ? -1 : 1);
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      // from the sheet itself (touch screens, no stop yet): Tab to the first stop, Shift+Tab to the last
+      const next = at < 0 ? (e.shiftKey ? -1 : 0) : at + (e.shiftKey ? -1 : 1);
       stops[(next + stops.length) % stops.length]?.focus();
     };
     const away = (e: PointerEvent) => {
@@ -105,7 +108,9 @@ const Panel = ({ opener, prefill = '' }: { opener: HTMLElement | null; prefill?:
   const go = (item: JumpItem) => {
     if (item.ask) {
       setQuery(item.ask);
-      input.current?.focus({ preventScroll: true });
+      // touch: the question is on its way, so no keyboard unless the reader had tapped the input
+      if (shouldAutoFocusInput()) input.current?.focus({ preventScroll: true });
+      else if (document.activeElement !== input.current) panel.current?.focus({ preventScroll: true });
       return ask(item.ask, askContext(positions.items, watchlist.items, item.ticker ?? openStock, pathname));
     }
     if (item.ticker && item.name) seedName(item.ticker, item.name);
@@ -138,7 +143,7 @@ const Panel = ({ opener, prefill = '' }: { opener: HTMLElement | null; prefill?:
   return createPortal(
     <>
       <div className="qj-scrim" aria-hidden="true" onClick={dismissQuickJump} />
-      <div ref={panel} className="qj qj-panel" role="dialog" aria-modal="true" aria-labelledby="qj-title" data-kb={keyboard.open || undefined} style={{ '--kb': `${keyboard.covered}px` } as CSSProperties}>
+      <div ref={panel} className="qj qj-panel" role="dialog" aria-modal="true" aria-labelledby="qj-title" tabIndex={-1} data-kb={keyboard.open || undefined} style={{ '--kb': `${keyboard.covered}px` } as CSSProperties}>
         <h2 id="qj-title" className="sr">Ask AI or search</h2>
         <div className="qj-body" data-answer={entry ? true : undefined}>
           <p className="qj-info" role="status">{said}</p>

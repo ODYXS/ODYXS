@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Pill } from '../../components/Pill';
 import { Sparkline } from '../../components/charts/Sparkline';
+import type { SparklineTone } from '../../components/charts/Sparkline';
 import type { Quote, SearchResult } from '../../lib/apiTypes';
 import { validateWatchlistTicker } from '../../lib/portfolio';
 import type { WatchlistItem } from '../../lib/portfolio';
@@ -17,11 +18,15 @@ import { seedName, useNames } from './data/useNames';
 import type { MutationResult, RowsStatus } from './data/useOwnedRows';
 import { useSymbolHistory } from './data/usePortfolioHistory';
 import { SEARCH_MAX } from './data/useSymbolSearch';
-import { trendTone } from './evolutionMath';
+import { toneOf } from './dashboardMath';
 import { NOT_FOUND_MESSAGE, OFFLINE_MESSAGE } from './marketCheck';
 import { previewHint, Spin } from './MarketHint';
 import { SignedPct } from './Signed';
 import { TickerCombobox } from './TickerCombobox';
+
+// the curve takes the colour of the day change printed beside it, rounded the same way; no figure, no colour
+const TONES = { gain: 'success', loss: 'danger', flat: 'neutral' } as const;
+const dayTone = (pct: number | null | undefined): SparklineTone => (typeof pct === 'number' && Number.isFinite(pct) ? TONES[toneOf(pct)] : 'neutral');
 
 type WatchlistSectionProps = {
   items: WatchlistItem[];
@@ -96,6 +101,7 @@ export const WatchlistSection = ({ items, quotes, status, error, onAdd }: Watchl
       {status === 'loading' && <div className="dash-skel-list" role="status" aria-busy="true" aria-label="Loading watchlist"><i /><i /></div>}
       {status === 'error' && <p className="dash-err" role="alert">{error ?? 'Could not load your watchlist.'}</p>}
       {status === 'ready' && items.length === 0 && <p className="dash-empty-line">Nothing on your watchlist yet. Add a ticker to follow its price.</p>}
+      {status === 'ready' && items.length > 0 && Object.keys(histories).length > 0 && <p className="dash-note-sm wl-cap">Curves: last month &middot; Change: today</p>}
       {status === 'ready' && items.length > 0 && (
         <ul className="wl">
           {items.map((item) => {
@@ -112,7 +118,7 @@ export const WatchlistSection = ({ items, quotes, status, error, onAdd }: Watchl
                   {target && <span className="wl-target">{target}</span>}
                 </button>
                 <span className="wl-spark" aria-hidden="true">
-                  {closes && closes.length > 1 && <Sparkline data={closes} label={`${item.ticker} over the last month`} tone={trendTone(closes)} height={28} area={false} interactive={false} />}
+                  {closes && closes.length > 1 && <Sparkline data={closes} label={`${item.ticker} over the last month`} tone={dayTone(q?.changePct)} height={28} area={false} interactive={false} />}
                 </span>
                 <span className="wl-fig">
                   {q && price ? (

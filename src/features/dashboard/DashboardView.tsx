@@ -1,12 +1,13 @@
 // The dashboard screen. The data comes from usePortfolio (the real one, or the dev page's in-memory one), so nothing here talks to Supabase.
 // Display currency and hidden amounts come from CurrencyProvider. The controls for them, and for adding and
 // refreshing, are in the floating toolbar (features/dock). Here: four tabs; the tab is in the address (?tab=), so it can be linked, and the last one is remembered when the visitor allows it.
-// The bottom row of phones (components/Dock.tsx) moves between pages; the tab bar stays.
+// Phones: My Plan is reached from the bottom row (components/Dock.tsx) alone, so the tab bar holds the other three and is away on the Plan view.
 import { useMemo, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { LiquidTabs } from '../../components/LiquidTabs';
 import { Pill } from '../../components/Pill';
+import { usePhone } from '../../components/usePhone';
 import { summarise } from '../../lib/portfolio';
 import { dashTab, readPrefs, useRemember } from '../../lib/prefs';
 import type { DashTab } from '../../lib/prefs';
@@ -58,6 +59,9 @@ export const DashboardView = () => {
   useRemember('tab', tab);
   const [payDay, setPayDay] = useState(() => readPrefs().payDay ?? 31); // chosen in the chart, read by the calendar too
   useRemember('payDay', payDay);
+  const phone = usePhone();
+  const soloPlan = phone && tab === 'plan';
+  const tabs = phone ? TABS.filter((t) => t.value !== 'plan') : TABS;
   const pickTab = (next: DashTab) => setParams((cur) => { cur.set('tab', next); cur.delete('focus'); return cur; }, { replace: true });
   // a panel mounts on its first visit and then stays, so folded lots and a running AI check survive a tab change
   const [visited, setVisited] = useState<ReadonlySet<DashTab>>(() => new Set([tab]));
@@ -76,23 +80,28 @@ export const DashboardView = () => {
   const noMoney = nothing && stored.status !== 'loading' && !(stored.plan.cash > 0);
   const cashChip = <CashChip cash={stored} onEditCash={setCashOpener} />;
 
-  const panel = (id: DashTab, content: ReactNode) => (
-    <div role="tabpanel" id={`dash-panel-${id}`} aria-labelledby={`dash-tab-${id}`} className="dash-panel" hidden={id !== tab} data-enter={switched || undefined}>
-      {visited.has(id) && content}
-    </div>
-  );
+  const panel = (id: DashTab, content: ReactNode) => {
+    const untabbed = phone && id === 'plan'; // no tab to be the panel of
+    return (
+      <div role={untabbed ? 'region' : 'tabpanel'} id={`dash-panel-${id}`} aria-label={untabbed ? 'Plan' : undefined} aria-labelledby={untabbed ? undefined : `dash-tab-${id}`} className="dash-panel" hidden={id !== tab} data-enter={switched || undefined}>
+        {visited.has(id) && content}
+      </div>
+    );
+  };
 
   return (
     <div className="dash dash-view" data-enter={(direct && !switched) || undefined}>
       <h1 className="sr">Your portfolio</h1>
-      <LiquidTabs
-        kind="tab"
-        label="Portfolio sections"
-        className="dash-tabs"
-        items={TABS.map((t) => ({ ...t, id: `dash-tab-${t.value}`, controls: `dash-panel-${t.value}` }))}
-        value={tab}
-        onChange={pickTab}
-      />
+      {!soloPlan && (
+        <LiquidTabs
+          kind="tab"
+          label="Portfolio sections"
+          className="dash-tabs"
+          items={tabs.map((t) => ({ ...t, id: `dash-tab-${t.value}`, controls: `dash-panel-${t.value}` }))}
+          value={tab}
+          onChange={pickTab}
+        />
+      )}
 
       {panel('overview', (
         <>

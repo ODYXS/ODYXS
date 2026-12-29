@@ -142,9 +142,21 @@ html.rh .st-actions .pill[aria-pressed="true"]{--pill-bg:color-mix(in oklab,var(
   .st-close{display:none}
   .st-scroll{gap:var(--sp-4);padding:var(--sp-3) var(--sp-4) calc(var(--sp-4) + env(safe-area-inset-bottom))}
   .st-id{max-width:100%}
-  html.rh .st-actions{flex-wrap:nowrap}
-  html.rh .st-actions .pill{min-width:0;min-height:44px;padding-inline:var(--sp-2);font-size:.86rem}
+  html.rh .st-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  html.rh .st-actions .pill{box-sizing:border-box;width:100%;min-width:0;height:36px;min-height:36px;margin:0;padding:0 var(--sp-1);display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-1);font-size:.8rem;line-height:1.1}
   .st-link{min-height:44px}
+
+  /* your position: a quiet inset surface, value and gain first */
+  .st-metrics~.st-own{padding:12px;gap:var(--sp-2);border:0;border-radius:var(--r-in);background:color-mix(in oklab,var(--ink) 5%,transparent);box-shadow:inset 0 0 0 var(--bw) var(--hair)}
+  .st-own .st-link{min-height:34px;gap:var(--sp-1);color:var(--muted);font-size:.84rem;font-weight:var(--w-medium);text-decoration:none}
+  .st-own .st-figs{grid-template-columns:minmax(0,1fr) auto;gap:var(--sp-2) var(--sp-3);align-items:center}
+  .st-own-value dd{font-size:1.35rem;line-height:1.2;overflow-wrap:anywhere}
+  .st-own-gain{justify-self:end}
+  .st-own-gain dd{padding:2px var(--sp-2);border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 7%,transparent);font-size:.9rem}
+  .st-own-shares,.st-own-part{padding-top:var(--sp-2);border-top:var(--bw) solid var(--hair);font-size:.9rem}
+  .st-own-part{justify-self:stretch;text-align:right}
+  .st-own-bar{display:block;height:4px;border-radius:var(--r-pill);overflow:hidden;background:color-mix(in oklab,var(--ink) 12%,transparent)}
+  .st-own-bar i{display:block;height:100%;background:var(--accent);transform-origin:0 50%}
 }
 @keyframes st-sheet-in{from{transform:translateY(100%)}}
 @keyframes st-sheet-out{to{transform:translateY(100%)}}

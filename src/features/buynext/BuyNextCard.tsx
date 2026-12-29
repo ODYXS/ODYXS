@@ -226,7 +226,7 @@ export const BuyNextCard = (props: BuyNextCardProps) => {
         {status === 'ready' && !adding && <Pill size="compact" onClick={() => { setAdding(true); setSaid(null); }}><Icon name="plus" /><span>Add an idea</span></Pill>}
       </div>
       {adding && (
-        <AddIdea monthly={input.monthly} onDone={(added) => {
+        <AddIdea monthly={input.monthly} autoFocus onDone={(added) => {
           setAdding(false);
           if (added) { setOpen(added); say(`${added} added.`); }
         }} />

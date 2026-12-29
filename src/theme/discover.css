@@ -118,11 +118,12 @@
 .dc-role{margin:0;color:var(--muted);font-weight:var(--w-medium)}
 .dc-bio{margin:0;max-width:60ch;line-height:1.6;font-size:.95rem;overflow-wrap:anywhere}
 .dc-links{margin:var(--sp-2) 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:var(--sp-3)}
-/* narrow phones: the three links do not fit one row, so two share it and the third takes the next one whole */
-@media (max-width:479.98px){
-  .dc-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .dc-links li:last-child{grid-column:1/-1}
-  .dc .dc-links .pill{width:100%;justify-content:center}
+/* phones: the links fill the text column, two sharing a row and the third taking the next one whole */
+@media (max-width:767.98px){
+  .dc .dc-links{align-self:stretch;width:100%;box-sizing:border-box;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2)}
+  .dc .dc-links>li{min-width:0}
+  .dc .dc-links>li:last-child{grid-column:1/-1}
+  .dc .dc-links .pill{width:100%;min-width:0;box-sizing:border-box;margin:0;justify-content:center;min-height:38px;padding:var(--sp-1) 10px;white-space:nowrap}
 }
 @media (min-width:700px){
   .dc .dc-who{grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:var(--sp-4)}

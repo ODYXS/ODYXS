@@ -2,6 +2,7 @@
 // sideways nudge on error. The value is a digit string (a space marks an empty slot, see otpLogic). Reduced motion: no glide, rise, wave or nudge.
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import type { ChangeEvent, ClipboardEvent, CSSProperties, FocusEvent, KeyboardEvent } from 'react';
+import { shouldAutoFocusInput } from '../dashboard/autoFocus';
 import { backspaceAt, deleteAt, digitsOf, fromSlots, moveFocus, pasteAt, toSlots, typeAt } from './otpLogic';
 import type { OtpEdit } from './otpLogic';
 import './auth.css';
@@ -44,7 +45,7 @@ export const OtpInput = ({ label, value, onChange, length = 6, description, erro
   };
 
   useEffect(() => {
-    if (autoFocus && !disabled) focusAt(tabStop);
+    if (autoFocus && !disabled && shouldAutoFocusInput()) focusAt(tabStop);
     // mount only: later renders must not pull focus back
   }, []);
 

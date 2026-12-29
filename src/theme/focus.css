@@ -1,0 +1,2 @@
+/* A dialog box or card that takes the focus in place of a field on a touch screen (features/dashboard/autoFocus.ts): no ring unless a keyboard put it there. */
+.dash-ov .share-box:focus:not(:focus-visible),.auth-card:focus:not(:focus-visible){outline:none}

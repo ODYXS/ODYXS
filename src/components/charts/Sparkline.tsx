@@ -9,7 +9,7 @@ import './sparkline.css';
 import { curvePath, nearestIndex, stepIndex } from './chartMath';
 import type { Pt } from './chartMath';
 
-export type SparklineTone = 'accent' | 'success' | 'warning' | 'danger';
+export type SparklineTone = 'accent' | 'success' | 'warning' | 'danger' | 'neutral';
 
 export type SparklineProps = {
   data: readonly number[]; // oldest first
@@ -25,7 +25,7 @@ export type SparklineProps = {
   interactive?: boolean;
 };
 
-const TONE: Record<SparklineTone, string> = { accent: 'var(--accent)', success: 'var(--gain)', warning: 'var(--accent)', danger: 'var(--loss)' };
+const TONE: Record<SparklineTone, string> = { accent: 'var(--accent)', success: 'var(--gain)', warning: 'var(--accent)', danger: 'var(--loss)', neutral: 'var(--muted)' };
 const PAD = 6; // room for the dot and the line's thickness
 const DRAW_MS = 800;
 

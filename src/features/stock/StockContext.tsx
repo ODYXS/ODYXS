@@ -3,7 +3,9 @@
 import { useId, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { Icon } from '../../components/icons';
 import { Pill } from '../../components/Pill';
+import { usePhone } from '../../components/usePhone';
 import { MASKED } from '../../lib/currency';
 import { NOTE_MAX, summarise } from '../../lib/portfolio';
 import type { Position, WatchlistItem } from '../../lib/portfolio';
@@ -20,6 +22,7 @@ const NA = <span className="dash-na">&mdash;<span className="sr"> not available<
 
 const Note = ({ lot, dated }: { lot: Position; dated: boolean }) => {
   const { positions } = usePortfolio();
+  const phone = usePhone();
   const id = useId();
   const [text, setText] = useState<string | null>(null); // null = reading
   const [edited, setEdited] = useState(false); // the form has been open: its button takes the keyboard back
@@ -42,7 +45,7 @@ const Note = ({ lot, dated }: { lot: Position; dated: boolean }) => {
       <p className="st-why">
         {lot.note && <q>{lot.note}</q>}
         {lot.note && dated && <span className="st-sub">Bought {formatBuyDate(lot.buy_date)}</span>}
-        <button type="button" className="st-link" autoFocus={edited} onClick={() => { setEdited(true); setText(lot.note ?? ''); }}>{lot.note ? <>Edit<span className="sr"> why I bought this</span></> : 'Add why I bought this'}</button>
+        <button type="button" className="st-link" autoFocus={edited} aria-label={phone && !lot.note ? 'Add why I bought this' : undefined} onClick={() => { setEdited(true); setText(lot.note ?? ''); }}>{lot.note ? <>Edit<span className="sr"> why I bought this</span></> : phone ? 'Add a note' : 'Add why I bought this'}</button>
       </p>
     );
   }
@@ -61,6 +64,7 @@ const Holding = ({ ticker }: { ticker: string }) => {
   const { positions, quotes, extras8 } = usePortfolio();
   const { currency, rates, format, hidden } = useCurrency();
   const { pathname } = useLocation();
+  const phone = usePhone();
   const { group, total } = useMemo(() => {
     const { rows, netWorth } = summarise(positions.items, quotes, rates ?? {}, currency);
     return { group: groupPositions(rows.filter((r) => r.position.ticker === ticker), quotes)[0], total: netWorth };
@@ -71,15 +75,23 @@ const Holding = ({ ticker }: { ticker: string }) => {
   const noted = lots.filter((l) => l.position.note);
   const latest = lots.reduce((a, b) => (b.position.buy_date > a.position.buy_date ? b : a));
   const holdings = `${pathname.endsWith('/dashboard') ? pathname : '/dashboard'}?tab=holdings`; // the dev dashboard keeps its own page
+  const share = v.stale || !(total > 0) ? null : (v.marketValue / total) * 100;
+  // phones show value and gain first, so they say "3 shares" and "87% of portfolio" where the column headings are not seen
+  const tail = (text: string) => phone && <span aria-hidden="true"> {text}</span>;
+  const dt = phone ? 'sr' : undefined;
+  const figures = {
+    value: <div key="value" className="st-own-value"><dt className={dt}>Value</dt><dd>{v.stale ? NA : format(v.marketValue)}</dd></div>,
+    shares: <div key="shares" className="st-own-shares"><dt className={dt}>Shares</dt><dd>{hidden ? MASKED : new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 }).format(quantity)}{tail(quantity === 1 ? 'share' : 'shares')}</dd></div>,
+    share: <div key="share" className="st-own-part"><dt className={dt}>Of portfolio</dt><dd>{share === null ? NA : `${share.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`}{tail('of portfolio')}</dd></div>,
+    gain: <div key="gain" className="st-own-gain"><dt className={dt}>Gain</dt><dd>{v.stale || v.gainPct === null ? NA : <SignedPct value={v.gainPct} />}</dd></div>,
+  };
   return (
     <section className="st-sec st-own" aria-labelledby="stock-own">
-      <div className="st-sec-h"><h3 id="stock-own">Your position</h3><Link className="st-link" to={holdings}>See in Holdings</Link></div>
+      <div className="st-sec-h"><h3 id="stock-own">Your position</h3><Link className="st-link" to={holdings} aria-label={phone ? 'See in Holdings' : undefined}>{phone ? <>Holdings<Icon name="arrowRight" /></> : 'See in Holdings'}</Link></div>
       <dl className="st-figs">
-        <div><dt>Value</dt><dd>{v.stale ? NA : format(v.marketValue)}</dd></div>
-        <div><dt>Shares</dt><dd>{hidden ? MASKED : new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 }).format(quantity)}</dd></div>
-        <div><dt>Of portfolio</dt><dd>{v.stale || !(total > 0) ? NA : `${((v.marketValue / total) * 100).toFixed(1)}%`}</dd></div>
-        <div><dt>Gain</dt><dd>{v.stale || v.gainPct === null ? NA : <SignedPct value={v.gainPct} />}</dd></div>
+        {phone ? [figures.value, figures.gain, figures.shares, figures.share] : [figures.value, figures.shares, figures.share, figures.gain]}
       </dl>
+      {phone && share !== null && <span className="st-own-bar" aria-hidden="true"><i style={{ transform: `scaleX(${Math.min(100, share) / 100})` }} /></span>}
       {extras8 && (noted.length > 0 ? noted : [latest]).map((l) => <Note key={l.position.id} lot={l.position} dated={noted.length > 1} />)}
     </section>
   );

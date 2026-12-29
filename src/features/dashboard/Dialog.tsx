@@ -1,5 +1,5 @@
-// Dialog on the kit's .share-ov / .share-box, rendered in a portal: focus moves in, Tab stays inside, Escape and a click on the scrim close it,
-// and focus goes back to the button that opened it (or to <main> if that button is gone, e.g. after a delete).
+// Dialog on the kit's .share-ov / .share-box, rendered in a portal: focus moves in (on a touch screen never straight into a field: autoFocus.ts),
+// Tab stays inside, Escape and a click on the scrim close it, and focus goes back to the button that opened it (or to <main> if that button is gone, e.g. after a delete).
 // onEscape, when given, answers Escape instead of onClose (a step inside the dialog that Escape steps back from).
 // Under 768px it is a bottom sheet (theme/dashboard.css): it slides up, its header drags it down to close, a long form scrolls under the header
 // and the action row (.dash-actions) stays at the bottom, above the on-screen keyboard.
@@ -10,6 +10,8 @@ import type { PointerEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../components/icons';
 import { isPhone, watchKeyboard } from '../../components/usePhone';
+import '../../theme/focus.css';
+import { opensKeyboard, shouldAutoFocusInput } from './autoFocus';
 
 type DialogProps = { titleId: string; title: string; opener: HTMLElement | null; busy?: boolean; onClose: () => void; onEscape?: () => void; children: ReactNode };
 
@@ -58,7 +60,8 @@ export const Dialog = ({ titleId, title, opener, busy = false, onClose, onEscape
 
   useEffect(() => {
     const el = box.current;
-    (el?.querySelector<HTMLElement>('[data-autofocus]') ?? el?.querySelector<HTMLElement>(FOCUSABLE))?.focus({ preventScroll: true });
+    const first = el?.querySelector<HTMLElement>('[data-autofocus]') ?? el?.querySelector<HTMLElement>(FOCUSABLE);
+    (first && opensKeyboard(first) && !shouldAutoFocusInput() ? el : first)?.focus({ preventScroll: true });
     const keys = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -69,7 +72,8 @@ export const Dialog = ({ titleId, title, opener, busy = false, onClose, onEscape
       const items = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)];
       if (items.length === 0) return;
       const [first, last] = [items[0], items[items.length - 1]];
-      if (!el.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+      const out = !el.contains(document.activeElement) || document.activeElement === el; // the box itself holds the focus on a touch screen
+      if (out) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
       else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
@@ -107,7 +111,7 @@ export const Dialog = ({ titleId, title, opener, busy = false, onClose, onEscape
 
   return createPortal(
     <div className="share-ov dash-ov" ref={ov} onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="share-box" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={box}>
+      <div className="share-box" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={box}>
         <div className="share-head" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <i className="sheet-grip" aria-hidden="true" />
           <b id={titleId}>{title}</b>

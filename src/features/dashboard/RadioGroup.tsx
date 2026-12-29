@@ -12,6 +12,7 @@ type RadioGroupProps<T extends string> = {
   onChange: (value: T) => void;
   describedBy?: string;
   layout?: 'row' | 'split' | 'wrap';
+  className?: string; // one dock styled on its own
 };
 
 export const RadioGroup = <T extends string>({ options, ...rest }: RadioGroupProps<T>) => <LiquidTabs kind="radio" items={options} {...rest} />;

@@ -21,6 +21,16 @@ type TickerComboboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' |
   onOpenChange?: (open: boolean) => void; // true while the suggestion panel is on screen
 };
 
+// One suggestion, the row of Ask AI on a phone: ticker, then the name on one line. twin: another result has the same name, so the exchange
+// tells them apart. From 768px the exchange and type sit on their own line under it (theme/dashboard.css).
+export const TickerOption = ({ result: { symbol, name, exchange, type }, twin }: { result: SearchResult; twin: boolean }) => (
+  <span className="ticker-option" data-twin={twin || undefined}>
+    <b>{symbol}</b>
+    <span className="ticker-option-name">{name}</span>
+    <span className="ticker-option-meta">{exchange}<span className="ticker-option-type"> {'·'} {type}</span></span>
+  </span>
+);
+
 const SHUT: ComboState = { open: false, active: -1 };
 const GAP = 8; // between input and panel, same as --sp-2
 const EDGE = 12; // spare pixels kept to the screen edge
@@ -124,8 +134,7 @@ export const TickerCombobox = ({ value, onChange, onPick, onOpenChange, onBlur, 
             {options.map((o, i) => (
               <li key={o.symbol} id={optId(i)} className="cb-opt" role="option" aria-selected={i === ui.active} data-active={i === ui.active || undefined}
                 onPointerMove={(e) => e.pointerType === 'mouse' && i !== ui.active && setUi((s) => ({ ...s, active: i }))} onClick={() => pick(i)}>
-                <span className="cb-main"><b>{o.symbol}</b><span className="cb-name">{o.name}</span></span>
-                <span className="cb-meta">{o.exchange} {'·'} {o.type}</span>
+                <TickerOption result={o} twin={options.some((other) => other !== o && other.name.toLowerCase() === o.name.toLowerCase())} />
               </li>
             ))}
           </ul>

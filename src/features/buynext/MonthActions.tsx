@@ -1,7 +1,9 @@
 // The head of This Month's Plan: the title, this month's progress, and the quick actions (log what was put in, update the cash balance, edit the plan).
+// Phones: the edit action sits with the title, the progress is a full-width row with a track, and the two other actions share the width.
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Pill } from '../../components/Pill';
+import { usePhone } from '../../components/usePhone';
 import { parseNumber } from '../../lib/compound';
 import { CURRENCIES } from '../../lib/currency';
 import '../../theme/buynext.css';
@@ -58,22 +60,49 @@ export const MonthActions = ({ monthly, ready, title, children }: MonthActionsPr
   const [logging, setLogging] = useState<HTMLElement | null>(null); // the button that opened the dialog
   const [cash, setCash] = useState<HTMLElement | null>(null);
   const progress = monthProgress(monthLog.rows.find((r) => r.month === monthOf()), monthly, currency, convert);
-  const { logged, planned, currency: code } = progress;
+  const { logged, planned, currency: code, done } = progress;
+  const phone = usePhone();
+  const trouble = monthLog.status === 'unavailable' ? `Monthly log: ${NOT_AVAILABLE.toLowerCase()}` : monthLog.status === 'error' ? 'Your monthly log could not be loaded.' : null;
+  const shown = ready && monthLog.status === 'ready';
+  const actions = (
+    <>
+      <Pill size="compact" aria-haspopup="dialog" disabled={!shown} onClick={(e) => setLogging(e.currentTarget as HTMLElement)}>Log contribution</Pill>
+      <Pill size="compact" aria-haspopup="dialog" disabled={plan.status !== 'ready'} onClick={(e) => setCash(e.currentTarget as HTMLElement)}>Update cash</Pill>
+    </>
+  );
   return (
     <div className="bn-month">
-      <div className="bn-title">
-        {title}
-        <p className={`bn-pill${progress.done ? ' done' : ''}`} role="status">
-          {monthLog.status === 'unavailable' ? `Monthly log: ${NOT_AVAILABLE.toLowerCase()}`
-            : monthLog.status === 'error' ? 'Your monthly log could not be loaded.'
-            : ready && monthLog.status === 'ready' && `${format(logged, code)}${planned === null ? '' : ` / ${format(planned, code)}`} this month`}
-        </p>
-      </div>
-      <div className="bn-acts">
-        <Pill size="compact" aria-haspopup="dialog" disabled={!ready || monthLog.status !== 'ready'} onClick={(e) => setLogging(e.currentTarget as HTMLElement)}>Log contribution</Pill>
-        <Pill size="compact" aria-haspopup="dialog" disabled={plan.status !== 'ready'} onClick={(e) => setCash(e.currentTarget as HTMLElement)}>Update cash</Pill>
-        {children}
-      </div>
+      {phone ? (
+        <>
+          <div className="bn-title">{title}{children}</div>
+          <div className="bn-progress" role="status">
+            {trouble && <p>{trouble}</p>}
+            {shown && (
+              <>
+                <p>
+                  <span>{format(logged, code)}{planned === null ? ' this month' : ` of ${format(planned, code)}`}</span>
+                  {planned !== null && <b>{done ? 'Done' : `${format(planned - logged, code)} left`}</b>}
+                </p>
+                {planned !== null && <span className={`bn-track${done ? ' done' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, (logged / planned) * 100)}%` }} /></span>}
+              </>
+            )}
+          </div>
+          <div className="bn-acts">{actions}</div>
+        </>
+      ) : (
+        <>
+          <div className="bn-title">
+            {title}
+            <p className={`bn-pill${done ? ' done' : ''}`} role="status">
+              {trouble ?? (shown && `${format(logged, code)}${planned === null ? '' : ` / ${format(planned, code)}`} this month`)}
+            </p>
+          </div>
+          <div className="bn-acts">
+            {actions}
+            {children}
+          </div>
+        </>
+      )}
       {logging && <ContributionDialog progress={progress} opener={logging} onClose={() => setLogging(null)} />}
       {cash && <CashDialog state={plan} display={currency} opener={cash} onClose={() => setCash(null)} />}
     </div>

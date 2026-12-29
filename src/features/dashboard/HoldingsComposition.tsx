@@ -47,6 +47,8 @@ export const HoldingsComposition = ({ rows, quotes, positionsStatus, quotesStatu
   const [map, setMap] = useState(false); // phones: the region map is open
   const [view, setView] = useState<'holding' | 'inside'>('holding');
   const inside = view === 'inside';
+  const currencyNote = foreign ? "Other currencies are converted at today's exchange rates." : undefined;
+  const folded = inside && phone; // the look-through keeps the currency note with its own method notes
   const kinds = useMemo(() => holdingKinds(null, quotes, rows), [quotes, rows]);
 
   return (
@@ -59,14 +61,14 @@ export const HoldingsComposition = ({ rows, quotes, positionsStatus, quotesStatu
             <Bones what="composition"><i className="dash-bone dash-bone-ring" /><i className="dash-bone" /><i className="dash-bone dash-bone-sm" /></Bones>
           ) : inside ? (
             <Suspense fallback={<Bones what="look-through"><i className="dash-bone" /><i className="dash-bone dash-bone-sm" /></Bones>}>
-              <LookThrough holdings={holdings} kinds={kinds} />
+              <LookThrough holdings={holdings} kinds={kinds} currencyNote={folded ? currencyNote : undefined} />
             </Suspense>
           ) : (
             <DonutChart data={data} label="Composition by market value" unit={currency} numberStyle={numberStyle} formatValue={format} plainTotal={hidden} emptyLabel={emptyLabel} />
           )}
         </div>
         {!loading && left > 0 && <p className="dash-note-sm">{left} {left === 1 ? 'position is' : 'positions are'} left out until a live price is available.</p>}
-        {!loading && foreign && <p className="dash-note-sm">Other currencies are converted at today's exchange rates.</p>}
+        {!loading && !folded && currencyNote && <p className="dash-note-sm">{currencyNote}</p>}
         {oneRegion && <p className="dash-note-sm">All your priced holdings are in one region ({oneRegion}), so there is no region map to show.</p>}
         {!loading && !inside && <ExposureLine rows={rows} quotes={quotes} />}
       </section>

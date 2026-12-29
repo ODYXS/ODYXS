@@ -16,3 +16,5 @@ html.rh .io-text:focus-visible{outline:var(--bw-strong) solid var(--accent);outl
 .io-bar{width:100%;accent-color:var(--accent)}
 .io-link{align-self:flex-start;min-height:32px;padding:0 var(--sp-3);border:0;background:none;color:var(--muted);font:inherit;font-size:.86rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 @media (hover:hover){.io-link:hover{color:var(--ink)}}
+/* phones: right under the sheet's header, on the fields' right edge */
+@media (max-width:767.98px){.dash-ov .share-box>.io-link{align-self:flex-end;margin-block:calc(var(--sp-2) * -1);padding-inline:0;min-height:34px}}

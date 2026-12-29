@@ -114,7 +114,7 @@ export const EvolutionCard = ({ evo, rows, positionCount, positionsStatus, plan,
           <h2 id="evo-title" className="dash-h">Portfolio evolution</h2>
           {!(positionsStatus === 'ready' && positionCount === 0) && (
             <Pill variant={future ? 'primary' : 'secondary'} size="compact" className="evo-future" aria-pressed={future} onClick={() => setFuture(!future)}>
-              <Icon name={future ? 'eye' : 'eyeOff'} className="ic-sm" />Future growth
+              <Icon name={future ? 'eye' : 'eyeOff'} className="ic-sm" /><span>Future growth</span>
             </Pill>
           )}
         </div>

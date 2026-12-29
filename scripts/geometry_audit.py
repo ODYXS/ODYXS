@@ -374,11 +374,12 @@ def bar_phone(audit, browser, width, height):
         page.goto(BASE + '/dev/dashboard', wait_until='networkidle')
         tabs = page.locator('.dash-tabs [role="tab"]')
         heights = [round(b['height']) for b in (tabs.nth(i).bounding_box() for i in range(tabs.count())) if b]
-        audit.ok(len(heights) == 4 and min(heights) >= 44, f'dashboard tabs on a phone: heights {heights}')
-        for name, current in (('Holdings', 'Dashboard'), ('Watchlist', 'Dashboard'), ('My Plan', 'Plan'), ('Overview', 'Dashboard')):
+        audit.ok(len(heights) == 3 and min(heights) >= 44, f'dashboard tabs on a phone: heights {heights}')  # My Plan is on the bar only
+        for name, current in (('Holdings', 'Dashboard'), ('Watchlist', 'Dashboard'), ('Overview', 'Dashboard')):
             press(page.get_by_role('tab', name=name), current)
             audit.ok(page.get_by_role('tab', name=name).get_attribute('aria-selected') == 'true', f'the {name} tab did not open')
         press(item('Plan'), 'Plan')
+        audit.ok(tabs.count() == 0, f'{tabs.count()} dashboard tabs on the Plan view')
         press(item('Dashboard'), 'Dashboard')
         audit.ok(page.get_by_role('tab', name='Overview').get_attribute('aria-selected') == 'true', 'Dashboard does not leave My Plan')
     except Exception as e:

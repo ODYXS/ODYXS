@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { usePhone } from '../../components/usePhone';
 import type { DeepDiveResponse, FundDeepDive } from '../../lib/apiTypes';
 import { regionOfTicker, summarise } from '../../lib/portfolio';
 import { readPrefs } from '../../lib/prefs';
@@ -16,6 +17,7 @@ import { simulateBuy } from '../plan/buyNextMath';
 import { usePortfolio } from '../portfolio/PortfolioContext';
 import { EXAMPLE_PCT, overlapWith, sectorShare } from './fitMath';
 import type { Owned } from './fitMath';
+import { Facts, More } from './parts';
 
 const share = (n: number) => `${n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
@@ -27,6 +29,36 @@ const Section = ({ title, note, children }: { title: string; note?: ReactNode; c
 );
 
 const MAX_SHARED = 5;
+
+export type FitLine = { name: string; before: number; after: number }; // shares of the portfolio, percent
+
+const change = (before: ReactNode, after: ReactNode) => <>{before}<span aria-hidden="true"> → </span><span className="sr"> to </span>{after}</>;
+
+// what was held in grey, what the purchase adds in the accent colour (or outlined, what it takes away)
+const Pair = ({ name, before, after }: FitLine) => (
+  <div className="dd-pair">
+    <p><span>{name}</span><b>{change(share(before), share(after))}</b></p>
+    <span className="fin-track fin-scale" aria-hidden="true">
+      <i className="dd-held" style={{ width: `${Math.min(before, after)}%` }} />
+      {share(before) !== share(after) && <i className={after > before ? 'dd-more' : 'dd-less'} style={{ left: `${Math.min(before, after)}%`, width: `${Math.abs(after - before)}%` }} />}
+    </span>
+  </div>
+);
+
+// Phones: the score and this ticker's weight first, then the concentrations that move; the ones that read the same are folded away.
+export const FitFigures = ({ symbol, score, weight, lines }: { symbol: string; score: [string, string]; weight: FitLine; lines: FitLine[] }) => {
+  const same = lines.filter((l) => share(l.before) === share(l.after));
+  return (
+    <>
+      <Facts kind="tiles" rows={[
+        { name: 'Risk score', caption: '0 to 100, lower is less risk', value: <span>{change(score[0], score[1])}</span> },
+        { name: `${symbol} weight`, value: <span>{change(share(weight.before), share(weight.after))}</span> },
+      ]} />
+      {lines.filter((l) => !same.includes(l)).map((l) => <Pair key={l.name} {...l} />)}
+      {same.length > 0 && <More summary={`${same.length} unchanged ${same.length === 1 ? 'figure' : 'figures'}`}>{same.map((l) => <Pair key={l.name} {...l} />)}</More>}
+    </>
+  );
+};
 
 const OverlapSection = ({ data, owned }: { data: FundDeepDive; owned: Owned[] }) => {
   const found = overlapWith(data.symbol, owned, data.holdings);
@@ -58,6 +90,7 @@ const Fit = ({ data }: { data: DeepDiveResponse }) => {
   const fund = data.kind === 'fund';
   const { positions, quotes, quotesStatus } = usePortfolio();
   const { currency, rates, ratesStatus, format } = useCurrency();
+  const phone = usePhone();
   // the same history as the Risk check (the remembered range), so the score before matches the one on the dashboard
   const { series, status } = usePortfolioSeries(positions.items, readPrefs().range ?? DEFAULT_RANGE);
   const { rows } = useMemo(() => summarise(positions.items, quotes, rates ?? {}, currency), [positions.items, quotes, rates, currency]);
@@ -87,28 +120,44 @@ const Fit = ({ data }: { data: DeepDiveResponse }) => {
   const inSector = sector ? sectorShare(owned, sectors, sector, amount) : null;
   const unknown = owned.filter((h) => h.ticker !== symbol && kinds[h.ticker] !== 'ETF' && !sectors[h.ticker]).map((h) => h.ticker);
   const score = (n: number | null) => (n === null ? 'n/a' : String(n));
+  const weight: FitLine = { name: `${symbol} in your portfolio`, before: sim.before.weight, after: sim.after.weight };
+  const rest: FitLine[] = [
+    { name: sim.before.topTicker === sim.after.topTicker ? `Largest holding, ${sim.after.topTicker}` : 'Largest holding', before: sim.before.topWeight, after: sim.after.topWeight },
+    ...(inSector ? [{ name: `${sector} companies`, ...inSector }] : []),
+    ...[...new Set(['USD', 'EUR', ...Object.keys(sim.currencies.after)])].map((code) => ({ name: `Traded in ${code}`, before: sim.currencies.before[code] ?? 0, after: sim.currencies.after[code] ?? 0 })),
+  ];
   const lines: [string, string, string][] = [
     ['Risk score, 0 to 100', score(sim.before.score), score(sim.after.score)],
-    [`${symbol} in your portfolio`, share(sim.before.weight), share(sim.after.weight)],
-    [sim.before.topTicker === sim.after.topTicker ? `Largest holding, ${sim.after.topTicker}` : 'Largest holding', share(sim.before.topWeight), share(sim.after.topWeight)],
-    ...(inSector ? [[`${sector} companies`, share(inSector.before), share(inSector.after)] as [string, string, string]] : []),
-    ...[...new Set(['USD', 'EUR', ...Object.keys(sim.currencies.after)])].map((code): [string, string, string] => [`Traded in ${code}`, share(sim.currencies.before[code] ?? 0), share(sim.currencies.after[code] ?? 0)]),
+    ...[weight, ...rest].map((l): [string, string, string] => [l.name, share(l.before), share(l.after)]),
   ];
+  const method = (
+    <>
+      Worked out in your browser: no amount, quantity or weight is sent. A lower score is less risk. The past swings of {symbol} are not in it.
+      {inSector && ' Funds are not looked through for the sector.'}
+      {!fund && !inSector && ' Its sector is not known, so the sector share is left out.'}
+      {inSector && unknown.length > 0 && ` No sector is known for ${unknown.join(', ')}.`}
+    </>
+  );
+  const unpriced = sim.unpriced.length > 0 && ` ${sim.unpriced.join(', ')} left out: no live price.`;
   return (
     <>
       <Section title="Your portfolio fit" note="An example, not advice">
         <p>If you bought {format(amount)} of {symbol}, {EXAMPLE_PCT}% of what you hold today:</p>
-        <table className="dd-table">
-          <thead><tr><th scope="col"><span className="sr">Figure</span></th><th scope="col">Now</th><th scope="col">After</th></tr></thead>
-          <tbody>{lines.map(([name, before, after]) => <tr key={name}><th scope="row">{name}</th><td>{before}</td><td>{after}</td></tr>)}</tbody>
-        </table>
-        <p className="st-note">
-          Worked out in your browser: no amount, quantity or weight is sent. A lower score is less risk. The past swings of {symbol} are not in it.
-          {inSector && ' Funds are not looked through for the sector.'}
-          {!fund && !inSector && ' Its sector is not known, so the sector share is left out.'}
-          {inSector && unknown.length > 0 && ` No sector is known for ${unknown.join(', ')}.`}
-          {sim.unpriced.length > 0 && ` ${sim.unpriced.join(', ')} left out: no live price.`}
-        </p>
+        {phone ? (
+          <>
+            <FitFigures symbol={symbol} score={[score(sim.before.score), score(sim.after.score)]} weight={weight} lines={rest} />
+            {unpriced && <p className="st-note">{unpriced}</p>}
+            <More summary="How this is calculated"><p className="st-note">{method}</p></More>
+          </>
+        ) : (
+          <>
+            <table className="dd-table">
+              <thead><tr><th scope="col"><span className="sr">Figure</span></th><th scope="col">Now</th><th scope="col">After</th></tr></thead>
+              <tbody>{lines.map(([name, before, after]) => <tr key={name}><th scope="row">{name}</th><td>{before}</td><td>{after}</td></tr>)}</tbody>
+            </table>
+            <p className="st-note">{method}{unpriced}</p>
+          </>
+        )}
       </Section>
       {data.kind === 'fund' && <OverlapSection data={data} owned={owned} />}
     </>

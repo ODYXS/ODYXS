@@ -1,7 +1,10 @@
 // The "ETF look-through" view of the Composition card. Loaded the first time it is chosen, with the fund table. Percentages only: no amount is
-// shown, and only tickers go to the server (names, sectors, head offices).
+// shown, and only tickers go to the server (names, sectors, head offices). On phones the method, the fund sources and the currency note fold
+// into "How this is calculated"; what is missing stays in sight.
 import { useMemo } from 'react';
 import { FUNDS } from '../../../functions/_lib/funds';
+import { Icon } from '../../components/icons';
+import { usePhone } from '../../components/usePhone';
 import '../../theme/lookthrough.css';
 import { useCompanyInfo } from './data/useNames';
 import { fullDate } from './evolutionMath';
@@ -31,11 +34,25 @@ const List = ({ title, rows }: { title: string; rows: (Slice & { note?: string }
   );
 };
 
-export default function LookThrough({ holdings, kinds }: { holdings: Holding[]; kinds: Record<string, Kind> }) {
+// currencyNote: phones only, the card's "other currencies are converted" line, to sit with the method
+export default function LookThrough({ holdings, kinds, currencyNote }: { holdings: Holding[]; kinds: Record<string, Kind>; currencyNote?: string }) {
+  const phone = usePhone();
   const { names, sectors, countries, pending } = useCompanyInfo(holdings.map((h) => h.ticker));
   const data = useMemo(() => lookInside({ holdings, kinds, funds: FUNDS, names, sectors, countries }), [holdings, kinds, names, sectors, countries]);
   if (holdings.length === 0) return <p className="dash-empty-line">No live prices yet</p>;
   const companies = data.companies.map((c) => ({ name: c.name, pct: c.pct, note: c.direct > 0 && c.inFunds > 0 ? `${pct(c.direct)} direct, ${pct(c.inFunds)} in funds` : c.inFunds > 0 ? 'in funds' : 'direct' }));
+  const method = (
+    <>
+      Companies are known for {pct(data.named)} of it: a fund counts only its ten largest holdings, so a company can weigh more than shown. Alphabet's A and C shares are one line.
+      {' '}Geography is where a company has its head office (a euro-area listing counts as Europe when that is not known); for an index fund, the US share of its index.
+      {data.looked.includes('QQQ') && ' Invesco classifies sectors by ICB, a little wider for technology.'}
+    </>
+  );
+  const sources = data.looked.length > 0 && (
+    <p className="dash-note-sm">
+      Fund data: {data.looked.map((t) => `${t}, ${FUNDS[t].issuer}, ${FUNDS[t].ofIndex ? 'index weights of' : 'holdings of'} ${fullDate(FUNDS[t].holdings.asOf)}${FUNDS[t].sectors ? '' : ' (no sectors published)'}`).join('; ')}. Informational, not advice.
+    </p>
+  );
   return (
     <>
       {pending.size > 0 && <p className="dash-note-sm" role="status">Loading names and sectors...</p>}
@@ -44,18 +61,28 @@ export default function LookThrough({ holdings, kinds }: { holdings: Holding[]; 
         <List title="Sectors" rows={data.sectors} />
         <List title="Geography" rows={data.regions} />
       </div>
-      <p className="dash-note-sm">
-        Percent of your priced holdings. Companies are known for {pct(data.named)} of it: a fund counts only its ten largest holdings, so a company can weigh more than shown. Alphabet's A and C shares are one line.
-        {' '}Geography is where a company has its head office (a euro-area listing counts as Europe when that is not known); for an index fund, the US share of its index.
-        {data.looked.includes('QQQ') && ' Invesco classifies sectors by ICB, a little wider for technology.'}
-      </p>
-      {data.unknown.length > 0 && <p className="dash-note-sm">Not looked through, no fund data: {data.unknown.join(', ')} ({pct(data.unknownPct)} of your holdings).</p>}
-      {data.looked.length > 0 && (
-        <p className="dash-note-sm">
-          Fund data: {data.looked.map((t) => `${t}, ${FUNDS[t].issuer}, ${FUNDS[t].ofIndex ? 'index weights of' : 'holdings of'} ${fullDate(FUNDS[t].holdings.asOf)}${FUNDS[t].sectors ? '' : ' (no sectors published)'}`).join('; ')}. Informational, not advice.
-        </p>
+      {phone ? (
+        <>
+          <p className="dash-note-sm">Percent of your priced holdings.</p>
+          {data.unknown.length > 0 && <p className="dash-note-sm">Not looked through, no fund data: {data.unknown.join(', ')} ({pct(data.unknownPct)}).</p>}
+          {data.looked.length === 0 && <p className="dash-note-sm">No fund data: showing your own companies.</p>}
+          <details className="lt-notes">
+            <summary>How this is calculated<Icon name="chevronRight" className="lt-chevron" /></summary>
+            <div className="lt-notes-body">
+              <p className="dash-note-sm">{method}</p>
+              {currencyNote && <p className="dash-note-sm">{currencyNote}</p>}
+              {sources}
+            </div>
+          </details>
+        </>
+      ) : (
+        <>
+          <p className="dash-note-sm">Percent of your priced holdings. {method}</p>
+          {data.unknown.length > 0 && <p className="dash-note-sm">Not looked through, no fund data: {data.unknown.join(', ')} ({pct(data.unknownPct)} of your holdings).</p>}
+          {sources}
+          {data.looked.length === 0 && <p className="dash-note-sm">No fund with data is held, so this shows your own companies.</p>}
+        </>
       )}
-      {data.looked.length === 0 && <p className="dash-note-sm">No fund with data is held, so this shows your own companies.</p>}
     </>
   );
 }

@@ -18,7 +18,8 @@ import { MoneyField } from './MoneyField';
 
 type Errors = { ticker?: string; amount?: string };
 
-export const AddIdea = ({ monthly, onDone }: { monthly: number; onDone: (added: string | null) => void }) => {
+// autoFocus: the inline form, opened by its own button. In a dialog, Dialog.tsx places the focus (data-autofocus).
+export const AddIdea = ({ monthly, autoFocus, onDone }: { monthly: number; autoFocus?: boolean; onDone: (added: string | null) => void }) => {
   const { buyNext } = usePortfolio();
   const { currency } = useCurrency();
   const [ticker, setTicker] = useState('');
@@ -73,7 +74,7 @@ export const AddIdea = ({ monthly, onDone }: { monthly: number; onDone: (added: 
       <div className="dash-form-row">
         <div className={`dash-field${errors.ticker ? ' err' : ''}`}>
           <label htmlFor="bn-ticker">Ticker</label>
-          <TickerCombobox id="bn-ticker" autoFocus value={ticker} readOnly={busy !== null} maxLength={SEARCH_MAX} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="Ticker or company name"
+          <TickerCombobox id="bn-ticker" data-autofocus autoFocus={autoFocus} value={ticker} readOnly={busy !== null} maxLength={SEARCH_MAX} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="Ticker or company name"
             aria-invalid={errors.ticker ? true : undefined} aria-describedby={[errors.ticker && 'bn-ticker-err', 'bn-ticker-hint'].filter(Boolean).join(' ')} onChange={(v) => { setTicker(v); setErrors({}); }} onPick={pick} onOpenChange={setListOpen} onBlur={onBlur} />
           <p id="bn-ticker-hint" className={`dash-hint${bad ? ' bad' : ''}`} role="status">{busy === 'check' ? <><Spin />Checking the market</> : hint}</p>
           {errors.ticker && <p id="bn-ticker-err" className="dash-err" role="alert">{errors.ticker}</p>}

@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Pill } from '../../components/Pill';
+import '../../theme/focus.css';
+import { shouldAutoFocusInput } from '../dashboard/autoFocus';
 import { CODE_INCOMPLETE, EMAIL_LOGIN, EMAIL_MAX, MESSAGES, isCode, normalizeEmail } from './authErrors';
 import type { AuthResult } from './authErrors';
 import { OtpInput } from './OtpInput';
@@ -86,11 +88,13 @@ export const LoginBlock = ({ actions, configured = true, autoFocus = false, bare
     if (dir && reduced()) stepEl.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: parseFloat(getComputedStyle(stepEl.current).getPropertyValue('--dur-2')) * 1000 || 400 });
   }, [step, dir]);
 
-  // after a step change or a failed attempt the keyboard goes to the field that needs it (never on the first render)
+  // after a step change or a failed attempt the keyboard goes to the field that needs it (never on the first render). On a touch screen a step
+  // change alone puts the focus on the card, so no keyboard comes up by itself
   useEffect(() => {
     if (focusKey === 0 || !card.current) return;
     const target = step === 'code' ? '.otp-slot input' : step === 'choose' ? 'input[type="email"]' : null;
-    if (target) card.current.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+    const field = target ? card.current.querySelector<HTMLElement>(target) : null;
+    if (field) (problem || shouldAutoFocusInput() ? field : card.current).focus({ preventScroll: true });
   }, [step, focusKey]);
 
   const refocus = () => setFocusKey((k) => k + 1);
@@ -275,7 +279,7 @@ export const LoginBlock = ({ actions, configured = true, autoFocus = false, bare
   }
 
   return (
-    <section ref={card} className={bare ? 'auth-card bare' : 'glass-card lg auth-card'} aria-labelledby={bare && step === 'choose' ? undefined : titleId} aria-busy={busy !== null || undefined}>
+    <section ref={card} tabIndex={-1} className={bare ? 'auth-card bare' : 'glass-card lg auth-card'} aria-labelledby={bare && step === 'choose' ? undefined : titleId} aria-busy={busy !== null || undefined}>
       <p className="sr" role="status" aria-live="polite">{say}</p>
       <div key={step} ref={stepEl} className="auth-step" data-dir={dir ?? undefined}>{body}</div>
     </section>

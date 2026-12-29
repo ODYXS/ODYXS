@@ -51,7 +51,7 @@ describe('future growth switch', () => {
 
   it('is on by default, with the plan on the chart', () => {
     const html = render();
-    expect(html).toMatch(/aria-pressed="true"[^>]*><svg[^]*?<\/svg>Future growth/);
+    expect(html).toMatch(/aria-pressed="true"[^>]*><svg[^]*?<\/svg><span>Future growth<\/span>/);
     for (const text of PLAN) expect(html).toContain(text);
     expect(dates(html).length).toBeGreaterThan(points.length);
   });
@@ -59,7 +59,7 @@ describe('future growth switch', () => {
   it('off shows actual history only, and on brings everything back', () => {
     savePref('showFutureGrowth', false);
     const off = render();
-    expect(off).toMatch(/aria-pressed="false"[^>]*><svg[^]*?<\/svg>Future growth/);
+    expect(off).toMatch(/aria-pressed="false"[^>]*><svg[^]*?<\/svg><span>Future growth<\/span>/);
     for (const text of PLAN) expect(off).not.toContain(text);
     expect(off).toContain('Portfolio value');
     expect(off).toContain('Total invested');

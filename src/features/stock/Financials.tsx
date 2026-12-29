@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Icon } from '../../components/icons';
 import { Pill } from '../../components/Pill';
+import { usePhone } from '../../components/usePhone';
 import type { CompanyFinancials, EpsSurprise, FinancialPeriod, FundDetails, FundWeights, Multiple } from '../../lib/apiTypes';
 import '../../theme/financials.css';
 import { publicPrice } from '../dashboard/dashboardMath';
@@ -11,11 +12,11 @@ import { fullDate } from '../dashboard/evolutionMath';
 import { RadioGroup } from '../dashboard/RadioGroup';
 import { SignedPct } from '../dashboard/Signed';
 import { LISTINGS } from './fitMath';
+import { BarList, Facts, Missing, NA } from './parts';
 import { compactMoney } from './stockMath';
 import { useFinancials } from './useFinancials';
 import { stockOpener, useStockSheet } from './useStockSheet';
 
-const NA = <span className="fin-na">n/a</span>;
 const percent = (n: number, digits = 1, most = digits) => `${n.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: most })}%`;
 const plain = (n: number, digits = 2) => n.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const any = (values: (number | null)[]) => values.some((v) => v !== null);
@@ -30,19 +31,6 @@ const Section = ({ title, note, children }: { title: string; note?: ReactNode; c
     <div className="st-sec-h"><h3>{title}</h3>{note && <span className="st-sub">{note}</span>}</div>
     {children}
   </section>
-);
-
-// name, a bar, the figure: the bar repeats the figure, so it is hidden from screen readers. max: the value of a full bar.
-const Bars = ({ rows, max }: { rows: readonly (readonly [name: string, pct: number | null])[]; max: number }) => (
-  <dl className="fin-bars">
-    {rows.map(([name, pct]) => (
-      <div key={name}>
-        <dt>{name}</dt>
-        <dd className="fin-track" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.max(0, ((pct ?? 0) / max) * 100))}%` }} /></dd>
-        <dd>{pct === null ? NA : percent(pct, max === 100 ? 1 : 2)}</dd>
-      </div>
-    ))}
-  </dl>
 );
 
 // One column per period, around a zero line when some are losses. The figures are written out, so the columns are decoration.
@@ -78,7 +66,7 @@ const Trend = ({ data }: { data: CompanyFinancials }) => {
   const eps = any(periods.map((p) => p.eps));
   return (
     <Section title="Revenue and earnings" note={both ? undefined : shown === 'years' ? 'By year' : 'By quarter'}>
-      {both && <RadioGroup label="Period" value={picked} options={[{ value: 'quarters', label: 'Quarterly' }, { value: 'years', label: 'Annual' }]} onChange={setPicked} />}
+      {both && <RadioGroup className="fin-period" label="Period" value={picked} options={[{ value: 'quarters', label: 'Quarterly' }, { value: 'years', label: 'Annual' }]} onChange={setPicked} />}
       <Columns title="Revenue" growth={last.revenueGrowth} periods={periods} value={(p) => p.revenue} text={money} />
       {eps
         ? <Columns title="Earnings per share" growth={last.epsGrowth} periods={periods} value={(p) => p.eps} text={(n) => publicPrice(n, currency)} />
@@ -94,7 +82,66 @@ const Trend = ({ data }: { data: CompanyFinancials }) => {
 const VERDICT = { Beat: 'gain', Miss: 'loss', 'In line': 'flat' } as const;
 const verdict = (s: EpsSurprise): keyof typeof VERDICT => (s.actual > s.estimate ? 'Beat' : s.actual < s.estimate ? 'Miss' : 'In line');
 
-const Company = ({ data }: { data: CompanyFinancials }) => {
+// Phones: the two P/E figures lead, the other multiples sit in two columns, and what no source gives is one line.
+const ValuationPhone = ({ multiples: m }: { multiples: CompanyFinancials['multiples'] }) => {
+  const names = { pe: 'P/E (12 mo)', forwardPe: 'Forward P/E', ps: 'Price / sales', pb: 'Price / book', evEbitda: 'EV / EBITDA', peg: 'PEG' } as const;
+  const keys = Object.keys(names) as (keyof typeof names)[];
+  const figure = (value: number) => plain(value, value < 10 ? 2 : 1);
+  const rows = (list: typeof keys) => list.flatMap((k) => {
+    const { value, asOf } = m[k];
+    return value === null ? [] : [{ name: names[k], value: figure(value), caption: asOf && `at ${fullDate(asOf)}` }];
+  });
+  const head = rows(keys.slice(0, 2));
+  const rest = rows(keys.slice(2));
+  const { pe, forwardPe } = m;
+  return (
+    <>
+      {head.length > 0 && <Facts kind="tiles" rows={head} />}
+      {pe.value !== null && forwardPe.value !== null && <p className="st-note">Forward P/E is {figure(forwardPe.value)}, against {figure(pe.value)} over the last 12 months.</p>}
+      {rest.length > 0 && <Facts kind="two" rows={rest} />}
+      <Missing names={keys.filter((k) => m[k].value === null).map((k) => names[k])} />
+    </>
+  );
+};
+
+// Phones: margins and returns each on their own scale.
+const ProfitPhone = ({ returns: r }: { returns: CompanyFinancials['returns'] }) => (
+  <>
+    {r.gross !== null && r.gross > 0 && r.operating !== null && <p className="fin-take">Keeps {percent(r.gross)} of revenue after direct costs, {r.operating < 0 ? 'but' : 'and'} operating margin is {percent(r.operating)}.</p>}
+    <h4 className="fin-group">Margins</h4>
+    <BarList stack full={100} text={percent} rows={[['Gross margin', r.gross], ['Operating margin', r.operating], ['Net margin', r.net]]} />
+    <h4 className="fin-group">Returns</h4>
+    <BarList stack full={100} text={percent} rows={[['Return on equity', r.roe], ['Return on assets', r.roa]]} />
+  </>
+);
+
+// Phones: cash against debt first, then cash generation, safety and dividends.
+const BalancePhone = ({ data, money }: { data: CompanyFinancials; money: (n: number | null) => ReactNode }) => {
+  const b = data.balance;
+  const net = b.cash === null || b.debt === null ? null : b.cash - b.debt;
+  const fcf = b.freeCashFlow;
+  const dividends = [data.dividendYield !== null && `${percent(data.dividendYield, 2)} yield`, data.payoutRatio !== null && `${percent(data.payoutRatio)} payout`].filter(Boolean);
+  return (
+    <>
+      {net === null ? <Facts rows={[{ name: 'Total cash', value: money(b.cash) }, { name: 'Total debt', value: money(b.debt) }]} /> : (
+        <>
+          <p className="fin-lead"><b className={net < 0 ? 'loss' : 'gain'}>{net < 0 ? 'Net debt' : 'Net cash'} {money(Math.abs(net))}</b><span className="st-sub">Cash minus debt</span></p>
+          <BarList stack text={(n) => compactMoney(n, data.currency ?? '')} rows={[['Total cash', b.cash], ['Total debt', b.debt]]} />
+        </>
+      )}
+      <h4 className="fin-group">Cash generation</h4>
+      <Facts rows={[{ name: 'Free cash flow', caption: fcf !== null && data.yearEnd && `12 months to ${fullDate(data.yearEnd)}`, value: fcf === null ? NA : <span className={fcf < 0 ? 'loss' : 'gain'}>{fcf > 0 && '+'}{money(fcf)}</span> }]} />
+      <h4 className="fin-group">Financial safety</h4>
+      <Facts rows={[
+        { name: 'Debt / equity', caption: 'Debt for each unit of equity', value: b.debtToEquity === null ? NA : plain(b.debtToEquity) },
+        { name: 'Current ratio', caption: 'Short-term assets / short-term debts', value: b.currentRatio === null ? NA : plain(b.currentRatio) },
+      ]} />
+      {dividends.length > 0 && <p className="fin-take">Dividends, last 12 months: {dividends.join(' · ')}</p>}
+    </>
+  );
+};
+
+const Company = ({ data, phone }: { data: CompanyFinancials; phone: boolean }) => {
   const { multiples: m, returns: r, balance: b, analysts } = data;
   const times = (name: string, { value, asOf }: Multiple) => <Figure name={name} sub={asOf && `at ${fullDate(asOf)}`}>{value === null ? NA : plain(value, value < 10 ? 2 : 1)}</Figure>;
   const money = (n: number | null) => (n === null ? NA : compactMoney(n, data.currency ?? ''));
@@ -108,15 +155,17 @@ const Company = ({ data }: { data: CompanyFinancials }) => {
     <>
       {valued && (
         <Section title="Valuation" note={Object.values(m).some((x) => x.value !== null && !x.asOf) && `At the price of ${fullDate(data.asOf.slice(0, 10))}`}>
-          <dl className="fin-grid">
-            {times('P/E, last 12 months', m.pe)}{times('Forward P/E', m.forwardPe)}{times('PEG', m.peg)}
-            {times('Price / sales', m.ps)}{times('Price / book', m.pb)}{times('EV / EBITDA', m.evEbitda)}
-          </dl>
+          {phone ? <ValuationPhone multiples={m} /> : (
+            <dl className="fin-grid">
+              {times('P/E, last 12 months', m.pe)}{times('Forward P/E', m.forwardPe)}{times('PEG', m.peg)}
+              {times('Price / sales', m.ps)}{times('Price / book', m.pb)}{times('EV / EBITDA', m.evEbitda)}
+            </dl>
+          )}
         </Section>
       )}
       {earns && (
         <Section title="Profitability" note={data.yearEnd && `12 months to ${fullDate(data.yearEnd)}`}>
-          <Bars max={100} rows={[['Gross margin', r.gross], ['Operating margin', r.operating], ['Net margin', r.net], ['Return on equity', r.roe], ['Return on assets', r.roa]]} />
+          {phone ? <ProfitPhone returns={r} /> : <BarList full={100} text={percent} rows={[['Gross margin', r.gross], ['Operating margin', r.operating], ['Net margin', r.net], ['Return on equity', r.roe], ['Return on assets', r.roa]]} />}
         </Section>
       )}
       <Trend data={data} />
@@ -135,16 +184,18 @@ const Company = ({ data }: { data: CompanyFinancials }) => {
       )}
       {sheet && (
         <Section title="Balance sheet and cash" note={b.asOf && `At ${fullDate(b.asOf)}`}>
-          <dl className="fin-grid fin-bal">
-            <Figure name="Total cash">{money(b.cash)}</Figure>
-            <Figure name="Total debt">{money(b.debt)}</Figure>
-            <Figure name={net !== null && net < 0 ? 'Net debt' : 'Net cash'}>{net === null ? NA : <span className={`fin-tag ${net < 0 ? 'loss' : 'gain'}`}>{money(Math.abs(net))}</span>}</Figure>
-            <Figure name="Free cash flow" sub={b.freeCashFlow !== null && data.yearEnd && `12 months to ${fullDate(data.yearEnd)}`}>{money(b.freeCashFlow)}</Figure>
-            <Figure name="Debt / equity">{b.debtToEquity === null ? NA : plain(b.debtToEquity)}</Figure>
-            <Figure name="Current ratio">{b.currentRatio === null ? NA : plain(b.currentRatio)}</Figure>
-            <Figure name="Dividend yield" sub={data.dividendYield !== null && 'last 12 months'}>{data.dividendYield === null ? NA : percent(data.dividendYield, 2)}</Figure>
-            <Figure name="Payout ratio" sub={data.payoutRatio !== null && 'of net income'}>{data.payoutRatio === null ? NA : percent(data.payoutRatio)}</Figure>
-          </dl>
+          {phone ? <BalancePhone data={data} money={money} /> : (
+            <dl className="fin-grid fin-bal">
+              <Figure name="Total cash">{money(b.cash)}</Figure>
+              <Figure name="Total debt">{money(b.debt)}</Figure>
+              <Figure name={net !== null && net < 0 ? 'Net debt' : 'Net cash'}>{net === null ? NA : <span className={`fin-tag ${net < 0 ? 'loss' : 'gain'}`}>{money(Math.abs(net))}</span>}</Figure>
+              <Figure name="Free cash flow" sub={b.freeCashFlow !== null && data.yearEnd && `12 months to ${fullDate(data.yearEnd)}`}>{money(b.freeCashFlow)}</Figure>
+              <Figure name="Debt / equity">{b.debtToEquity === null ? NA : plain(b.debtToEquity)}</Figure>
+              <Figure name="Current ratio">{b.currentRatio === null ? NA : plain(b.currentRatio)}</Figure>
+              <Figure name="Dividend yield" sub={data.dividendYield !== null && 'last 12 months'}>{data.dividendYield === null ? NA : percent(data.dividendYield, 2)}</Figure>
+              <Figure name="Payout ratio" sub={data.payoutRatio !== null && 'of net income'}>{data.payoutRatio === null ? NA : percent(data.payoutRatio)}</Figure>
+            </dl>
+          )}
         </Section>
       )}
       {analysts && (
@@ -163,7 +214,7 @@ const Company = ({ data }: { data: CompanyFinancials }) => {
 
 const Weights = ({ title, weights, about }: { title: string; weights: FundWeights; about: string }) => (
   <Section title={title} note={`${about}${fullDate(weights.asOf)}`}>
-    <Bars rows={weights.rows} max={Math.max(...weights.rows.map(([, pct]) => pct))} />
+    <BarList rows={weights.rows} text={(n) => percent(n, 2)} />
   </Section>
 );
 
@@ -219,12 +270,13 @@ const Fund = ({ data, onOpen }: { data: FundDetails; onOpen?: (ticker: string) =
   );
 };
 
-export const FinancialsView = ({ data, onOpen }: { data: CompanyFinancials | FundDetails; onOpen?: (ticker: string) => void }) => (data.kind === 'fund' ? <Fund data={data} onOpen={onOpen} /> : <Company data={data} />);
+export const FinancialsView = ({ data, onOpen, phone = false }: { data: CompanyFinancials | FundDetails; onOpen?: (ticker: string) => void; phone?: boolean }) => (data.kind === 'fund' ? <Fund data={data} onOpen={onOpen} /> : <Company data={data} phone={phone} />);
 
 export const Financials = ({ ticker }: { ticker: string }) => {
   const { data, failed, retry } = useFinancials(ticker);
   const { open } = useStockSheet();
-  if (data) return <FinancialsView data={data} onOpen={(next) => open(next, stockOpener(), { from: ticker })} />;
+  const phone = usePhone();
+  if (data) return <FinancialsView data={data} phone={phone} onOpen={(next) => open(next, stockOpener(), { from: ticker })} />;
   if (failed) return <div className="st-empty fin-none"><p role="alert">These figures could not be loaded.</p><Pill size="compact" onClick={retry}>Try again</Pill></div>;
   return <div className="fin-skel" role="status" aria-label="Loading the figures">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} className="dash-bone" aria-hidden="true" />)}</div>;
 };

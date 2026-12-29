@@ -15,3 +15,16 @@
 .lt-col li>i{grid-column:1/-1;height:6px;border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 12%,transparent);overflow:hidden}
 .lt-col li>i>i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
 .lt-rest{color:var(--muted)}
+
+/* phones: the method folded away; the body fades in, its height does not animate */
+.lt-notes{border-top:var(--bw) solid var(--hair);padding-top:var(--sp-1);color:var(--muted);font-size:.82rem;line-height:1.45}
+.lt-notes>summary{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);min-height:34px;cursor:pointer;list-style:none}
+.lt-notes>summary::-webkit-details-marker{display:none}
+.lt-notes[open] .lt-chevron{transform:rotate(90deg)}
+.lt-notes-body{display:grid;gap:var(--sp-2);padding:var(--sp-1) 0 2px}
+.lt-notes-body>*{margin:0}
+@media (prefers-reduced-motion:no-preference){
+  .lt-chevron{transition:transform var(--dur-1) var(--ease)}
+  .lt-notes[open] .lt-notes-body{animation:lt-fade var(--dur-2) var(--ease)}
+}
+@keyframes lt-fade{from{opacity:0}}

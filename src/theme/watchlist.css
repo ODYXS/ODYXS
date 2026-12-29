@@ -12,6 +12,10 @@ html.st-lock body{position:fixed;inset-inline:0}
 .dash-whatif{margin:0;text-wrap:balance;padding-left:var(--sp-3);font-size:.9rem;line-height:1.45;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .dash-whatif-auto{color:var(--muted);font-weight:var(--w-regular)}
 
+/* the two periods side by side in a row, said once; below 375px there are no curves to explain */
+.wl-cap{margin:0;text-align:right}
+@media (max-width:374.98px){.wl-cap{display:none}}
+
 .wl{margin:0 calc(var(--sp-2) * -1);padding:0;list-style:none;display:grid;grid-template-columns:minmax(0,1fr) 76px auto var(--ic-md)}   /* the rows share these columns */
 .wl-row{position:relative;display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;column-gap:var(--sp-4);min-height:56px;padding:var(--sp-2);border-top:var(--bw) solid var(--hair);font-variant-numeric:tabular-nums}
 .wl-row:first-child{border-top:0}

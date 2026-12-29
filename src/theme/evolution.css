@@ -6,6 +6,16 @@
 html.rh .evo-title .evo-future{flex:none;gap:var(--sp-1);white-space:nowrap}
 html.rh .evo-title .evo-future[aria-pressed="false"]{color:var(--muted)}
 @media (max-width:480px){html.rh .evo-title .evo-future{--pill-gx:var(--sp-2);font-size:.82rem}}
+/* phones: the title row and the time range both run the card's width, so their edges line up; with large text the switch wraps under the title */
+@media (max-width:767.98px){
+  .evo .evo-top{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%}
+  .evo .evo-title{flex-wrap:wrap;justify-content:space-between;width:100%;column-gap:6px}   /* 6px and 8px sides: one line at 360 */
+  .evo .evo-title h2{min-width:0;line-height:1.2}
+  html.rh .evo .evo-title .evo-future{margin-left:auto;min-height:34px;padding:4px var(--sp-2);gap:6px}
+  .evo .evo-future>svg{flex:0 0 var(--ic-md);width:var(--ic-md);height:var(--ic-md)}
+  .evo .evo-future>span{line-height:1.2}
+  .evo .evo-top .dash-radio{width:100%;max-width:none;box-sizing:border-box;margin:0}
+}
 
 .evo-head{display:grid;gap:var(--sp-1);min-height:calc(var(--sp-6) * 2.25);align-content:start}
 .evo-head>.dash-bone{margin-block:var(--sp-1)}

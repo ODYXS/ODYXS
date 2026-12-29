@@ -8,3 +8,10 @@ html.rh .dash-foot>.dash-cash-chip{margin-inline-start:auto}
 .cash-next b{color:var(--ink);overflow-wrap:anywhere}
 .cash-presets{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
 @media (max-width:699px){html.rh :is(.dash-cash-chip,.dash-add,.cash-presets .pill),html.rh .dash-form .dash-radio button.pill{min-height:44px}}
+/* phones, Positions: neither label shrinks. A cash balance too long for the row moves the chip to its own, and wraps inside it as a last resort */
+@media (max-width:767.98px){
+  html.rh .positions-acts{flex:1 0 100%;gap:var(--sp-2);width:100%;align-items:stretch}
+  html.rh .positions-acts>.pill{flex:0 0 auto;box-sizing:border-box;min-width:0;max-width:100%;min-height:36px;padding:4px 10px;gap:5px;font-size:.82rem}
+  html.rh .positions-acts>.dash-cash-chip{flex:1 0 auto;justify-content:center;white-space:normal}
+  .positions-acts .dash-cash-chip>span{min-width:0;overflow-wrap:anywhere;text-align:center;font-variant-numeric:tabular-nums}
+}

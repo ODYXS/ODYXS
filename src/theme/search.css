@@ -2,6 +2,7 @@
    the input at its foot, the list above it drawn bottom up, or one answer. A frosted scrim (the Account dialog's) lies under the top bar, so
    the Account button stays one press away. Order: page < scrim < top bar < dock < this bar < dialogs; over the stock sheet both take the
    dialog level. Tokens only. */
+.qj-panel:focus:not(:focus-visible){outline:none}   /* touch screens: the sheet holds the focus, not the input */
 .qj-scrim{position:fixed;inset:0;z-index:var(--z-shell);background:color-mix(in oklab,var(--room) 55%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 /* --qj-bottom: level with the corner buttons. As tall as its content, up to --qj-tall and never over the top bar */
 .qj-panel{--qj-tall:640px;--qj-bottom:calc(var(--dock-gap,var(--sp-4)) + env(safe-area-inset-bottom));position:fixed;left:0;right:0;bottom:var(--qj-bottom);z-index:var(--z-tray);display:flex;flex-direction:column;gap:var(--sp-2);

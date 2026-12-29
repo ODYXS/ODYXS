@@ -8,7 +8,7 @@ import { isPhone } from '../../components/usePhone';
 import '../../theme/stock.css';
 import { positionDialogOpen } from '../dashboard/usePositionDialog';
 
-const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled),[tabindex="0"]';
+const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled),summary,[tabindex="0"]';
 const CLOSE_AT = 0.25; // dragged past this share of its height the sheet closes
 const FLICK = 0.5; // or let go while moving down faster than this (px per ms)
 

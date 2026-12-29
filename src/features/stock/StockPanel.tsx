@@ -3,8 +3,10 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Icon } from '../../components/icons';
 import { LiquidTabs } from '../../components/LiquidTabs';
 import { Pill } from '../../components/Pill';
+import { usePhone } from '../../components/usePhone';
 import { formatPct } from '../../lib/currency';
 import type { StockDetail } from '../../lib/apiTypes';
 import { regionOfTicker } from '../../lib/portfolio';
@@ -81,6 +83,7 @@ type StockTab = 'overview' | 'more' | 'deep';
 const Body = ({ ticker }: { ticker: string }) => {
   const { signedIn, watchlist, buyNext, quotes, extras8 } = usePortfolio();
   useLivePrices();
+  const phone = usePhone();
   const { convert, currency } = useCurrency();
   const { status, detail, retry } = useStockDetail(ticker);
   const [range, setRange] = useState<StockRange>(() => readPrefs().stockRange ?? '1d');
@@ -158,12 +161,12 @@ const Body = ({ ticker }: { ticker: string }) => {
           </p>
         ) : <p className="st-price" role="status" aria-label="Loading the price"><i className="dash-bone dash-bone-lg" aria-hidden="true" /></p>}
         <div className="st-actions">
-          <Pill variant="primary" size="compact" aria-haspopup="dialog" onClick={(e) => (signedIn ? positionDialog.open({ ticker, kind: quote?.type, opener: e.currentTarget as HTMLElement }) : setPrompt(true))}>+ Add position</Pill>
+          <Pill variant="primary" size="compact" aria-haspopup="dialog" aria-label={phone ? 'Add position' : undefined} onClick={(e) => (signedIn ? positionDialog.open({ ticker, kind: quote?.type, opener: e.currentTarget as HTMLElement }) : setPrompt(true))}>{phone ? <><Icon name="plus" />Add</> : '+ Add position'}</Pill>
           <Pill size="compact" aria-pressed={!!item} disabled={busy || (signedIn && watchlist.status === 'loading')} title={item ? 'Remove from your watchlist' : undefined} onClick={() => void watch()}>
             {item ? 'Watching' : 'Watch'}
           </Pill>
-          <Pill size="compact" aria-pressed={!!queued} disabled={busy || (signedIn && buyNext.status === 'loading')} title={queued ? 'Remove from Buy Next' : undefined} onClick={() => void queue()}>
-            {queued ? 'In Buy Next' : 'Queue Buy Next'}
+          <Pill size="compact" aria-pressed={!!queued} disabled={busy || (signedIn && buyNext.status === 'loading')} title={queued ? 'Remove from Buy Next' : undefined} aria-label={phone && !queued ? 'Queue Buy Next' : undefined} onClick={() => void queue()}>
+            {queued ? 'In Buy Next' : phone ? 'Buy Next' : 'Queue Buy Next'}
           </Pill>
         </div>
         <p className={`st-said${said?.bad ? ' bad' : ''}`} role="status">

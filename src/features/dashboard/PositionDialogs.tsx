@@ -8,10 +8,12 @@
 // once migration 0008 has run. When adding, one live line above Save says what the purchase would change (WhatIfLine.tsx).
 // Adding also offers "Import CSV or paste" (portfolio-io/ImportDialog.tsx) and a screenshot read by an AI (ScreenshotPanel.tsx): one position found
 // fills this form, uncertain fields marked "Check"; several open a checklist (ScreenshotRows.tsx). Nothing is saved without the button.
+// Phones: the import link is under the sheet's header and the price action under the price field ("Use market price").
 // The ticker field suggests matches while typing (TickerCombobox); a picked suggestion leads the preview line with the company name.
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Pill } from '../../components/Pill';
+import { usePhone } from '../../components/usePhone';
 import { MASKED } from '../../lib/currency';
 import { NOTE_MAX, regionOfTicker, validatePosition, validateWatchlistTicker } from '../../lib/portfolio';
 import type { ScreenshotPosition, SearchResult } from '../../lib/apiTypes';
@@ -74,6 +76,7 @@ type PositionDialogProps = {
 export const PositionDialog = ({ position, prefill, opener, extras, onSubmit, onClose }: PositionDialogProps) => {
   const { hidden } = useCurrency();
   const { extras8 } = usePortfolio();
+  const phone = usePhone();
   const [importing, setImporting] = useState(false); // the import dialog takes this one's place
   const [source, setSource] = useState<'manual' | 'screenshot'>('manual');
   const [shot, setShot] = useState<ScreenshotPosition | null>(null); // the one position read from a screenshot, which filled the form
@@ -281,6 +284,9 @@ export const PositionDialog = ({ position, prefill, opener, extras, onSubmit, on
   const tickerError = errors.ticker ?? (missing !== null && missing === ticker.trim().toUpperCase() ? NOT_FOUND_MESSAGE : undefined);
   const { node: hint, bad } = tickerError || listOpen ? { node: null, bad: false } : previewHint(preview, names[ticker.trim().toUpperCase()]);
 
+  const importLink = !position && <button type="button" className="io-link" disabled={pending || checking} onClick={() => setImporting(true)}>Import CSV or paste</button>;
+  const fillButton = <Pill size="compact" className="dash-fill" onClick={() => void fillPrice()} disabled={filling || pending || checking}>{filling ? <><Spin />Looking up</> : phone ? 'Use market price' : 'Fill market price'}</Pill>;
+
   if (importing) return <ImportDialog opener={opener} onClose={onClose} />;
 
   if (several) {
@@ -293,6 +299,7 @@ export const PositionDialog = ({ position, prefill, opener, extras, onSubmit, on
 
   return (
     <Dialog titleId="pos-title" title={position ? `Edit ${position.ticker}` : 'Add position'} opener={opener} busy={pending} onClose={onClose} onEscape={warning !== null ? edit : undefined}>
+      {phone && warning === null && importLink}
       {!position && warning === null && <RadioGroup label="How to add it" value={source} options={SOURCES} onChange={(next) => !pending && !checking && setSource(next)} />}
       {warning !== null ? (
         <div className="dash-warn">
@@ -307,7 +314,7 @@ export const PositionDialog = ({ position, prefill, opener, extras, onSubmit, on
           </div>
         </div>
       ) : source === 'screenshot' ? <ScreenshotPanel onRead={fromScreenshot} /> : (
-        <form className="dash-form" ref={form} noValidate onSubmit={(e) => void submit(e)}>
+        <form className="dash-form pos-form" ref={form} noValidate onSubmit={(e) => void submit(e)}>
           {shot && (
             <p ref={badge} tabIndex={-1} className="shot-badge">
               <b>Auto-filled from screenshot, review before saving.</b>
@@ -315,44 +322,52 @@ export const PositionDialog = ({ position, prefill, opener, extras, onSubmit, on
               {!shot.ticker && ' Edit the name in Ticker to get suggestions, and pick the right one.'}
             </p>
           )}
-          <Field id="pos-ticker" label="Ticker" error={tickerError} check={toCheck(shot, 'ticker', ticker)} hint={hint} hintBad={bad}>
-            <TickerCombobox {...aria('pos-ticker', tickerError, true)} data-autofocus={prefill ? undefined : true} value={ticker} readOnly={pending || checking} maxLength={SEARCH_MAX} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="AAPL, MC.PA or a company name" onChange={changeTicker} onPick={pickSuggestion} onOpenChange={setListOpen} onBlur={onBlur} />
-          </Field>
-          <div className="dash-field">
-            <span className="dash-lab">Market{live && override === null && <span className="dash-whatif-auto"> · {region}, {live.currency}, set from the ticker</span>}</span>
-            <RadioGroup label="Market" value={region} options={MARKETS} describedBy={errors.region ? 'pos-region-err' : undefined} onChange={setOverride} />
-            {errors.region && <p id="pos-region-err" className="dash-err">{errors.region}</p>}
+          <div className="pos-block">
+            <Field id="pos-ticker" label="Ticker" error={tickerError} check={toCheck(shot, 'ticker', ticker)} hint={hint} hintBad={bad}>
+              <TickerCombobox {...aria('pos-ticker', tickerError, true)} data-autofocus={prefill ? undefined : true} value={ticker} readOnly={pending || checking} maxLength={SEARCH_MAX} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="AAPL, MC.PA or a company name" onChange={changeTicker} onPick={pickSuggestion} onOpenChange={setListOpen} onBlur={onBlur} />
+            </Field>
+            <div className="dash-field">
+              <span className="dash-lab">Market{live && override === null && <span className="dash-whatif-auto"> · {region}, {live.currency}, set from the ticker</span>}</span>
+              <RadioGroup label="Market" value={region} options={MARKETS} describedBy={errors.region ? 'pos-region-err' : undefined} onChange={setOverride} />
+              {errors.region && <p id="pos-region-err" className="dash-err">{errors.region}</p>}
+            </div>
           </div>
-          <RadioGroup label="Enter as shares or as an amount" value={mode} options={MODES} onChange={changeMode} />
-          <div className={`dash-form-row${shot?.derived ? ' shot-wide' : ''}${shot?.inferred ? ' shot-dated' : ''}`}>
-            {mode === 'shares' ? (
-              <Field id="pos-qty" label="Quantity" error={errors.quantity} check={toCheck(shot, 'quantity', quantity)}>
-                <input {...aria('pos-qty', errors.quantity)} data-autofocus={prefill ? true : undefined} type="text" inputMode="decimal" {...mask('pos-qty', quantity)} readOnly={pending || checking} autoComplete="off" onChange={(e) => setQuantity(e.target.value)} />
+          <div className="pos-block">
+            <div className="dash-field">
+              {phone && <span className="dash-lab" aria-hidden="true">Enter as</span>}
+              <RadioGroup label="Enter as shares or as an amount" value={mode} options={MODES} onChange={changeMode} />
+            </div>
+            <div className={`dash-form-row${shot?.derived ? ' shot-wide' : ''}${shot?.inferred ? ' shot-dated' : ''}`}>
+              {mode === 'shares' ? (
+                <Field id="pos-qty" label="Quantity" error={errors.quantity} check={toCheck(shot, 'quantity', quantity)}>
+                  <input {...aria('pos-qty', errors.quantity)} data-autofocus={prefill ? true : undefined} type="text" inputMode="decimal" {...mask('pos-qty', quantity)} readOnly={pending || checking} autoComplete="off" onChange={(e) => setQuantity(e.target.value)} />
+                </Field>
+              ) : (
+                <Field id="pos-amount" label={`Amount, ${shownCurrency}`} error={errors.quantity && 'Enter an amount and a buy price above 0.'} check={toCheck(shot, 'amount', amount)}
+                  hint={shares ? `= ${hidden ? MASKED : shares} shares, before fees` : amount && !price ? 'Add the buy price to get the shares.' : null}>
+                  <input {...aria('pos-amount', errors.quantity, true)} type="text" inputMode="decimal" {...mask('pos-amount', amount)} readOnly={pending || checking} autoComplete="off" onChange={(e) => setAmount(e.target.value)} />
+                </Field>
+              )}
+              <Field id="pos-price" label={`Buy price, ${shownCurrency}`} error={errors.buy_price ?? errors.currency} check={toCheck(shot, 'price', price)} hint={clashing ?? filled ?? estimateNote(shot, price, hidden)} hintBad={clashing !== null || filled === NO_PRICE}>
+                <input {...aria('pos-price', errors.buy_price ?? errors.currency, true)} data-autofocus={prefill?.amount ? true : undefined} type="text" inputMode="decimal" {...mask('pos-price', price)} readOnly={pending || checking} autoComplete="off" onChange={(e) => { setFilled(null); setPrice(e.target.value); }} />
+                {phone && fillButton}
               </Field>
-            ) : (
-              <Field id="pos-amount" label={`Amount, ${shownCurrency}`} error={errors.quantity && 'Enter an amount and a buy price above 0.'} check={toCheck(shot, 'amount', amount)}
-                hint={shares ? `= ${hidden ? MASKED : shares} shares, before fees` : amount && !price ? 'Add the buy price to get the shares.' : null}>
-                <input {...aria('pos-amount', errors.quantity, true)} type="text" inputMode="decimal" {...mask('pos-amount', amount)} readOnly={pending || checking} autoComplete="off" onChange={(e) => setAmount(e.target.value)} />
+              <Field id="pos-date" label="Buy date" error={errors.buy_date} check={toCheck(shot, 'date', date)} hint={shot && dateBy === 'estimate' ? dateNote(shot, hidden) : null}>
+                <input {...aria('pos-date', errors.buy_date, true)} type="date" value={date} max={localToday()} readOnly={pending || checking} onChange={(e) => { setFilled(null); setDate(e.target.value); setDateBy('typed'); }} />
               </Field>
-            )}
-            <Field id="pos-price" label={`Buy price, ${shownCurrency}`} error={errors.buy_price ?? errors.currency} check={toCheck(shot, 'price', price)} hint={clashing ?? filled ?? estimateNote(shot, price, hidden)} hintBad={clashing !== null || filled === NO_PRICE}>
-              <input {...aria('pos-price', errors.buy_price ?? errors.currency, true)} data-autofocus={prefill?.amount ? true : undefined} type="text" inputMode="decimal" {...mask('pos-price', price)} readOnly={pending || checking} autoComplete="off" onChange={(e) => { setFilled(null); setPrice(e.target.value); }} />
-            </Field>
-            <Field id="pos-date" label="Buy date" error={errors.buy_date} check={toCheck(shot, 'date', date)} hint={shot && dateBy === 'estimate' ? dateNote(shot, hidden) : null}>
-              <input {...aria('pos-date', errors.buy_date, true)} type="date" value={date} max={localToday()} readOnly={pending || checking} onChange={(e) => { setFilled(null); setDate(e.target.value); setDateBy('typed'); }} />
-            </Field>
-            <Field id="pos-fees" label={`Fees (optional), ${shownCurrency}`} error={errors.fees} check={toCheck(shot, 'fees', fees)} hint={extras === false ? 'Fees are not available yet.' : null}>
-              <input {...aria('pos-fees', errors.fees, true)} type="text" inputMode="decimal" {...mask('pos-fees', fees)} disabled={extras !== true} readOnly={pending || checking} autoComplete="off" onChange={(e) => setFees(e.target.value)} />
-            </Field>
+              <Field id="pos-fees" label={`Fees (optional), ${shownCurrency}`} error={errors.fees} check={toCheck(shot, 'fees', fees)} hint={extras === false ? 'Fees are not available yet.' : null}>
+                <input {...aria('pos-fees', errors.fees, true)} type="text" inputMode="decimal" {...mask('pos-fees', fees)} disabled={extras !== true} readOnly={pending || checking} autoComplete="off" onChange={(e) => setFees(e.target.value)} />
+              </Field>
+            </div>
+            {!phone && fillButton}
           </div>
-          <Pill size="compact" className="dash-fill" onClick={() => void fillPrice()} disabled={filling || pending || checking}>{filling ? <><Spin />Looking up</> : 'Fill market price'}</Pill>
           {extras8 === true && (
             <Field id="pos-note" label="Why I bought this (optional)" error={errors.note}>
               <input {...aria('pos-note', errors.note)} type="text" value={note} maxLength={NOTE_MAX} readOnly={pending || checking} autoComplete="off" placeholder="One line to read again later" onChange={(e) => setNote(e.target.value)} />
             </Field>
           )}
           {message && <p className="dash-err" role="alert">{message}</p>}
-          {!position && <button type="button" className="io-link" disabled={pending || checking} onClick={() => setImporting(true)}>Import CSV or paste</button>}
+          {!phone && importLink}
           <p className="dash-hint" role="status">{checking && <><Spin />Checking the market</>}</p>
           <div className="dash-actions">
             {live && buying > 0 && Number.isFinite(buying) && <WhatIfLine ticker={symbol} region={region} kind={kind?.ticker === symbol ? kind.type : null} shares={buying} price={live.price} currency={live.currency} />}
