@@ -13,6 +13,11 @@ html.rh{--bar-top:calc(12px + env(safe-area-inset-top,0px));
   html.rh .st-ov{padding:max(var(--sp-3),env(safe-area-inset-top,0px)) max(var(--sp-3),env(safe-area-inset-right,0px)) max(var(--sp-3),env(safe-area-inset-bottom,0px)) max(var(--sp-3),env(safe-area-inset-left,0px))}
 }
 
+/* short landscape (a phone on its side): where there are corner bubbles, the column narrows so they stand beside it, never over it */
+@media (min-width:768px) and (max-height:450px){
+  html.rh[data-row]{--page-w:min(1120px,100% - 2 * (max(var(--sp-4),env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)) + var(--bub) + var(--sp-2)))}
+}
+
 /* no pull-to-refresh or rubber band in the installed app */
 @media (display-mode:standalone){html.rh,html.rh body{overscroll-behavior-y:none}}
 

@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Pill } from '../../components/Pill';
 import { Sparkline } from '../../components/charts/Sparkline';
-import type { SparklineTone } from '../../components/charts/Sparkline';
 import type { Quote, SearchResult } from '../../lib/apiTypes';
 import { validateWatchlistTicker } from '../../lib/portfolio';
 import type { WatchlistItem } from '../../lib/portfolio';
@@ -18,15 +17,11 @@ import { seedName, useNames } from './data/useNames';
 import type { MutationResult, RowsStatus } from './data/useOwnedRows';
 import { useSymbolHistory } from './data/usePortfolioHistory';
 import { SEARCH_MAX } from './data/useSymbolSearch';
-import { toneOf } from './dashboardMath';
+import { dayTone } from './dashboardMath';
 import { NOT_FOUND_MESSAGE, OFFLINE_MESSAGE } from './marketCheck';
 import { previewHint, Spin } from './MarketHint';
 import { SignedPct } from './Signed';
 import { TickerCombobox } from './TickerCombobox';
-
-// the curve takes the colour of the day change printed beside it, rounded the same way; no figure, no colour
-const TONES = { gain: 'success', loss: 'danger', flat: 'neutral' } as const;
-const dayTone = (pct: number | null | undefined): SparklineTone => (typeof pct === 'number' && Number.isFinite(pct) ? TONES[toneOf(pct)] : 'neutral');
 
 type WatchlistSectionProps = {
   items: WatchlistItem[];

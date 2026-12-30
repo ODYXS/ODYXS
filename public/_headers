@@ -1,0 +1,13 @@
+# Headers for the static files (Cloudflare Workers static assets). The Worker's own answers get the same set from
+# functions/_lib/securityHeaders.ts, which explains the policy; tests/functions-security-headers.test.ts keeps the two equal.
+/*
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+
+# hashed names: a new build has new names
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

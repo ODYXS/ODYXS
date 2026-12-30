@@ -30,9 +30,8 @@ export const indexLine = (name: string, body: unknown): { line: string; time: nu
   const prev = num(meta?.chartPreviousClose);
   const time = num(meta?.regularMarketTime);
   if (price === null || prev === null || prev === 0 || time === null) return null;
-  const currency = typeof meta?.currency === 'string' && /^[A-Z]{3}$/.test(meta.currency) ? ` ${meta.currency}` : '';
-  const change = price - prev;
-  return { line: `${name}: ${price.toFixed(2)}${currency}, change ${signed(change, 2)} (${signed((change / prev) * 100, 2)}%), as of ${utc(time)}`, time };
+  const change = price - prev; // an index level is points, so no currency
+  return { line: `${name}: ${price.toFixed(2)}, change ${signed(change, 2)} (${signed((change / prev) * 100, 2)}%), as of ${utc(time)}`, time };
 };
 
 const getJson = async (url: string, signal: AbortSignal, headers?: Record<string, string>): Promise<unknown> => {

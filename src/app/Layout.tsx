@@ -1,23 +1,27 @@
-// Page frame: skip link, top bar, the cookie consent, the routed page, the footer and the two corner bubbles ("/": Updates and Cookies; working
-// pages: the floating toolbar), over the fluted room (wide screens) or a plain glow (phones). Phones: the bottom bar sits between the two bubbles.
-import { useEffect, useLayoutEffect } from 'react';
+// Page frame: skip link, top bar, the cookie consent, the routed page, the footer and the two corner bubbles ("/" from 768px: Updates and Cookies;
+// working pages: the floating toolbar), over the fluted room (wide screens) or a plain glow (phones). Phones: "/" has the toolbar's bottom row too.
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Dock } from '../components/Dock';
 import { Footer } from '../components/Footer';
 import { TopBar } from '../components/TopBar';
+import { usePhone } from '../components/usePhone';
 import { AccountControl } from '../features/account/AccountControl';
 import { useAuth } from '../features/auth/useAuth';
 import { CookieConsent } from '../features/cookies/CookieConsent';
 import { toolbarOn } from '../features/dock/dockMath';
 import { useOverlayRules } from '../features/dock/overlayStore';
-import { Toolbar } from '../features/dock/Toolbar';
 import { usePortfolio } from '../features/portfolio/PortfolioContext';
 import { Updates } from '../features/updates/Updates';
+import { onDemand } from '../lib/onDemand';
 import { pageKey } from '../lib/pages';
 import { useHashScroll } from './useHashScroll';
 import { useSwitchFeel } from './useSwitchFeel';
 
 const REEDS = 0.35; // softer than the kit's 0.6, so the figures lead
+
+// a separate file, which the router fetches along with the working pages (App.tsx); a phone's "/" asks for it once it is drawn
+export const Toolbar = onDemand(() => import('../features/dock/Toolbar').then((m) => m.Toolbar), () => null);
 
 export const Layout = () => {
   useSwitchFeel();
@@ -26,6 +30,11 @@ export const Layout = () => {
   useOverlayRules(pathname);
   const row = toolbarOn(pathname, import.meta.env.DEV);
   const home = pageKey(pathname) === '/';
+  const phone = usePhone();
+  // "/" is in the first script, the toolbar is not: until it is here, or if it cannot be fetched, a phone keeps the page bar
+  const homeRow = home && phone;
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => { if (homeRow) void Toolbar.preload().then(() => setLoaded(true), () => {}); }, [homeRow]);
   // before the first paint, so the footer and the cookie card never move when the toolbar mounts (theme/dock.css)
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -74,13 +83,10 @@ export const Layout = () => {
         <Outlet />
       </main>
       <Footer />
-      {home && (
-        <>
-          <Updates />
-          <div className="tb tb-home"><Dock /></div>
-        </>
-      )}
-      {known && row && pathname !== '/dev/dashboard' && <Toolbar member={member} />}
+      {home && !phone && <Updates />}
+      {/* "/" does not wait for the sign-in state: its bottom row is the page navigation */}
+      {homeRow && !loaded && <div className="tb tb-home"><Dock /></div>}
+      {(homeRow ? loaded : known && row && pathname !== '/dev/dashboard') && <Toolbar member={member} />}
     </>
   );
 };

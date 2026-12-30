@@ -1,13 +1,22 @@
-// The one Add position dialog behind usePositionDialog(), over any page. Signed out it offers the sign-in block instead.
+// The one Add position dialog behind usePositionDialog(), over any page. Signed out it offers the sign-in block instead. What it shows is its own
+// file (PositionRequestDialog.tsx), fetched the first time it is opened.
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { regionOfTicker } from '../../lib/portfolio';
 import type { PositionInput } from '../../lib/portfolio';
-import { ConnectedLogin } from '../auth/LoginBlock';
+import { onDemand } from '../../lib/onDemand';
 import { usePortfolio } from '../portfolio/PortfolioContext';
 import { Dialog } from './Dialog';
-import { PositionDialog } from './PositionDialogs';
+import type { PositionRequestProps } from './PositionRequestDialog';
 import { usePositionDialog, usePositionRequest } from './usePositionDialog';
+
+const NotLoaded = ({ request, onClose }: PositionRequestProps) => (
+  <Dialog titleId="pos-failed" title="Add position" opener={request.opener} onClose={onClose}>
+    <p role="alert">This view could not be loaded. Check your connection, then reload the page.</p>
+  </Dialog>
+);
+
+const RequestDialog = onDemand<PositionRequestProps>(() => import('./PositionRequestDialog').then((m) => m.PositionRequestDialog), NotLoaded);
+export const preloadPositionDialog = RequestDialog.preload;
 
 export const PositionDialogHost = () => {
   const request = usePositionRequest();
@@ -24,18 +33,10 @@ export const PositionDialogHost = () => {
     return result;
   };
 
-  const { ticker, region, kind, amount, opener = null } = request ?? {};
   return (
     <>
       <p className="sr" role="status">{note}</p>
-      {request && !signedIn && (
-        <Dialog titleId="pos-signin" title="Sign in to add a position" opener={opener} onClose={close}>
-          <ConnectedLogin bare autoFocus as="h2" onDone={close} />
-        </Dialog>
-      )}
-      {request && signedIn && (
-        <PositionDialog prefill={ticker ? { ticker, region: region ?? regionOfTicker(ticker) ?? 'US', kind, amount } : undefined} opener={opener} extras={extras} onSubmit={add} onClose={close} />
-      )}
+      {request && <RequestDialog request={request} signedIn={signedIn} extras={extras} onSubmit={add} onClose={close} />}
     </>
   );
 };

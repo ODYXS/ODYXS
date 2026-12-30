@@ -82,8 +82,8 @@ describe('service worker', () => {
     await ask('/favicon.svg');
     await ask('/favicon.svg');
     expect(net.asked).toBe(3);
-    for (let i = 0; i < 60; i++) await ask(`/assets/chunk-${i}.js`);
-    expect(stored().filter((url) => url.includes('/assets/'))).toHaveLength(40);
+    for (let i = 0; i < 260; i++) await ask(`/assets/chunk-${i}.js`);
+    expect(stored().filter((url) => url.includes('/assets/'))).toHaveLength(200);
   });
 });
 

@@ -1,6 +1,7 @@
-// Cookie consent, Revision Hub's (base/cookies.js): a glass card floating bottom right, never in the page flow (a bar on the first visit, then the
-// preferences panel; on phones the bar is one row with two equal answers, and Customise is left to the footer's "Cookies" and /legal). Once a choice exists it collapses into the round Cookies bubble on "/" and disappears elsewhere; "Cookies" in the footer
-// reopens it on every page. Choices live in consentStore. Styles: theme/cookies.css. Reduced motion: the new face only fades.
+// Cookie consent, Revision Hub's (base/cookies.js), never in the page flow: a slim strip along the foot of the window on the first visit, then the
+// preferences panel, a glass card floating bottom right. On phones the strip has two equal answers, and Customise is left to the footer's "Cookies" and
+// /legal. Once a choice exists it collapses into the round Cookies bubble on "/" from 768px and disappears elsewhere; "Cookies" in the footer reopens
+// it on every page. Choices live in consentStore. Styles: theme/cookies.css. Reduced motion: the new face only fades.
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Icon } from '../../components/icons';
@@ -30,7 +31,7 @@ export const CookieConsent = () => {
   const { consent, panel, opener } = useConsent();
   const home = pageKey(useLocation().pathname) === '/';
   const phone = usePhone();
-  const view = panel ? 'panel' : consent ? (home ? 'dot' : null) : 'bar';
+  const view = panel ? 'panel' : consent ? (home && !phone ? 'dot' : null) : 'bar'; // phones: the Tools button has that corner
   const [prefs, setPrefs] = useState(consent?.preferences ?? false);
   const surface = useRef<HTMLDivElement>(null);
   const intent = useRef<Intent>(null);
@@ -51,7 +52,7 @@ export const CookieConsent = () => {
     dot.current?.animate(calm() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, scale: '1.6' }, { opacity: 1, scale: '1' }], { duration: parseFloat(token('--dur-2')) * 1000, easing: token('--ease') });
   }, [view]);
 
-  // on a narrow window the first-visit bar lies over the foot of the page: the footer keeps this much room for it (theme/cookies.css)
+  // the first-visit strip lies over the foot of the window: the page keeps this much room after its end for it (theme/cookies.css)
   useLayoutEffect(() => {
     const el = surface.current;
     if (view !== 'bar' || !el) return;

@@ -7,7 +7,7 @@
    Order: bar < dock (--z-dock) < tray and tool panels (--z-tray) < dialogs. Tokens only; nothing moves at rest. */
 
 /* data-row (app/Layout, from the address) reserves the room before the first paint: the toolbar itself mounts only once the sign-in state is known.
-   data-row="home" is "/": it has the bottom bar on phones only, so nothing is reserved for it from 768px */
+   data-row="home" is "/": it has the toolbar on phones only, so nothing is reserved for it from 768px */
 html.rh[data-row=""]{--dock-h:var(--bub);--dock-gap:var(--sp-4);--dock-clear:calc(var(--dock-h) + var(--sp-3));scroll-padding-bottom:calc(var(--dock-clear) + var(--dock-gap) + env(safe-area-inset-bottom))}
 .tb-glass,.tb-pop{background:color-mix(in oklab,var(--solid) 86%,transparent);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6);
   box-shadow:inset 0 var(--bw) 0 var(--edge),0 0 0 var(--bw) var(--hair),var(--shadow-3)}
@@ -82,9 +82,7 @@ html.rh .tb .tb-dock>.lg{background-color:var(--frost);-webkit-backdrop-filter:b
   .tb-ask{view-transition-name:dock-ask}
   .tb-toggle{view-transition-name:dock-tools}
   .tb-dock{display:contents}
-  /* "/": the bar alone, between the Updates and Cookies bubbles; under them in the stacking order, so its fade passes behind */
-  .tb.tb-home{z-index:var(--z-shell)}
-  .tb-home .tabdock{grid-column:2}
+  .tb-home .tabdock{grid-column:2}   /* "/" before the toolbar's file has arrived: the bar alone, in its own column */
   /* the page pill: one row that cannot grow (large text is clipped inside it, never out of the capsule), equal columns, the active pill concentric
      (28 - 4 = 24 = half of its 48). The pill's height is set here, not measured: only its place and width along the row come from the script */
   nav.tabdock{view-transition-name:dock;display:grid;grid-template-rows:minmax(0,1fr);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);box-sizing:border-box;height:var(--dock-h);padding:var(--sp-1);overflow:hidden;border-radius:var(--r-pill);

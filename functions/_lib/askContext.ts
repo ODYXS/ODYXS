@@ -295,7 +295,7 @@ export const loadFacts = async (env: Env, ask: AskRequest, timeoutMs = CONTEXT_T
       other?.forwardPe && `forward P/E ${other.forwardPe.toFixed(1)}`,
       valued && !fund && 'P/E history not available',
       !fund && !us && 'next earnings date not available (US-listed companies only)',
-      !fund && us && (date ? `next earnings ${date.date}${date.hour ? HOUR[date.hour] : ''}, EPS estimate ${date.epsEstimate ?? 'not available'}` : next ? 'no earnings date in the next 90 days' : 'next earnings date not available'),
+      !fund && us && (date ? `next earnings expected around ${date.date}${date.hour ? HOUR[date.hour] : ''} (calendar estimate, the company may not have confirmed it), EPS estimate ${date.epsEstimate?.toFixed(2) ?? 'not available'}` : next ? 'no earnings date in the next 90 days' : 'next earnings date not available'),
       !fund && !whole && (headlines?.length ? '' : headlines ? `no company headline in the last ${NEWS_DAYS} days` : 'company headlines not available'),
     ].filter(Boolean).join(', ');
     return { symbol, name, line, news: headlines ?? [] };

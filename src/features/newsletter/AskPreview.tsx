@@ -11,7 +11,7 @@ const Answer = ({ entry, onRetry }: { entry: AskEntry; onRetry: () => void }) =>
     return (
       <>
         <div className="qj-text">{paragraphs(entry.answer).map((p, n) => <p key={n}>{p}</p>)}</div>
-        {entry.sources && <p className="qj-note">Sources: {entry.sources.join(' \u00b7 ')}</p>}
+        {entry.sources && <p className="qj-note">Data consulted: {entry.sources.join(' \u00b7 ')}</p>}
       </>
     );
   if (entry.status === 'error')

@@ -49,7 +49,7 @@ const STEPS: Step[] = [
       <Preview label="Net worth">
         <p className="dc-fig">€12,480 <span className="dc-gain">+€640 (+6.6%)</span></p>
         <Line points="0,34 25,30 50,32 75,23 100,26 125,17 150,20 175,10 200,7" />
-        <Rows rows={[['Invested', '€9,740'], ['Cash', '€2,100'], ['Risk Check', 'Moderate, 42 / 100']]} />
+        <Rows rows={[['Portfolio', '€10,380'], ['Cash', '€2,100'], ['Risk Check', 'Moderate, 42 / 100']]} />
       </Preview>
     ),
   },

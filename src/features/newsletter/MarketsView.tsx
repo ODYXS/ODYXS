@@ -8,7 +8,7 @@ import { Pill } from '../../components/Pill';
 import { Sparkline } from '../../components/charts/Sparkline';
 import type { MarketFigure, MarketMover, MarketMovers, MarketsResponse } from '../../lib/apiTypes';
 import { formatPct } from '../../lib/currency';
-import { toneOf } from '../dashboard/dashboardMath';
+import { dayTone, toneOf } from '../dashboard/dashboardMath';
 import { formatDate } from '../legal/legalContent';
 import { RadioGroup } from '../dashboard/RadioGroup';
 import { Signed, SignedPct } from '../dashboard/Signed';
@@ -62,7 +62,7 @@ const Indices = ({ figures }: { figures: MarketFigure[] }) => (
           <Change label="YTD" value={f.ytd} />
           {f.spark.length > 1 && (
             <div className="mk-spark" aria-hidden="true">
-              <Sparkline data={f.spark} label="" tone={f.spark[f.spark.length - 1] >= f.spark[0] ? 'success' : 'danger'} height={36} area={false} interactive={false} />
+              <Sparkline data={f.spark} label="" tone={dayTone(f.day)} height={36} area={false} interactive={false} />
             </div>
           )}
           <AsOf asOf={f.asOf} open={f.open} />

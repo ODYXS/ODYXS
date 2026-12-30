@@ -35,6 +35,10 @@ export const toneOf = (n: number, digits = 2): Tone => {
   return r > 0 ? 'gain' : r < 0 ? 'loss' : 'flat';
 };
 
+// a sparkline takes the colour of the day change printed beside it, rounded the same way; no figure, no colour
+const SPARK_TONES = { gain: 'success', loss: 'danger', flat: 'neutral' } as const;
+export const dayTone = (pct: number | null | undefined) => (typeof pct === 'number' && Number.isFinite(pct) ? SPARK_TONES[toneOf(pct)] : 'neutral');
+
 // Only http(s) links from outside data become an href; anything else (javascript:, data:, junk) is dropped.
 export const safeHttpUrl = (raw: string): string | null => {
   try {

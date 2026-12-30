@@ -28,7 +28,7 @@ const money = (n: number) => formatMoney(n, 'EUR');
 
 export const SamplePreview = () => (
   <section className="glass-card lg dash-card gate-preview" aria-labelledby="sample-title">
-    <p className="dash-badge gate-badge">Sample portfolio — Sign in with Google to track yours</p>
+    <p className="dash-badge gate-badge">Sample data — sign in to track yours</p>
     <h2 id="sample-title" className="sr">Sample portfolio preview</h2>
     <dl className="gate-stats">
       <div><dt className="dash-k">Net worth</dt><dd>{money(VALUE)}</dd></div>

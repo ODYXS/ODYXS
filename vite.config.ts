@@ -6,6 +6,9 @@ const API = 'http://localhost:8788';
 
 export default defineConfig({
   plugins: [react()],
+  // the libraries change far less often than the site: their own file stays cached across deploys. All of them are needed on "/" today; one that
+  // only an on-demand page uses must be left out of this group, or every visitor downloads it.
+  build: { rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'vendor', test: /[\\/]node_modules[\\/]/ }] } } } },
   server: {
     proxy: {
       '/api': {

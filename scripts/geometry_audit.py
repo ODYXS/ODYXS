@@ -18,13 +18,13 @@ What is compared (tolerance 1px unless said):
 (e) phones: the corner bubbles of every page sit on one inset (12px) and one centre line (40px off the bottom), with the bottom bar (on "/",
     the dashboard and the brief) on the same centre; the bar's items stay inside the capsule.
 (f) "/" on phones (390x844, 360x800, 360x740): on a first visit the headline card and the first card down to its button, the carousel arrows
-    and dots, the two cookie buttons (40px tall, in a bar of 52px at most) and the bottom bar are all what a finger would hit
-    (elementFromPoint), and the cookie card sits above the bar (it may lie over the lower part of the first card); the headline card and the
+    and dots, the two cookie buttons (40px tall, in a strip of 52px at most) and the bottom bar are all what a finger would hit
+    (elementFromPoint), and the cookie strip is the floor of the window with the bar above it; the headline card and the
     first card have the same box before and after the choice; every card ends 12px or more above the bottom bar;
     the arrows over the carousel bring each card fully into view and mark it; at the end of the page no text lies under a corner bubble or the bar.
 (g) the bottom bar on phones (390x844, 360x740): Home, Dashboard, Plan, Brief, 44px targets, labels not cut, exactly one current item on every
     page and dashboard tab; the dashboard's own tabs are on screen and 44px tall.
-(h) the first-visit cookie card clear of the portrait, level card descriptions, full and level market tile rows, one baseline for the
+(h) the first-visit cookie strip slim (64px at most) and the portrait scrollable clear of it, level card descriptions, full and level market tile rows, one baseline for the
     Overview's figures.
 (d) no horizontal overflow, and no two visible controls overlapping: at the top of the page, everything except page content passing
     under the floating toolbar; at the bottom, everything except page content passing under the top bar (so footer links are measured
@@ -431,7 +431,7 @@ def home_phone(audit, browser, width, height):
         audit.ok(go['y'] + go['height'] <= cc['y'], f'the first button ends at {go["y"] + go["height"]:.0f}px, under the cookie card from {cc["y"]:.0f}px')
         nav, pill = page.locator('.dc-nav').bounding_box(), page.locator('.tb nav.tabdock').bounding_box()
         audit.ok(nav['y'] + nav['height'] <= cc['y'], f'the dots end at {nav["y"] + nav["height"]:.0f}px, under the cookie card from {cc["y"]:.0f}px')
-        audit.ok(cc['y'] + cc['height'] <= pill['y'], f'the cookie card ends at {cc["y"] + cc["height"]:.0f}px, over the bar from {pill["y"]:.0f}px')
+        audit.ok(pill['y'] + pill['height'] <= cc['y'], f'the bar ends at {pill["y"] + pill["height"]:.0f}px, under the cookie strip from {cc["y"]:.0f}px')
         audit.ok(page.evaluate(HIT, '.dc-go')[0], 'the first card button cannot be tapped')
         rows = page.evaluate(CARD_ROWS)
         audit.ok(rows['count'] == 3 and not rows['covered'], f'card 1 rows covered on a first visit ({rows["count"]} measured): {rows["covered"]}')
@@ -453,6 +453,7 @@ def home_phone(audit, browser, width, height):
         for name, a, b in zip(('headline card', 'first card'), before, card_box()):
             audit.ok(all(abs(a[k] - b[k]) <= 0.5 for k in a), f'the {name} moves with the cookie choice: {a} then {b}')
         low = max(c['y'] + c['height'] for c in (card.bounding_box() for card in page.locator('.dc-card').all()))
+        pill = page.locator('.tb nav.tabdock').bounding_box()  # the strip is gone: the bar is back at its own height
         audit.ok(low <= pill['y'] - 12, f'the cards end at {low:.0f}px, the bottom bar starts at {pill["y"]:.0f}px')
         for control, card in (('.dc-next', 2), ('.dc-next', 3), ('.dc-prev', 2), ('.dc-dot >> nth=0', 1)):
             page.focus(control)
@@ -535,13 +536,16 @@ def alignment(audit, browser, width, height):
         context.route(lambda url: urlparse(url).path.startswith('/api/'), fake)
         page = context.new_page()
 
-        # first visit: the cookie card never lies over the portrait on the first screen
+        # first visit: the cookie strip is slim, and the end of the page is clear of it
         page.goto(BASE + '/', wait_until='networkidle')
         page.wait_for_selector('.cc')
         page.wait_for_timeout(600)
+        tall = page.locator('.cc').bounding_box()['height']
+        audit.ok(tall <= 64, f'the first-visit cookie strip is {tall:.0f}px tall')
+        scroll(page, True)
         cc, photo = page.locator('.cc').bounding_box(), page.locator('.dc-photo').bounding_box()
-        clear = cc['x'] >= photo['x'] + photo['width'] or cc['y'] >= photo['y'] + photo['height'] or cc['y'] + cc['height'] <= photo['y'] or photo['y'] >= height
-        audit.ok(clear, f'the cookie card from {cc["x"]:.0f},{cc["y"]:.0f} and the portrait at {photo["x"]:.0f},{photo["y"]:.0f}')
+        audit.ok(photo['y'] + photo['height'] <= cc['y'], f'at the end of the page the portrait ends at {photo["y"] + photo["height"]:.0f}px, under the cookie strip from {cc["y"]:.0f}px')
+        scroll(page, False)
         tops = [round(b['y']) for b in (page.locator('.dc-head p').nth(i).bounding_box() for i in range(2 if width < 1025 else 3))] if not phone else []
         audit.same(tops, 'card descriptions: tops')
 

@@ -7,7 +7,7 @@ import { curvePath, nearestIndex, niceTicks, stepIndex } from '../../components/
 import type { Pt } from '../../components/charts/chartMath';
 import type { StockRange } from '../../lib/prefs';
 import type { Tone } from '../dashboard/dashboardMath';
-import { axisLabels, chartSpan, tickText } from './stockMath';
+import { axisLabels, chartSpan, labelAtEnd, tickText } from './stockMath';
 import type { ChartPoint } from './stockMath';
 
 type StockChartProps = {
@@ -58,9 +58,9 @@ export const StockChart = ({ points, range, timeZone, previousClose, target, ton
     const y = (v: number) => TOP + plotH - ((v - bottom) / (top - bottom || 1)) * plotH;
     const pts = points.map((p, i): Pt => [x(i), y(p.c)]);
     const line = curvePath(pts, 'linear');
-    return { ticks, texts, plotW, plotH, x, y, line, area: `${line}L${x(n - 1)},${TOP + plotH}L${x(0)},${TOP + plotH}Z`, labels: axisLabels(points, range, plotW, timeZone), targetFits };
+    return { ticks, texts, plotW, plotH, x, y, pts, line, area: `${line}L${x(n - 1)},${TOP + plotH}L${x(0)},${TOP + plotH}Z`, labels: axisLabels(points, range, plotW, timeZone), targetFits };
   }, [points, previousClose, target, w, h, n, range, timeZone]);
-  const { ticks, texts, plotW, plotH, x, y, line, area, labels, targetFits } = view;
+  const { ticks, texts, plotW, plotH, x, y, pts, line, area, labels, targetFits } = view;
 
   const at = active === null ? last : Math.min(active, last);
   const pick = (e: PointerEvent<HTMLDivElement>) => onActive(nearestIndex(e.clientX - e.currentTarget.getBoundingClientRect().left, LEFT, plotW, n));
@@ -127,12 +127,16 @@ export const StockChart = ({ points, range, timeZone, previousClose, target, ton
           })}
           <path d={area} fill={`url(#${uid}-g)`} />
           <path className="st-line" d={line} />
-          {refs.map((r) => (
-            <g key={r.key} className={`st-ref st-ref-${r.key}`}>
-              <line x1={LEFT} x2={LEFT + plotW} y1={y(r.at)} y2={y(r.at)} />
-              <text x={LEFT + 4} y={y(r.at) - 5 < TOP ? y(r.at) + 13 : y(r.at) - 5}>{r.text}</text>
-            </g>
-          ))}
+          {refs.map((r) => {
+            const base = y(r.at) - 5 < TOP ? y(r.at) + 13 : y(r.at) - 5;
+            const end = labelAtEnd(pts, base, r.text.length * 7, LEFT + 4, LEFT + plotW - 4);
+            return (
+              <g key={r.key} className={`st-ref st-ref-${r.key}`}>
+                <line x1={LEFT} x2={LEFT + plotW} y1={y(r.at)} y2={y(r.at)} />
+                <text x={end ? LEFT + plotW - 4 : LEFT + 4} y={base} textAnchor={end ? 'end' : 'start'}>{r.text}</text>
+              </g>
+            );
+          })}
           {active !== null && (
             <>
               <line className="st-cursor" x1={x(at)} x2={x(at)} y1={TOP} y2={TOP + plotH} />

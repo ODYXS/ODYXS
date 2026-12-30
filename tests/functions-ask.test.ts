@@ -387,7 +387,7 @@ describe('market snapshot', () => {
   const idle = () => jsonRes(geminiOk('ok'));
 
   it('formats price, change, percent and the as-of time from a Yahoo chart body', () => {
-    expect(indexLine('S&P 500', yahoo(7006.9, 7201.09))?.line).toBe('S&P 500: 7006.90 USD, change -194.19 (-2.70%), as of 2026-11-25 14:53 UTC');
+    expect(indexLine('S&P 500', yahoo(7006.9, 7201.09))?.line).toBe('S&P 500: 7006.90, change -194.19 (-2.70%), as of 2026-11-25 14:53 UTC');
     expect(indexLine('X', yahoo(110, 100))?.line).toContain('change +10.00 (+10.00%)');
     for (const bad of [null, {}, { chart: { result: null } }, yahoo(0, 0), { chart: { result: [{ meta: { regularMarketPrice: 'x' } }] } }]) expect(indexLine('X', bad)).toBeNull();
   });
@@ -436,7 +436,7 @@ describe('market snapshot', () => {
     expectNoSecret(text);
     const user: string = JSON.parse(String(calls[0].init.body)).contents[0].parts[0].text;
     expect(user).toContain('Market snapshot (live data, as of 2026-11-25 14:53 UTC)');
-    expect(user).toContain('<market_snapshot>\nS&P 500: 7006.90 USD');
+    expect(user).toContain('<market_snapshot>\nS&P 500: 7006.90, change');
     expect(user.indexOf('</market_snapshot>')).toBeLessThan(user.indexOf('<news_headlines>'));
     expect(user.endsWith('Question: How is the market today?')).toBe(true);
     expect(yahooCalls).toHaveLength(SNAPSHOT_INDICES.length);
@@ -497,6 +497,11 @@ describe('prompt', () => {
     const msg = buildUserMessage({ question: 'Q?', tickers: [] }, { asOf: '2026-11-25 14:53 UTC', lines: ['S&P 500: 1.00'] });
     expect(msg).toBe('Market snapshot (live data, as of 2026-11-25 14:53 UTC), numbers only:\n<market_snapshot>\nS&P 500: 1.00\n</market_snapshot>\n\nQuestion: Q?');
     for (const rule of ['<market_snapshot>', 'as-of date or time', 'never invent a figure', 'if a figure is not in the data blocks, do not state it', 'if some data is missing', 'do not list unrelated headlines'])
+      expect(SYSTEM.toLowerCase()).toContain(rule);
+  });
+
+  it('limits thresholds, causes, repeats, follow-ups, earnings dates and the sign-in sentence', () => {
+    for (const rule of ['no numeric threshold or rule of thumb', 'published after that session is not its cause', 'do not repeat the same figures', 'grammatical', '"expected around"', '"sign in to get an answer based on your holdings."'])
       expect(SYSTEM.toLowerCase()).toContain(rule);
   });
 

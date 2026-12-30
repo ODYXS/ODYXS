@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Quote } from '../src/lib/apiTypes';
 import { convert as fx, formatMoney } from '../src/lib/currency';
 import { STOCK_RANGES } from '../src/lib/prefs';
-import { askQuestion, axisLabels, chartSpan, parsePrice, pointLabel, rangePct, remember, scrubAt, shownPrice, targetPill, targetState, tickText, volumeMultiple, withLatest, withoutDetail, zoneLabel } from '../src/features/stock/stockMath';
+import { askQuestion, axisLabels, chartSpan, labelAtEnd, parsePrice, pointLabel, rangePct, remember, scrubAt, shownPrice, targetPill, targetState, tickText, volumeMultiple, withLatest, withoutDetail, zoneLabel } from '../src/features/stock/stockMath';
 import type { ChartPoint } from '../src/features/stock/stockMath';
 
 const convert = (amount: number, from: string, to = 'EUR') => fx(amount, from, to, { EUR: 1, USD: 1.25, JPY: 160 });
@@ -163,5 +163,16 @@ describe('remember', () => {
     remember(cache, 'a', 3, 2); // written again: now the newest
     remember(cache, 'c', 4, 2);
     expect([...cache]).toEqual([['a', 3], ['c', 4]]);
+  });
+});
+
+describe('labelAtEnd', () => {
+  // a 300px line with a 100px label whose baseline is 100
+  const line = (y: (x: number) => number) => Array.from({ length: 31 }, (_, i) => [i * 10, y(i * 10)] as const);
+  const at = (y: (x: number) => number) => labelAtEnd(line(y), 100, 100, 0, 300);
+  it('takes the end the price stays away from, the left one on a tie', () => {
+    expect(at((x) => (x < 150 ? 100 : 20))).toBe(true);
+    expect(at((x) => (x < 150 ? 20 : 100))).toBe(false);
+    expect(at(() => 20)).toBe(false);
   });
 });

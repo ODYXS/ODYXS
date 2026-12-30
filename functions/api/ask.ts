@@ -10,14 +10,21 @@ import { buildContext, loadFacts } from '../_lib/askContext';
 import { latestBotBrief } from '../_lib/botBrief';
 import { BRIEF_KEY } from '../_lib/brief';
 import { loadShared } from '../_lib/cache';
+import { unsupportedFigures } from '../_lib/figureCheck';
 import { errorJson, json, readCapped } from '../_lib/http';
 import { getMarketSnapshot } from '../_lib/marketSnapshot';
 import { askRateLimited } from '../_lib/ratelimit';
 import { dayIn } from '../_lib/riskAdvice';
 import type { Env } from '../_lib/types';
 
+// Logs the figures of an answer that the model was not given: their count and themselves, never the question or the answer.
+const checkFigures = (answer: string, given: string) => {
+  const unknown = unsupportedFigures(answer, given);
+  if (unknown.length > 0) console.warn(`ask: ${unknown.length} figure(s) not in the data: ${unknown.join(', ')}`);
+};
+
 // One `data:` line per event. The follow-ups line passes through the deltas; 'done' carries the final text without it.
-const streamResponse = ({ provider, pieces, stop }: AiStream, sources: string[]): Response => {
+const streamResponse = ({ provider, pieces, stop }: AiStream, sources: string[], given: string): Response => {
   const encoder = new TextEncoder();
   let text = '';
   const body = new ReadableStream<Uint8Array>({
@@ -28,8 +35,10 @@ const streamResponse = ({ provider, pieces, stop }: AiStream, sources: string[])
         text += piece.value;
         return send({ type: 'delta', text: piece.value });
       }
-      send({ type: 'done', ...responseOf(text, provider, sources) });
+      const response = responseOf(text, provider, sources);
+      send({ type: 'done', ...response });
       controller.close();
+      checkFigures(response.answer, given); // after the answer has left
     },
     cancel: stop, // the visitor left: stop paying for the answer
   });
@@ -80,7 +89,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const unavailable = () => json({ error: 'The AI is unavailable right now. Try again in a minute.', tried: trace }, 0, 502);
   if (ask.stream) {
     const answer = await runAiStream(providers, SYSTEM, message, trace);
-    return answer ? streamResponse(answer, sources) : unavailable();
+    return answer ? streamResponse(answer, sources, message) : unavailable();
   }
   let full = '';
   const result = await runAiChain(providers, SYSTEM, message, undefined, trace, {
@@ -89,5 +98,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       return splitFollowUps(raw).answer;
     },
   });
-  return result ? json(responseOf(full, result.provider, sources), 0) : unavailable();
+  if (!result) return unavailable();
+  const response = responseOf(full, result.provider, sources);
+  checkFigures(response.answer, message);
+  return json(response, 0);
 };

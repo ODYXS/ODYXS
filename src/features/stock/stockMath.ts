@@ -182,3 +182,9 @@ export const remember = <V,>(cache: Map<string, V>, key: string, value: V, max =
 // what "Ask AI about <ticker>" asks, in the sheet and in the search bar
 export const askQuestion = (ticker: string): string => `What is moving ${ticker}, and what should I keep an eye on?`;
 
+// A reference line's label goes to the right end when the price runs through it less there than at the left end (a tie stays left).
+// points: the line in chart pixels; baseline: the label's text baseline; wide: its width.
+export const labelAtEnd = (points: readonly (readonly [number, number])[], baseline: number, wide: number, left: number, right: number) => {
+  const crowd = (from: number) => points.filter(([x, y]) => x >= from && x <= from + wide && Math.abs(y - (baseline - 4)) < 12).length;
+  return crowd(right - wide) < crowd(left);
+};

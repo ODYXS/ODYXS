@@ -1,12 +1,12 @@
-// The Updates bubble of "/" (bottom left, Revision Hub's bell): a link to /updates, with a dot when there is a big release to see.
+// The Updates bubble of "/" from 768px (bottom left, Revision Hub's bell): a link to /updates, with a dot when there is a big release to see.
+// On phones the same link and dot are in Tools (features/dock).
 import { Link } from 'react-router-dom';
 import { Icon } from '../../components/icons';
 import '../../theme/updates.css';
-import { LATEST_BIG } from './updatesData';
-import { hasNewUpdate, updateChoices } from './updatesStore';
+import { unreadUpdate } from './updatesStore';
 
 export const Updates = () => {
-  const fresh = hasNewUpdate(updateChoices(), LATEST_BIG);
+  const fresh = unreadUpdate();
   return (
     <Link to="/updates" viewTransition className="bub at-l" aria-label={fresh ? 'Updates, new update' : 'Updates'}>
       <Icon name="bell" />

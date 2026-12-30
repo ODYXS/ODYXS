@@ -1,21 +1,19 @@
-/* Cookie consent (features/cookies): Revision Hub's surface (base/cookies.css), one glass card floating bottom right. A bar on the first visit, a
-   panel when reopened; it never sits in the page flow. After a choice "/" keeps a corner bubble (.bub, shell.css). Tokens only; nothing animates at rest.
-   --ck-lift lifts the card over the bottom row or the corner bubbles; --cc-room is the bar's height, kept free under the footer where it would cover it. */
+/* Cookie consent (features/cookies): Revision Hub's surface (base/cookies.css). A slim strip along the foot of the window on the first visit, a glass
+   card floating bottom right when reopened; it never sits in the page flow. From 768px "/" keeps a corner bubble after a choice (.bub, shell.css).
+   Tokens only; nothing animates at rest. --ck-lift lifts the card over the bottom row or the corner bubbles; --cc-room is the strip's height plus a
+   gap, kept free after the last thing on the page while it shows (added at the end, so nothing on screen moves). */
 
 html.rh{--ck-lift:var(--dock-clear,0px)}
 html.rh div.cc.lg{position:fixed;right:max(var(--sp-4),env(safe-area-inset-right));bottom:calc(max(var(--sp-4),env(safe-area-inset-bottom)) + var(--ck-lift));z-index:var(--z-dialog);box-sizing:border-box;
   max-height:calc(100dvh - 2 * var(--sp-4) - var(--ck-lift));overflow-y:auto;border-radius:var(--r-xl);color:var(--ink);transform-origin:100% 100%;
   background-color:color-mix(in oklab,var(--solid) 78%,transparent);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6)}
-.cc[data-view="bar"]{width:min(560px,100% - 2 * var(--sp-4))}
 .cc[data-view="panel"]{width:min(420px,100% - 2 * var(--sp-4))}
 .cc-face{box-sizing:border-box;width:100%}
-/* wide window: the bar takes the free right side and leaves the footer clear (208 = half the footer 184, the bar's inset 16 and a gap 8) */
-@media (min-width:1200px){.cc[data-view="bar"]{width:min(560px,calc(50% - 208px))}}
-/* just above that width the message takes 2 or 3 lines depending on the font: 3 are held, so the card keeps its size when the web font arrives */
-@media (min-width:1200px) and (max-width:1239.98px){.cc-bar .cc-msg{min-height:4.5em}}
-@media (max-width:1199.98px){
-  html:has(.cc[data-view="bar"]) .foot{padding-bottom:calc(max(var(--sp-4),env(safe-area-inset-bottom)) + var(--ck-lift) + var(--cc-room,0px))}
-}
+/* the strip stands between the two corner bubbles, on their line */
+html.rh div.cc.lg[data-view="bar"]{left:calc(max(var(--bub-inset),env(safe-area-inset-left)) + var(--bub) + var(--sp-2));right:calc(max(var(--bub-inset),env(safe-area-inset-right)) + var(--bub) + var(--sp-2));
+  bottom:max(var(--sp-4),env(safe-area-inset-bottom));width:auto;max-width:880px;margin-inline:auto;border-radius:var(--r-pill)}
+html:has(.cc[data-view="bar"]) body{padding-bottom:var(--cc-room,0px)}
+html.rh:has(.cc[data-view="bar"]){scroll-padding-bottom:calc(var(--dock-clear,0px) + var(--cc-room,0px) + max(var(--sp-4),env(safe-area-inset-bottom)))}   /* a focused control is not left under it */
 /* one floating surface at a time: the undecided question waits while the Tools, the search bar, a dialog or a stock sheet is open */
 html:has(.share-ov,.st-ov,.qj-panel,#tb-tools) .cc[data-view="bar"]{visibility:hidden}
 
@@ -27,8 +25,10 @@ html:has(.share-ov,.st-ov,.qj-panel,#tb-tools) .cc[data-view="bar"]{visibility:h
 .cc-b.primary{background:var(--accent-fill);color:#fff;box-shadow:none}
 html.rh .cc :is(button,a):focus-visible{outline:2.5px solid var(--ink);outline-offset:2px}
 
-/* bar: the message over the actions */
-.cc-bar{padding:var(--sp-4);display:grid;gap:var(--sp-4)}
+/* bar: one row, the message then the actions, equal in width */
+.cc-bar{display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-5)}
+.cc-bar .cc-msg{flex:1;min-width:0;font-size:.82rem;line-height:1.3}
+.cc-bar .cc-actions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
 .cc-msg{margin:0;font-size:.95rem;line-height:1.5}
 .cc-msg a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .cc-actions{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
@@ -60,13 +60,14 @@ html.rh .cc :is(button,a):focus-visible{outline:2.5px solid var(--ink);outline-o
   html.rh[data-row] div.cc.lg{bottom:calc(var(--dock-gap) + env(safe-area-inset-bottom) + var(--dock-h) + var(--sp-2))}
   .cc-msg{font-size:.88rem;line-height:1.4}
   .cc-b{min-height:44px;padding:var(--sp-2) var(--sp-3);font-size:.86rem}
-  /* the first-visit bar is one row, 52px, as wide as the bottom bar: a short message and two equal buttons */
-  html.rh div.cc.lg[data-view="bar"]{left:var(--bub-inset);right:var(--bub-inset);width:auto;border-radius:var(--r-pill)}
-  .cc-bar{display:flex;align-items:center;gap:var(--sp-2);padding:6px 14px}
-  .cc-bar .cc-msg{flex:1;min-width:0;font-size:.82rem;line-height:1.25}
+  /* the first-visit strip is the floor of the window, edge to edge, 44px: a short message and two equal buttons. The bottom row stands on it */
+  html.rh div.cc.lg[data-view="bar"]{left:0;right:0;bottom:0;max-width:none;border-radius:0;padding-bottom:env(safe-area-inset-bottom)}
+  html.rh[data-row]:has(.cc[data-view="bar"]){--dock-gap:calc(var(--cc-room,52px) - var(--sp-1) - env(safe-area-inset-bottom))}
+  .cc-bar{gap:var(--sp-2);padding:2px var(--sp-2) 2px var(--sp-4)}
+  .cc-bar .cc-msg{line-height:1.25}
   .cc-bar .cc-msg a{display:flex;align-items:center;min-height:40px}
-  .cc-bar .cc-actions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
-  .cc-bar .cc-b{min-height:40px;padding:0 var(--sp-3);font-size:.82rem}
+  .cc-bar .cc-b{position:relative;min-height:40px;padding:0 var(--sp-3);font-size:.82rem}
+  .cc-bar .cc-b::after{content:"";position:absolute;inset:-2px 0}   /* a 44px target */
 }
 @media (max-width:374.98px){.cc-bar .cc-b{padding:0 var(--sp-2)}.cc-bar .cc-msg{font-size:.76rem}}
 @media print{.cc,.cc-dot{display:none!important}}

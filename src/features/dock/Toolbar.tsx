@@ -1,10 +1,12 @@
-// The floating toolbar of /dashboard and /brief (theme/dock.css). Two icon-only corner bubbles (.bub, theme/shell.css): Ask AI bottom left, Tools
+// The floating toolbar of /dashboard and /brief, and on phones of "/" too (theme/dock.css). Two icon-only corner bubbles (.bub, theme/shell.css): Ask AI bottom left, Tools
 // bottom right, whose dock opens leftward from 768px. Phones: one bottom row, search circle | page pill | tools circle, with the tools in a tray above.
 // Escape closes the innermost panel and gives the focus back; a press or a Tab outside closes everything. Hidden while a phone keyboard is open.
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Dock } from '../../components/Dock';
 import { Icon } from '../../components/icons';
 import { useKeyboardOpen } from '../../components/usePhone';
+import { pageKey } from '../../lib/pages';
 import '../../theme/dashboard.css';
 import '../../theme/dock.css';
 import { AddIdea } from '../buynext/AddIdea';
@@ -14,6 +16,7 @@ import { usePositionDialog } from '../dashboard/usePositionDialog';
 import { CashDialog } from '../plan/CashDialog';
 import { usePortfolio } from '../portfolio/PortfolioContext';
 import { closeQuickJump, isMac, openQuickJump, useQuickJump } from '../search/quickJumpStore';
+import { unreadUpdate } from '../updates/updatesStore';
 import { closeOverlay, openOverlay, useOverlay } from './overlayStore';
 import { Tools } from './Tools';
 import type { Pop, Quick } from './Tools';
@@ -33,6 +36,7 @@ export const Toolbar = ({ member }: { member: boolean }) => {
   const positionDialog = usePositionDialog();
   const { plan } = usePortfolio();
   const { currency, convert } = useCurrency();
+  const fresh = pageKey(useLocation().pathname) === '/' && unreadUpdate(); // the dot of the Updates bubble, which phones do not have
 
   useEffect(() => {
     if (open) dock.current?.querySelector<HTMLElement>('.tb-tool')?.focus({ preventScroll: true });
@@ -84,8 +88,9 @@ export const Toolbar = ({ member }: { member: boolean }) => {
           onAnimationEnd={(e) => { if (!open && e.animationName.startsWith('dock-')) setKept(false); }}>
           {shown && <i className="tb-surf lg" aria-hidden="true" />}
           {shown && <div id="tb-tools" className="tb-tools dock-tray lg" role="group" aria-label="Tools"><Tools member={member} pop={pop} onPop={setPop} onQuick={quick} /></div>}
-          <button ref={toggle} type="button" className="tb-toggle bub tip-r" aria-label="Tools" aria-expanded={open} aria-controls={shown ? 'tb-tools' : undefined} onClick={() => (open ? closeOverlay() : openOverlay('tools'))}>
+          <button ref={toggle} type="button" className="tb-toggle bub tip-r" aria-label={fresh ? 'Tools, new update' : 'Tools'} aria-expanded={open} aria-controls={shown ? 'tb-tools' : undefined} onClick={() => (open ? closeOverlay() : openOverlay('tools'))}>
             <Icon name={open ? 'close' : 'tools'} />
+            {fresh && !open && <span className="upd-dot" aria-hidden="true" />}
             <span className="bub-tip" aria-hidden="true">Tools</span>
           </button>
         </div>

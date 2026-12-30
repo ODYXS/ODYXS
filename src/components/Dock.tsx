@@ -1,5 +1,5 @@
-// The phone's bottom bar: Home | Dashboard | Plan | Brief in equal columns, between two round buttons (the toolbar's on the working pages,
-// Updates and Cookies on "/"). Holdings and Watchlist are reached from the dashboard's own tabs. A tap on the current item goes back to the top.
+// The phone's bottom bar: Home | Dashboard | Plan | Brief in equal columns, between the toolbar's two round buttons (Ask AI and Tools).
+// Holdings and Watchlist are reached from the dashboard's own tabs. A tap on the current item goes back to the top.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { dockCurrent, dockItems } from '../features/dock/dockMath';
@@ -8,7 +8,7 @@ import { pageKey } from '../lib/pages';
 import { Icon } from './icons';
 import { useLiquidIndicator } from './LiquidTabs';
 
-// the bar is drawn anew between "/" and the other pages: the pill still glides from the item it was on
+// the bar is drawn anew after a page without it: the pill still glides from the item it was on
 let last: string | null = null;
 
 export const Dock = () => {

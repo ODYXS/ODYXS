@@ -1,12 +1,12 @@
 // ODYXS service worker: keeps copies of the site's own public files (page shell, scripts, styles, icons) so the installed app opens without a
-// network. It never answers or stores /api/*, another origin (Supabase, fonts), a request that is not a GET or one with an Authorization header:
+// network. A page or dialog that loads on demand (src/lib/onDemand.tsx, the lazy routes) is kept once it has been fetched. It never answers or stores /api/*, another origin (Supabase, fonts), a request that is not a GET or one with an Authorization header:
 // those go to the network as if there were no worker.
 // A new deploy: pages are network-first, so the next load or reload gets the new HTML and, through it, the new hashed files.
 // Change VERSION when the rules below change: the old caches are then deleted.
 const VERSION = 'v1';
 const SHELL = `odyxs-shell-${VERSION}`;   // the page shell, under '/', and the unhashed static files
 const ASSETS = `odyxs-assets-${VERSION}`;  // hashed build files: one name is always the same content
-const KEEP = 40;                           // hashed files kept (several builds' worth): the oldest drop out
+const KEEP = 200;                          // hashed files kept (several builds of about 55): the oldest drop out, so one build must fit with room to spare
 
 const isHtml = (res) => (res.headers.get('Content-Type') || '').includes('text/html');
 const isFile = (res) => res.status === 200 && !isHtml(res);

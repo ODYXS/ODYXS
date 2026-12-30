@@ -30,6 +30,7 @@ import * as stockFinancials from './api/stock/[symbol]/financials';
 import * as stressTest from './api/stress-test';
 import { botBriefFormatting, latestBotBrief } from './_lib/botBrief';
 import { errorJson } from './_lib/http';
+import { withSecurityHeaders } from './_lib/securityHeaders';
 import { NOT_FOUND_META, PAGE_META, pageKey, SITE_URL } from '../src/lib/pages';
 import type { Env } from './_lib/types';
 
@@ -117,7 +118,7 @@ export const route = async (request: Request, env: WorkerEnv): Promise<Response>
 // scheduled: the cron in wrangler.toml formats a bot brief stored without formatting (one AI call) and rebuilds the fallback brief ahead of visitors.
 // One log line per run; a failure is logged and still thrown, so Cloudflare counts the run as failed.
 export default {
-  fetch: route,
+  fetch: async (request, env) => withSecurityHeaders(await route(request, env)),
   scheduled: async (_event, env) => {
     try {
       const bot = await latestBotBrief(env);
