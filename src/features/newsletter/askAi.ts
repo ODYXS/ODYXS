@@ -86,12 +86,12 @@ export const parseAskResponse = (raw: unknown): AskResponse | null => {
 };
 
 // While the text streams: a last line starting "Follow-ups:" (or the beginning of those words) is left out; 'done' brings them as chips.
-const FOLLOW_UPS = 'follow-ups:';
+const FOLLOW_UPS = ['follow-ups:', 'follows-ups:'];
 export const streamedText = (text: string): string => {
   const shown = text.trimEnd();
   const at = shown.lastIndexOf('\n') + 1;
   const last = shown.slice(at).replace(/^[\s*_#]+/, '').toLowerCase();
-  return last && (FOLLOW_UPS.startsWith(last) || last.startsWith(FOLLOW_UPS)) ? shown.slice(0, at).trimEnd() : shown;
+  return last && FOLLOW_UPS.some((label) => label.startsWith(last) || last.startsWith(label)) ? shown.slice(0, at).trimEnd() : shown;
 };
 
 // One block of text/event-stream -> an event of the contract, or null.

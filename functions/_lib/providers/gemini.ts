@@ -8,6 +8,7 @@ const BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 export const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 // Generous on purpose: thinking tokens can use part of this cap before any text is written.
 const MAX_OUTPUT_TOKENS = 800;
+const STREAM_MAX_OUTPUT_TOKENS = 2048; // Ask AI: one live answer stopped mid-sentence, most likely on thinking tokens
 const MODEL_RE = /^[A-Za-z0-9._-]{1,64}$/;
 export const GEMINI_RETRY_DELAY_MS = 400;
 
@@ -61,7 +62,7 @@ export const askGemini = async (env: Env, system: string, parts: InputPart[], si
 
 // streamGenerateContent sends the same body shape in pieces; only the last one carries a finishReason.
 async function* streamGemini(env: Env, system: string, user: string, signal: AbortSignal): AsyncGenerator<string> {
-  const { url, headers, body } = requestOf(env, 'streamGenerateContent', system, [{ text: user }], { maxOutputTokens: MAX_OUTPUT_TOKENS, temperature: 0.2 });
+  const { url, headers, body } = requestOf(env, 'streamGenerateContent', system, [{ text: user }], { maxOutputTokens: STREAM_MAX_OUTPUT_TOKENS, temperature: 0.2 });
   const address = `${url}${url.includes('?') ? '&' : '?'}alt=sse`;
   for await (const event of await retryOnce(signal, () => postSse(address, headers, body, signal))) {
     const b = (event ?? {}) as GeminiBody & { error?: unknown };

@@ -156,11 +156,24 @@ describe('fencing', () => {
   });
 });
 
+describe('the answer language', () => {
+  it('names it for English and French questions, and leaves it to the model otherwise', () => {
+    const line = (question: string) => buildUserMessage({ question, tickers: [] }).split('\n').find((l: string) => l.startsWith('Write the answer'));
+    for (const q of ['Why is NVDA moving today?', 'Compare CW8 and an S&P 500 ETF', 'Am I too concentrated?']) expect(line(q), q).toContain('in English.');
+    for (const q of ['Pourquoi le CAC 40 baisse ?', 'Et la semaine dernière ?']) expect(line(q), q).toContain('in French.');
+    expect(line('MSFT P/E?')).toBeUndefined();
+  });
+});
+
 describe('splitFollowUps', () => {
   it('takes the last line off and returns at most three clean questions', () => {
     expect(splitFollowUps('Up 1%.\n\nFollow-ups: When are earnings? | Why? | "And AMD?" | Four?')).toEqual({ answer: 'Up 1%.', followUps: ['When are earnings?', 'Why?', 'And AMD?'] });
     expect(splitFollowUps('Up.\n**Follow-ups:**\n- One?\n- Two?')).toEqual({ answer: 'Up.', followUps: ['One?', 'Two?'] });
     expect(splitFollowUps(`Up.\nFollow-ups: ${'x'.repeat(81)} | Ok? | Ok?`).followUps).toEqual(['Ok?']);
+  });
+
+  it('takes the misspelt label the live model wrote', () => {
+    expect(splitFollowUps('Up.\n\nFollows-ups: One? | Two?')).toEqual({ answer: 'Up.', followUps: ['One?', 'Two?'] });
   });
 
   it('leaves an answer without the line alone, and drops a label the token cap cut', () => {

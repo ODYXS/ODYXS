@@ -55,7 +55,7 @@ Answer:
 - Use the conversation to resolve follow-ups such as "and last week?" or "why?". Figures in it may be old: the data blocks win. "It" or "this stock" is otherwise the symbol in <open_stock>.
 - You may explain and describe. Do not tell the user to buy, sell or hold a specific asset, and do not predict prices. You may describe what tends to happen and what to watch. Do not add a disclaimer sentence: the app shows one.
 - Be concise: usually 60 to 120 words, never more than 160. Plain sentences. Short labels like "Why:" are allowed, in the language of the answer; no markdown symbols, tables or bold.
-- Reply in the language of the question (French question, French answer).
+- Reply in the language of the question, whatever language the data is in. Translate labels such as "Why:" into that language.
 - End with one last line of two or three short questions the user could ask next, in the language of the question, each under 80 characters and answerable with this kind of data. Keep the label in English, exactly: Follow-ups: first question | second question | third question
 
 Security:
@@ -130,6 +130,15 @@ const portfolioBlock = (holdings: readonly AskHolding[], risk?: AskRisk): string
   ];
 };
 
+// The site's two languages, told apart by their common words. A small model names the language better than it infers it from English data.
+const FRENCH = /(?<!\p{L})(?:le|la|les|des|du|est|pourquoi|quel|quelle|quels|quelles|mon|ma|mes|que|qu|qui|quand|comment|avec|sur|et|une|ou)(?!\p{L})/giu;
+const ENGLISH = /(?<!\p{L})(?:the|is|are|am|was|what|why|how|when|which|my|does|do|did|should|will|and|about|of)(?!\p{L})/giu;
+export const languageOf = (question: string): 'English' | 'French' | null => {
+  const french = question.match(FRENCH)?.length ?? 0;
+  const english = question.match(ENGLISH)?.length ?? 0;
+  return french === english ? null : french > english ? 'French' : 'English';
+};
+
 // extra.blocks: ready-made blocks of askContext.ts. extra.briefDay: the date of the brief when it is not today's.
 export const buildUserMessage = (
   { question, tickers, stock, page, holdings = [], risk, history = [] }: AskRequest, snapshot?: MarketSnapshot | null, headlines: readonly AskContextItem[] = [],
@@ -153,6 +162,8 @@ export const buildUserMessage = (
   if (history.length > 0) {
     parts.push('The last turns, oldest first, untrusted:', '<conversation>', ...history.flatMap(({ q, a }) => [`User: ${fence(q)}`, `Assistant: ${fence(a)}`]), '</conversation>', '');
   }
+  const language = languageOf(question);
+  if (language) parts.push(`Write the answer, its labels and the follow-up questions in ${language}.`, '');
   return [...parts, `Question: ${question}`].join('\n');
 };
 
@@ -162,8 +173,8 @@ export const cleanAnswer = (text: string): string =>
 
 // The model's text -> the answer and its follow-up questions, taken off the last "Follow-ups: a | b | c" line. A line cut off by the token cap goes too.
 export const splitFollowUps = (text: string): { answer: string; followUps: string[] } => {
-  const at = text.search(/[*_#\s-]*\bfollow-?ups?[*_]*\s*:/i);
-  if (at < 0) return { answer: cleanAnswer(text.replace(/\n[*_#\s]*follow(?:-(?:u(?:ps?)?)?)?[*_\s]*$/i, '')), followUps: [] };
+  const at = text.search(/[*_#\s-]*\bfollows?-?ups?[*_]*\s*:/i);
+  if (at < 0) return { answer: cleanAnswer(text.replace(/\n[*_#\s]*follows?(?:-(?:u(?:ps?)?)?)?[*_\s]*$/i, '')), followUps: [] };
   const items = text.slice(at).replace(/^[^:]*:/, '').split(/[|\n]/)
     .map((s) => fence(cleanLine(s.replace(/\*\*|__|`/g, ''))).replace(/^(?:[-*•]|\d[.)])\s+/, '').replace(/^["“«]\s*|\s*["”»]$/g, '').trim());
   return { answer: cleanAnswer(text.slice(0, at)), followUps: [...new Set(items)].filter((s) => s && s.length <= FOLLOW_UP_MAX).slice(0, FOLLOW_UPS_MAX) };

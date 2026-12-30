@@ -86,7 +86,7 @@ describe('response and stream', () => {
   });
 
   it('hides a trailing Follow-ups line and its beginning, nothing else', () => {
-    for (const tail of ['F', 'Follow-u', 'Follow-ups:', '**Follow-ups:** A? | B?']) expect(streamedText(`Why: news.\n${tail}`), tail).toBe('Why: news.');
+    for (const tail of ['F', 'Follow-u', 'Follow-ups:', 'Follows-ups: A?', '**Follow-ups:** A? | B?']) expect(streamedText(`Why: news.\n${tail}`), tail).toBe('Why: news.');
     expect(streamedText('Why: news.\nFees are low.')).toBe('Why: news.\nFees are low.');
     expect(streamedText('Follow-ups: are a thing.\nYes.')).toBe('Follow-ups: are a thing.\nYes.');
   });

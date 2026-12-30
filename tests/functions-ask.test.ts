@@ -194,7 +194,7 @@ describe('POST /api/ask chain', () => {
     const body = JSON.parse(String(init.body));
     expect(body).toEqual({
       model: GROQ_MODELS[0],
-      messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: 'Question: What is a bond?' }],
+      messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: 'Write the answer, its labels and the follow-up questions in English.\n\nQuestion: What is a bond?' }],
       max_completion_tokens: 700,
       temperature: 0.2,
     });
@@ -464,7 +464,7 @@ describe('market snapshot', () => {
   it('sends no block when there is no snapshot, and never calls the data hosts without an AI key', async () => {
     const calls = mockFetch(() => jsonRes(geminiOk('ok')), idle);
     await post({ question: 'How is the market today?' });
-    expect(JSON.parse(String(calls[0].init.body)).contents[0].parts[0].text).toBe('Question: How is the market today?');
+    expect(JSON.parse(String(calls[0].init.body)).contents[0].parts[0].text).toBe('Write the answer, its labels and the follow-up questions in English.\n\nQuestion: How is the market today?');
     const spy = vi.fn(async () => new Response('x'));
     vi.stubGlobal('fetch', spy);
     expect((await post({ question: 'How is the market today?' }, { env: {} })).status).toBe(503);
@@ -477,7 +477,7 @@ describe('prompt', () => {
     const ok = parseAskBody({ question: 'Is it cheap?', stock: 'NVDA', page: 'dashboard' });
     expect(ok).toEqual({ question: 'Is it cheap?', tickers: [], stock: 'NVDA', page: 'dashboard' });
     const msg = buildUserMessage(ok!);
-    expect(msg).toBe('The user is on their portfolio dashboard.\n\nTicker symbol open on screen:\n<open_stock>\nNVDA\n</open_stock>\n\nQuestion: Is it cheap?');
+    expect(msg).toBe('The user is on their portfolio dashboard.\n\nTicker symbol open on screen:\n<open_stock>\nNVDA\n</open_stock>\n\nWrite the answer, its labels and the follow-up questions in English.\n\nQuestion: Is it cheap?');
     for (const bad of [{ stock: 'nvda' }, { stock: 'NVDA 100 shares' }, { stock: 5 }, { stock: null }, { page: 'admin' }, { page: 'constructor' }, { page: ['home'] }, { amount: 100 }])
       expect(parseAskBody({ question: 'Is it cheap?', ...bad }), JSON.stringify(bad)).toBeNull();
     expect(SYSTEM).toContain('<open_stock>');
