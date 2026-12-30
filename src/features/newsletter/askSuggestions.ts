@@ -1,15 +1,18 @@
 // Pure helpers for Ask AI: the suggested questions and the client-side filter.
-// Nothing here touches the DOM or the network. Suggestions are general questions only (no facts, no figures), the kind a model can
-// answer from general knowledge plus the brief's headlines; questions about this site itself would get invented answers.
-export type Suggestion = { id: string; title: string; keywords: readonly string[] };
+// Nothing here touches the DOM or the network. Suggestions are specific questions the server can answer with data (quotes, earnings dates,
+// news, fund facts, the brief), with no figure written here; questions about this site itself would get invented answers.
+// mine: about the reader's own holdings, so offered only when signed in with some. Those come first: the top three show before any typing.
+export type Suggestion = { id: string; title: string; keywords: readonly string[]; mine?: true };
 
 export const SUGGESTIONS: readonly Suggestion[] = [
-  { id: 'mood', title: 'What is the market mood in today\u2019s brief?', keywords: ['mood', 'sentiment', 'week', 'markets', 'overview', 'headlines', 'news'] },
-  { id: 'earnings', title: 'Why do earnings reports move share prices?', keywords: ['earnings', 'results', 'eps', 'quarter', 'calendar', 'dates', 'stocks'] },
-  { id: 'oecd', title: 'What does the OECD do?', keywords: ['oecd', 'economy', 'policy', 'research', 'imf'] },
-  { id: 'inflation', title: 'What is inflation and why does it matter?', keywords: ['inflation', 'prices', 'cpi', 'cost of living'] },
-  { id: 'rates', title: 'How do interest rates affect stocks and bonds?', keywords: ['rates', 'interest', 'central bank', 'fed', 'ecb', 'bonds'] },
-  { id: 'etf', title: 'What is an ETF?', keywords: ['etf', 'fund', 'index', 'diversification'] },
+  { id: 'moved', mine: true, title: 'What moved my holdings today?', keywords: ['holdings', 'portfolio', 'movers', 'news'] },
+  { id: 'my-earnings', mine: true, title: 'Which of my holdings report earnings soon?', keywords: ['earnings', 'results', 'calendar', 'dates', 'portfolio'] },
+  { id: 'concentrated', mine: true, title: 'Am I too concentrated?', keywords: ['concentration', 'diversification', 'risk', 'weights', 'portfolio'] },
+  { id: 'nasdaq', title: 'Why is the Nasdaq moving today?', keywords: ['nasdaq', 'markets', 'tech', 'index', 'news'] },
+  { id: 'cac', title: 'Why is the CAC 40 moving today?', keywords: ['cac', 'markets', 'france', 'europe', 'index'] },
+  { id: 'msft', title: 'When are Microsoft\u2019s next earnings and what is expected?', keywords: ['msft', 'earnings', 'results', 'eps', 'calendar', 'dates'] },
+  { id: 'etfs', title: 'Compare CW8 and an S&P 500 ETF', keywords: ['etf', 'fund', 'fees', 'msci world', 'compare'] },
+  { id: 'dollar', title: 'What does today\u2019s EUR/USD rate mean for US stocks held in euros?', keywords: ['dollar', 'euro', 'currency', 'exchange rate', 'fx'] },
 ];
 
 // Every word typed must appear in the title or a keyword (case-insensitive); an empty query lists everything.

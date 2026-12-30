@@ -30,8 +30,7 @@ export const fetchText = async (url: string, init: RequestInit = {}): Promise<st
   return res.text();
 };
 
-// One POST of a JSON body, no retry: the Ask AI chain moves on to the next provider instead. The caller's signal carries the timeout.
-export const postJson = async (url: string, headers: Record<string, string>, body: unknown, signal: AbortSignal): Promise<unknown> => {
+const post = async (url: string, headers: Record<string, string>, body: unknown, signal: AbortSignal): Promise<Response> => {
   let res: Response;
   try {
     res = await fetch(url, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
@@ -42,11 +41,44 @@ export const postJson = async (url: string, headers: Record<string, string>, bod
     await res.body?.cancel().catch(() => {});
     throw new ProviderError(`HTTP ${res.status}`);
   }
+  return res;
+};
+
+// One POST of a JSON body, no retry: the Ask AI chain moves on to the next provider instead. The caller's signal carries the timeout.
+export const postJson = async (url: string, headers: Record<string, string>, body: unknown, signal: AbortSignal): Promise<unknown> => {
+  const res = await post(url, headers, body, signal);
   try {
     return await res.json();
   } catch {
     throw new ProviderError('invalid JSON or timeout');
   }
+};
+
+// The same POST for an answer that comes as server-sent events. Resolves once the upstream accepted it, then gives the JSON of each `data:` line.
+export const postSse = async (url: string, headers: Record<string, string>, body: unknown, signal: AbortSignal): Promise<AsyncGenerator<unknown>> => {
+  const res = await post(url, headers, body, signal);
+  return (async function* () {
+    const reader = res.body?.getReader();
+    if (!reader) return;
+    const decoder = new TextDecoder();
+    let rest = '';
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        const lines = (rest + (done ? `${decoder.decode()}\n` : decoder.decode(value, { stream: true }))).split(/\r?\n/);
+        rest = lines.pop() ?? '';
+        for (const line of lines) {
+          const data = line.startsWith('data:') ? line.slice(5).trim() : '';
+          if (data && data !== '[DONE]') yield JSON.parse(data) as unknown;
+        }
+        if (done) return;
+      }
+    } catch {
+      throw new ProviderError('stream broken or timeout');
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+  })();
 };
 
 export const fetchJson = async (url: string, init: RequestInit = {}): Promise<unknown> => {

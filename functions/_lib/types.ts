@@ -123,6 +123,7 @@ export type AiProvider = {
   id: AiProviderId;
   configured: boolean; // false = no key: skipped, never fetched
   answer: (system: string, user: string, signal: AbortSignal, maxTokens?: number) => Promise<string>;
+  stream: (system: string, user: string, signal: AbortSignal) => AsyncGenerator<string>; // the same answer in pieces; throws like answer()
 };
 
 // Daily (or weekly, for 5y) closes of one symbol: t is the exchange's local date, ascending.

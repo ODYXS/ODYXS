@@ -2,27 +2,15 @@
 // Each source is cached on its own: price 60 s, the year of daily bars 6 h, fundamentals a day. At most 5 upstream calls.
 import { cached, TTL } from '../_lib/cache';
 import { errorJson, json } from '../_lib/http';
-import { finnhubProvider, getFinnhubValuation } from '../_lib/providers/finnhub';
+import { nextEarnings } from '../_lib/nextEarnings';
+import { getFinnhubValuation } from '../_lib/providers/finnhub';
 import { getYahooDetail, getYahooFundamentals, getYahooYear } from '../_lib/providers/yahoo';
 import { rateLimited } from '../_lib/ratelimit';
 import { avgVolume, dividendYield, valuation } from '../_lib/stockMath';
 import { parseSymbols, regionOf } from '../_lib/symbols';
 import type { Env, StockDetail } from '../_lib/types';
 
-const EARNINGS_DAYS = 90;
-const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const soft = <T>(promise: Promise<T>): Promise<T | null> => promise.catch(() => null);
-
-const nextEarnings = async (env: Env, symbol: string): Promise<StockDetail['nextEarnings']> => {
-  const from = day(Date.now());
-  // wrapped in an object: cached() treats a bare null as a miss
-  const { next } = await cached(env, `stock:earnings:${symbol}:${from}`, TTL.earnings, async () => {
-    const events = await finnhubProvider(env).getEarnings!(from, day(Date.now() + EARNINGS_DAYS * 86_400_000), [symbol]);
-    const first = events.filter((e) => e.date >= from).sort((a, b) => a.date.localeCompare(b.date))[0];
-    return { next: first ? { date: first.date, ...(first.hour && { hour: first.hour }), epsEstimate: first.epsEstimate } : null };
-  });
-  return next;
-};
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const limited = rateLimited(request);

@@ -115,7 +115,20 @@ export type EarningsResponse = { status: 'ok' | 'unconfigured'; events: Earnings
 // /api/ask (POST): a plain-text AI answer. Errors come back as { error } with 400, 403, 429, 502 or 503.
 export type AskProvider = 'gemini' | 'groq';
 
-export type AskResponse = { answer: string; provider: AskProvider; disclaimer: string };
+// Optional in the request: holdings (signed in only, percent of the portfolio, never amounts), the dashboard's risk score, the last turns
+// (kept in memory only) and stream: true for text/event-stream.
+export const ASK_HOLDINGS_MAX = 10;
+export const ASK_HISTORY_MAX = 3;
+export const ASK_HISTORY_Q_MAX = 500;
+export const ASK_HISTORY_A_MAX = 1200;
+export type AskHolding = { ticker: string; weight: number }; // weight 0..100, one decimal
+export type AskRisk = { score: number; level: 'low' | 'moderate' | 'elevated' | 'high' }; // score: integer 0..100
+export type AskTurn = { q: string; a: string };
+
+// followUps: at most 3, at most 80 characters each. sources: short labels such as "Yahoo, 29 Dec" or "Brief, 29 Dec".
+export type AskResponse = { answer: string; provider: AskProvider; disclaimer: string; followUps?: string[]; sources?: string[] };
+// One `data:` line of the stream. 'done' carries the final cleaned answer, which replaces the text shown from the deltas.
+export type AskStreamEvent = { type: 'delta'; text: string } | ({ type: 'done' } & AskResponse);
 
 // POST /api/brief (publish): body { text, title? }. Errors come back as { error } with 400, 401, 403, 429, 502 or 503.
 export type PublishBriefResponse = { ok: true; mode: 'editorial' | 'direct'; brief: Brief };

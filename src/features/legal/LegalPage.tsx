@@ -126,9 +126,13 @@ export const LegalPage = () => {
             </p>
             <p>
               Ask AI answers are written by an AI model (Google Gemini, or Groq as a fallback). They are general information, not advice, and they can be
-              wrong or out of date. Your question, your ticker symbols if you are signed in (no quantities or amounts), the name of the page you are on, the symbol of the stock you have open and the headlines of the brief are sent to that provider to produce the answer. Ask AI
-              stores no questions and no answers. Do not enter personal or sensitive information, such as your name, account numbers or details of your
-              own finances. The free tiers of these services may allow the provider to use submitted content, for example to improve their models:
+              wrong or out of date. Your question, the name of the page you are on, the symbol of the stock you have open and the headlines of the brief
+              are sent to that provider to produce the answer. If you are signed in, it also receives the ticker symbols you hold or watch, up to 10 of
+              your holdings with their weight in percent of your portfolio, and your risk score and level when the dashboard has worked them out, never
+              quantities or amounts. A follow-up question is sent with the last questions and answers of the conversation (up to 3), which your browser
+              keeps in memory only until you close Ask AI. To find figures and news, our server looks up the companies and funds your question names, the stock
+              you have open and your largest holdings at the market data sources above: only a symbol or a name goes to them. Ask AI stores no questions and no answers. Do not enter personal or sensitive information,
+              such as your name, account numbers or details of your own finances. The free tiers of these services may allow the provider to use submitted content, for example to improve their models:
               check the terms of Google and Groq before you ask.
             </p>
             <p>
@@ -179,7 +183,7 @@ export const LegalPage = () => {
             <p>
               The code does not sell or share this data, and has no analytics, advertising or tracking scripts. Two things to know: the page loads the Geist
               font from Google Fonts, so Google sees a normal font request from your browser, and our servers use your IP address briefly in memory to limit
-              how often the data endpoints, Ask AI, the stress test, the daily AI check and the screenshot reader are called (for the last three, your account id too). When prices load, only ticker symbols and currency codes are passed on to the data sources above, not your name or email. When you use Ask AI, your question, ticker symbols and page name go to the AI provider. The stress test sends the ticker with percentages and scores, never amounts or quantities. A position screenshot goes to Google Gemini with everything visible on it, amounts included, only when you send one.
+              how often the data endpoints, Ask AI, the stress test, the daily AI check and the screenshot reader are called (for the last three, your account id too). When prices load, only ticker symbols and currency codes are passed on to the data sources above, not your name or email. When you use Ask AI, your question, ticker symbols and page name go to the AI provider, with your holding weights in percent and your risk score if you are signed in, and the last turns of the conversation with a follow-up. The stress test sends the ticker with percentages and scores, never amounts or quantities. A position screenshot goes to Google Gemini with everything visible on it, amounts included, only when you send one.
             </p>
             <p>
               Only you can read a stored AI check answer: row level security limits it to your own account, and nobody can edit it. Answers older than

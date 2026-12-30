@@ -28,6 +28,7 @@ import type { Idea } from './ideas';
 import { adviceBlockedReason, adviceInput } from './riskAdviceMath';
 import { RiskAdvice } from './RiskAdvice';
 import { portfolioRisk, riskSummary } from './riskMath';
+import { publishRisk } from './riskStore';
 import type { Factor, Kind, RiskHistory, RiskLevel, RiskStatus } from './riskMath';
 import { Trace } from './Trace';
 import { useRecommendations } from './useRecommendations';
@@ -249,6 +250,8 @@ const RiskBody = ({ rows, quotes, evo, positionsStatus, quotesStatus, extras, on
   const { snapshotRisk } = usePortfolio().monthLog;
   const settled = !loading && quotesStatus === 'ready' && evo.status === 'ready' && screen.status === 'ready' && rows.every((r) => !r.valuation.stale) && series?.staleSymbols.length === 0;
   useEffect(() => { if (settled && risk.score !== null) snapshotRisk(risk.score); }, [settled, risk.score, snapshotRisk]);
+  // the score on screen, for Ask AI
+  useEffect(() => { if (!loading) publishRisk(rows.map((r) => r.position), risk.score, risk.level); }, [loading, rows, risk.score, risk.level]);
   const { coverage } = risk;
   const stale = series?.staleSymbols ?? [];
   const [full, setFull] = useState(false);

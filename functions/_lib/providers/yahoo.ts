@@ -63,7 +63,8 @@ export const parseYahooHistory = (symbol: string, body: unknown): HistorySeries 
   const closes = result?.indicators?.quote?.[0]?.close;
   const stamps = result?.timestamp;
   const region = regionOf(symbol);
-  if (!result || !region || !Array.isArray(stamps) || !Array.isArray(closes)) throw new ProviderError('no data');
+  // an index has no region; only Ask AI asks for one (/api/history refuses the symbol before it gets here)
+  if (!result || (!region && !symbol.startsWith('^')) || !Array.isArray(stamps) || !Array.isArray(closes)) throw new ProviderError('no data');
   const gmtoffset = num(result.meta?.gmtoffset);
   const byDay = new Map<string, number>();
   stamps.forEach((ts, i) => {
@@ -73,7 +74,7 @@ export const parseYahooHistory = (symbol: string, body: unknown): HistorySeries 
   });
   if (byDay.size === 0) throw new ProviderError('no data');
   const points = [...byDay].map(([t, c]) => ({ t, c })).sort((a, b) => (a.t < b.t ? -1 : 1));
-  return { symbol, currency: currencyIn(result.meta?.currency, currencyOf(region)), points };
+  return { symbol, currency: currencyIn(result.meta?.currency, region ? currencyOf(region) : 'USD'), points };
 };
 
 export const getYahooHistory = async (symbol: string, range: HistoryRange): Promise<HistorySeries> => {

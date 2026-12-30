@@ -1,7 +1,7 @@
 // Groq, OpenAI-compatible chat completions (Ask AI fallback after Gemini). UNTESTED against the live API: shapes follow its docs.
 // The key travels in the Authorization header only. One attempt walks an ordered model list: it moves to the next id only when
 // Groq says the model is unknown or not allowed (HTTP 404 or 400); 429, 5xx and timeouts end the attempt and go to the chain.
-import { postJson, ProviderError } from '../backoff';
+import { postJson, postSse, ProviderError } from '../backoff';
 import type { AiProvider, Env } from '../types';
 
 const ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
@@ -33,30 +33,46 @@ export const parseGroq = (body: unknown): string => {
 
 const modelMissing = (err: unknown) => err instanceof ProviderError && (err.message === 'HTTP 404' || err.message === 'HTTP 400');
 
-export const groqProvider = (env: Env): AiProvider => ({
-  id: 'groq',
-  configured: !!env.GROQ_API_KEY,
-  answer: async (system, user, signal, maxTokens = MAX_COMPLETION_TOKENS) => {
-    const list = groqModelList(env.GROQ_MODEL);
-    const order = workingModel ? [workingModel, ...list.filter((m) => m !== workingModel)] : list;
-    let last = 'HTTP 404';
-    for (const model of order) {
-      const body = {
-        model,
-        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-        max_completion_tokens: maxTokens,
-        temperature: 0.2,
-      };
-      try {
-        const text = parseGroq(await postJson(ENDPOINT, { Authorization: `Bearer ${env.GROQ_API_KEY ?? ''}` }, body, signal));
-        workingModel = model;
-        return text;
-      } catch (err) {
-        if (!modelMissing(err)) throw err;
-        if (model === workingModel) workingModel = null; // the remembered model was retired: forget it
-        last = (err as ProviderError).message;
-      }
+// Walks the model list with one request each; what `send` gives back for the first accepted model is the result.
+const walkModels = async <T>(env: Env, send: (model: string) => Promise<T>): Promise<T> => {
+  const list = groqModelList(env.GROQ_MODEL);
+  const order = workingModel ? [workingModel, ...list.filter((m) => m !== workingModel)] : list;
+  let last = 'HTTP 404';
+  for (const model of order) {
+    try {
+      const result = await send(model);
+      workingModel = model;
+      return result;
+    } catch (err) {
+      if (!modelMissing(err)) throw err;
+      if (model === workingModel) workingModel = null; // the remembered model was retired: forget it
+      last = (err as ProviderError).message;
     }
-    throw new ProviderError(`${last} (all models)`);
-  },
-});
+  }
+  throw new ProviderError(`${last} (all models)`);
+};
+
+// tokens: the output cap when the call names none (Ask AI's structured answers need more than the default).
+export const groqProvider = (env: Env, tokens = MAX_COMPLETION_TOKENS): AiProvider => {
+  const headers = { Authorization: `Bearer ${env.GROQ_API_KEY ?? ''}` };
+  const bodyOf = (model: string, system: string, user: string, maxTokens: number) => ({
+    model,
+    messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+    max_completion_tokens: maxTokens,
+    temperature: 0.2,
+  });
+  return {
+    id: 'groq',
+    configured: !!env.GROQ_API_KEY,
+    answer: (system, user, signal, maxTokens = tokens) =>
+      walkModels(env, async (model) => parseGroq(await postJson(ENDPOINT, headers, bodyOf(model, system, user, maxTokens), signal))),
+    stream: async function* (system, user, signal) {
+      for await (const event of await walkModels(env, (model) => postSse(ENDPOINT, headers, { ...bodyOf(model, system, user, tokens), stream: true }, signal))) {
+        const e = event as { error?: unknown; choices?: { delta?: { content?: unknown } }[] } | null;
+        if (e?.error) throw new ProviderError('stream error');
+        const text = Array.isArray(e?.choices) ? e.choices[0]?.delta?.content : undefined;
+        if (typeof text === 'string' && text) yield text;
+      }
+    },
+  };
+};

@@ -40,6 +40,13 @@ html.rh .qj-in:focus-visible{outline:none;box-shadow:none}   /* the ring is on t
 .qj-note{color:var(--muted);font-size:.86rem}
 .qj-text{display:grid;gap:var(--sp-2);font-size:.95rem;line-height:1.55}
 .qj-err{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3)}
+/* the thread: earlier answers stay, smaller, above the newest one */
+.qj-ans[data-past]{gap:var(--sp-2);box-shadow:inset 0 calc(-1 * var(--bw)) 0 var(--hair)}
+.qj-ans[data-past] .qj-text{color:var(--muted);font-size:.86rem}
+/* follow-ups: the suggestion rows, as buttons, flush with the list's edges */
+.qj-follow{display:grid;margin-inline:calc(-1 * var(--sp-4))}
+.qj-follow .qj-opt{width:100%;margin:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+.qj-follow .qj-opt:hover{background:color-mix(in oklab,var(--accent) 16%,transparent)}
 .qj-skel{display:grid;gap:var(--sp-2)}
 .qj-skel i{display:block;height:var(--sp-3);border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 11%,transparent)}
 .qj-skel i:nth-child(1){width:70%}

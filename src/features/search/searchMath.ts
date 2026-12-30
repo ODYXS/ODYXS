@@ -39,6 +39,12 @@ export const typedTicker = (raw: string): string | null => {
   return /^[A-Z]{1,5}([.-][A-Z]{1,2})?$/.test(t) && regionOfTicker(t) ? t : null;
 };
 
+// a ticker and nothing else, meant as one: written in capitals or already held or watched. Under a thread it brings the list back.
+export const bareTicker = (raw: string, mine: readonly string[]): boolean => {
+  const t = typedTicker(raw);
+  return !!t && t.length > 1 && (raw.trim() === t || mine.includes(t));
+};
+
 // the dev pages keep their own dashboard and brief
 export const sectionPath = (id: SectionId, pathname: string): string => {
   const dev = pathname.startsWith('/dev/');
@@ -86,12 +92,14 @@ export const jumpItems = ({ query, held, watched, names, found, member, canQueue
   const mine = new Set([...held, ...watched]);
   const groupOf = (ticker: string): JumpGroup => (mine.has(ticker) ? 'Your tickers' : 'Search results');
   const stock = (ticker: string, meta: string): JumpItem => ({ key: `t-${ticker}`, title: ticker, name: names[ticker] ?? '', meta, group: groupOf(ticker), ticker });
+  // questions about "my holdings" need an account with some
+  const offered = SUGGESTIONS.filter((s) => !s.mine || (member && tickers.length > 0));
   const local: JumpItem[] = [
     ...tickers.map((t) => stock(t, 'Holding')),
     ...[...new Set(watched)].filter((t) => !tickers.includes(t)).map((t) => stock(t, 'Watchlist')),
     ...SECTIONS.filter((s) => member || !MEMBER_ONLY.includes(s.id)).map((s) => ({ key: `s-${s.id}`, title: s.label, name: '', meta: 'Section', group: 'Pages' as const, section: s.id })),
   ];
-  if (q === '') return [...local, ...SUGGESTIONS.slice(0, SUGGESTED).map(suggested)];
+  if (q === '') return [...local, ...offered.slice(0, SUGGESTED).map(suggested)];
   const matches = local.flatMap((item) => {
     const n = score(item, q);
     return n === null ? [] : [{ item, n }];
@@ -105,7 +113,7 @@ export const jumpItems = ({ query, held, watched, names, found, member, canQueue
   const rows = [...extra.filter(exact), ...matches, ...extra.filter((item) => !exact(item)), ...asTyped];
   const at = rows.findIndex((r) => r.ticker);
   if (at >= 0) rows.splice(at, 1, ...actions(rows[at] as JumpItem & { ticker: string }, member, canQueue));
-  if (q.length >= 3) rows.push(...filterSuggestions(SUGGESTIONS, q).map(suggested));
+  if (q.length >= 3) rows.push(...filterSuggestions(offered, q).map(suggested));
   const question = cleanQuestion(query);
   if (!question) return rows;
   const free: JumpItem = { key: 'ask', title: 'Ask AI', name: question, meta: 'Enter', group: 'Ask AI', ask: question };
